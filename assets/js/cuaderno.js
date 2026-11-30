@@ -205,7 +205,8 @@
     if (deshacer) deshacer.addEventListener("click", function () { ta.value = original; refrescar(); });
     var sol = cell.querySelector(".nb-usar-solucion");
     if (sol) sol.addEventListener("click", function () {
-      ta.value = cell.querySelector(".nb-solucion code").textContent.replace(/\n$/, ""); refrescar(); ta.focus();
+      ta.value = cell.querySelector(".nb-solucion code").textContent.replace(/\n$/, ""); refrescar();
+      ta.setSelectionRange(0, 0); cell.querySelector(".nb-editor").scrollLeft = 0;
     });
   });
 
