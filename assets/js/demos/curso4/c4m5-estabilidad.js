@@ -37,10 +37,16 @@ Lab.register("curso4/c4m5-estabilidad", function (root, api) {
       D.circle(ctx, px, py, 5.5, over ? C.terracota : C.oliva, C.paper, 2);
     });
     var lx = plot.x(Math.min(S.c + 2, 120)), ly = plot.y(Math.min((S.c + 2) / Math.LN10, 52));
-    D.text(ctx, "tus 3 logits", lx - 12, ly - 8, { size: 10.5, weight: 700, color: C.ink, align: "right" });
+    var estrecho = w < 440;
+    if (!estrecho) D.text(ctx, "tus 3 logits", lx - 12, ly - 8, { size: 10.5, weight: 700, color: C.ink, align: "right" });
     ctx.restore();
-    D.text(ctx, "máximo de float32 ≈ 3,4·10^38 (x ≈ 88,72)", b.x + 8, plot.y(LOGMAX10) - 7, { size: 10.5, weight: 600, color: C.terracotaInk });
-    D.text(ctx, "desbordamiento → inf", b.x + b.w - 6, b.y + 14, { size: 10.5, color: C.terracotaInk, align: "right" });
+    if (estrecho) {
+      D.text(ctx, "techo de float32 (x ≈ 88,7)", b.x + 6, plot.y(LOGMAX10) + 15, { size: 11, weight: 600, color: C.terracotaInk });
+      D.text(ctx, "aquí: inf", b.x + 6, b.y + 14, { size: 11, color: C.terracotaInk });
+    } else {
+      D.text(ctx, "máximo de float32 ≈ 3,4·10^38 (x ≈ 88,72)", b.x + 8, plot.y(LOGMAX10) - 7, { size: 10.5, weight: 600, color: C.terracotaInk });
+      D.text(ctx, "desbordamiento → inf", b.x + b.w - 6, b.y + 14, { size: 10.5, color: C.terracotaInk, align: "right" });
+    }
   });
   function update() {
     var z = [S.c, S.c + 1, S.c + 2], nv = naive(z), st = stable(z);

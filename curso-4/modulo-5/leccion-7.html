@@ -20,8 +20,8 @@
     <div>
       <p class="eyebrow">Curso 4 · Módulo 5 · Lección 7 de 8</p>
       <h1>Se empieza en ln K y se termina mirando la matriz de confusión</h1>
-      <p class="lead">Un modelo recién creado pierde ≈ \( \ln 10 = 2{,}30 \) y acierta ≈ 10 %. Tras 30 épocas acierta 346 de 360 dígitos, y la <strong>matriz de confusión</strong> dice cuáles falla y con qué los confunde.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-5.html">Índice del módulo</a></p>
+      <p class="lead">Un modelo recién creado pierde unos 2,30 y acierta un 10 %. Tras 30 vueltas a los datos acierta 346 de 360 dígitos, y la <strong>matriz de confusión</strong> dice cuáles falla y con qué los confunde.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-5.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
@@ -30,13 +30,40 @@
 <details class="predice">
   <summary>Antes de entrenar, ¿qué pérdida esperas con 10 clases? Si te sale 50, ¿qué piensas?<span class="hint"></span></summary>
   <div>
-    <p><strong>≈ \( \ln 10 = 2{,}30 \)</strong> y un accuracy ≈ 10 % (el modelo del módulo da 2,4179 y 0,096). Una pérdida inicial de 50 o de 0,01 es una alarma: doble softmax, entradas sin escalar, pérdida equivocada o etiquetas mal.</p>
+    <p><strong>Unos \( \ln 10 = 2{,}30 \)</strong> y un acierto del 10 % (el modelo del módulo da 2,4179 y 0,096). Una pérdida inicial de 50 o de 0,01 es una alarma: doble softmax, entradas sin escalar, pérdida equivocada o etiquetas mal.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Entrenar y luego mirar dónde falla</h2>
-<p>Cada paso aplica \( W \leftarrow W - \eta\,\partial L/\partial W \), y con la regla de la cadena \( \partial L/\partial W = (\mathbf{p}-\mathbf{y})^{\top}\mathbf{x} \): <strong>la plantilla de la clase correcta se acerca a la imagen</strong> y las de las clases que la red se creyó se alejan. El bucle es el mismo de los módulos 3 y 4:</p>
+<h2 id="idea">1 · Antes de entrenar: la pérdida ronda ln K</h2>
+<p>Con pesos al azar y pequeños, los 10 logits salen casi iguales. La softmax reparte casi por igual y la pérdida es la de adivinar (<a href="leccion-4.html">lección 4</a>).</p>
+<table>
+  <thead><tr><th>Medida</th><th>Esperado</th><th>Modelo del módulo</th></tr></thead>
+  <tbody>
+    <tr><td>Pérdida</td><td>ln 10 = 2,30</td><td>2,4179</td></tr>
+    <tr><td>Acierto</td><td>1 de 10</td><td>0,096</td></tr>
+  </tbody>
+</table>
+<p>No sale clavado porque «al azar» no es «a partes iguales». Lo que importa es el orden de magnitud.</p>
+</section>
+
+<section>
+<h2 id="paso">2 · Un paso: la plantilla correcta se acerca a la imagen</h2>
+<p>Cada paso mueve los pesos un poco en contra del gradiente. La <strong>tasa de aprendizaje</strong> \( \eta \) dice cuánto: es el largo del paso.</p>
+<div class="formula">\[ W \leftarrow W - \eta\,(\mathbf{p}-\mathbf{y})^{\top}\mathbf{x} \]</div>
+<p>Se lee así: cada fila de \( W \) (cada plantilla) se mueve hacia la imagen \( \mathbf{x} \) o se aleja, según lo que le tocó en \( \mathbf{p}-\mathbf{y} \).</p>
+<div class="anim-pasos" data-titulo="Un tráiler de acción, x = (1, 2), con paso η = 0,5">
+  <div class="paso"><p><strong>1.</strong> Logits: la red cree que es comedia.</p><span class="grande">(−0,5; 1; −0,5)</span></div>
+  <div class="paso"><p><strong>2.</strong> Probabilidades y pérdida.</p><span class="grande">p = (0,15; 0,69; 0,15) · L = 1,869</span></div>
+  <div class="paso"><p><strong>3.</strong> Lo que creía menos lo que era.</p><span class="grande">p − y = (−0,85; 0,69; 0,15)</span></div>
+  <div class="paso"><p><strong>4.</strong> La plantilla de acción se acerca a x; la de comedia se aleja.</p><span class="grande">acción: (0,5; −0,5) → (0,92; 0,35)</span></div>
+  <div class="paso"><p><strong>5.</strong> Con los pesos nuevos, acierta con seguridad.</p><span class="grande">p = (0,91; 0,04; 0,05) · L = 0,0901</span></div>
+</div>
+</section>
+
+<section>
+<h2 id="bucle">3 · El bucle de cinco pasos</h2>
+<p>Es el mismo de los módulos 3 y 4. Una <strong>época</strong> es una vuelta completa a los datos, lote a lote.</p>
 <ul class="flow">
   <li class="a">zero_grad()<small>borrar</small></li>
   <li class="b">modelo(xb)<small>logits</small></li>
@@ -44,8 +71,7 @@
   <li class="d">backward()<small>gradientes</small></li>
   <li class="a">step()<small>mover pesos</small></li>
 </ul>
-<p>Con SGD (\( \eta = 0{,}5 \)), lotes de 32 y 30 épocas: 1.350 actualizaciones. <strong>Una sola época</strong> lleva el acierto en test del 9 % al 90 %; al final, 0,9611. Se mide con <code>modelo.eval()</code> y <code>torch.no_grad()</code>, y la clase predicha es <code>logits.argmax(dim=1)</code>.</p>
-<p>El accuracy dice cuánto acierta, no <em>dónde</em> falla. La <strong>matriz de confusión</strong> es una tabla \( K\times K \): la fila es la clase real, la columna la predicha. La diagonal son aciertos; cada celda de fuera dice qué se confunde con qué, como cuántas películas de acción etiquetó Netflix como comedia. Por clase salen el <strong>recall</strong> (de los que había, ¿cuántos encontré?, por filas) y la <strong>precisión</strong> (de los que dije, ¿cuántos lo eran?, por columnas).</p>
+<p>Con \( \eta = 0{,}5 \), lotes de 32 y 30 épocas: 45 · 30 = 1.350 pasos.</p>
 </section>
 
 <figure class="demo" data-demo="curso4/c4m5-entrena-softmax" data-titulo="Entrenar una regresión softmax en 2D (y su límite)">
@@ -53,36 +79,74 @@
   <div class="observa">La pérdida baja desde ln 3 = 1,099; con los anillos se queda cerca, porque cada frontera es una recta.</div>
 </figure>
 
+<section>
+<h2 id="epocas">4 · Cuánto acierta, época a época</h2>
+<p>Al medir, el modelo se pone en modo examen (<code>eval()</code>) y no se calculan gradientes (<code>no_grad()</code>). La clase elegida es el logit mayor: <code>argmax(dim=1)</code>.</p>
+<div class="anim-pasos" data-titulo="Acierto en el test de 360 imágenes">
+  <div class="paso"><p><strong>1.</strong> Sin entrenar: como tirar un dado de 10 caras.</p><span class="grande">≈ 10 %</span></div>
+  <div class="paso"><p><strong>2.</strong> Tras una sola época (45 pasos), ya casi todo.</p><span class="grande">90,3 %</span></div>
+  <div class="paso"><p><strong>3.</strong> Época 5: se afina poco a poco.</p><span class="grande">94,4 %</span></div>
+  <div class="paso"><p><strong>4.</strong> Época 30: 346 de 360.</p><span class="grande">96,1 %</span></div>
+</div>
+</section>
+
+<section>
+<h2 id="confusion">5 · Dónde falla: la matriz de confusión</h2>
+<p>El acierto dice cuánto, no <em>dónde</em>. La <strong>matriz de confusión</strong> es una tabla de 10 × 10: la fila es el dígito real y la columna el que dijo el modelo.</p>
+<ul class="flow">
+  <li class="a">Diagonal<small>aciertos</small></li>
+  <li class="b">Fuera de la diagonal<small>qué confunde con qué</small></li>
+</ul>
+<p>Netflix haría la misma tabla para ver cuántas películas de acción etiquetó como comedia.</p>
+</section>
+
 <figure class="demo" data-demo="curso4/c4m5-confusion" data-titulo="La matriz de confusión real, época a época">
   <div class="haz">Con la época 30, pulsa la celda «real 1, predicho 9». Luego lleva el deslizador a la época 0.</div>
   <div class="observa">En la época 0 la diagonal es pobre; después domina, y los errores que quedan son de trazo parecido: 1 con 8 y con 9.</div>
 </figure>
 
 <section>
-<h2 id="numeros">Con números: precisión y recall del dígito 1</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · test de 360 imágenes</span>
-  <p>La fila del 1 tiene 36 unos reales: 29 bien y 7 confundidos (3 con el 9, 2 con el 8, 1 con el 3, 1 con el 6). La columna del 1 suma 32: los 29 aciertos y 3 ochos.</p>
-  <ul>
-    <li><strong>Recall</strong> \( = 29/36 = \) <span class="res">0,806</span>: el dígito que peor se encuentra.</li>
-    <li><strong>Precisión</strong> \( = 29/32 = \) <span class="res">0,906</span>.</li>
-  </ul>
-  <p>Accuracy global: \( 346/360 = 0{,}9611 \). Detrás de ese 96 % se esconde un 1 que se escapa uno de cada cinco veces.</p>
-</div>
+<h2 id="numeros">6 · Con números: precisión y recall del dígito 1</h2>
+<p>La fila del 1 tiene 36 unos reales: 29 bien y 7 confundidos. La columna del 1 suma 32: los 29 aciertos y 3 ochos.</p>
+<table>
+  <thead><tr><th>Medida</th><th>Pregunta</th><th>Dígito 1</th></tr></thead>
+  <tbody>
+    <tr><td>Recall</td><td>De los que había, ¿cuántos encontré? (fila)</td><td class="res">29/36 = 0,806</td></tr>
+    <tr><td>Precisión</td><td>De los que dije, ¿cuántos lo eran? (columna)</td><td class="res">29/32 = 0,906</td></tr>
+  </tbody>
+</table>
+<p>Acierto global: 346/360 = 0,9611. Detrás de ese 96 % se esconde un 1 que se escapa una de cada cinco veces.</p>
 </section>
 
 <details class="predice">
   <summary>Con 360 imágenes de test, la época 20 da 0,9639 y la 30 da 0,9611. ¿Ha empeorado el modelo?<span class="hint"></span></summary>
   <div>
-    <p><strong>No se puede saber:</strong> una imagen vale 0,28 puntos, así que la diferencia es una sola imagen. Y no elijas la época mirando el test, porque dejaría de ser independiente: para eso se reserva un conjunto de <em>validación</em>.</p>
+    <p><strong>No se puede saber:</strong> una imagen vale 0,28 puntos, así que la diferencia es una sola imagen. Y no elijas la época mirando el test, porque dejaría de ser un examen limpio: para eso se reserva otro grupo, el de <em>validación</em>.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Pérdida inicial</dt><dd>Debe rondar ln K. <em>2,4179 frente a 2,30 con 10 clases.</em></dd></div>
+  <div><dt>Tasa de aprendizaje</dt><dd>El largo de cada paso. <em>0,5 aquí.</em></dd></div>
+  <div><dt>Un paso</dt><dd>La plantilla correcta se acerca a la imagen; las otras se alejan. <em>Pérdida de 1,869 a 0,0901.</em></dd></div>
+  <div><dt>Época</dt><dd>Una vuelta completa a los datos. <em>45 lotes de 32.</em></dd></div>
+  <div><dt>Bucle de cinco pasos</dt><dd>Borrar, predecir, pérdida, gradientes, mover. <em>zero_grad … step.</em></dd></div>
+  <div><dt>Modo examen</dt><dd>eval() y no_grad() al medir. <em>Sin gradientes.</em></dd></div>
+  <div><dt>Acierto (accuracy)</dt><dd>Fracción de imágenes bien clasificadas. <em>346/360 = 0,9611.</em></dd></div>
+  <div><dt>Matriz de confusión</dt><dd>Filas: real; columnas: lo que dijo el modelo. <em>Diagonal = aciertos.</em></dd></div>
+  <div><dt>Recall</dt><dd>De los que había, cuántos encontró: por filas. <em>El 1: 29/36.</em></dd></div>
+  <div><dt>Precisión</dt><dd>De los que dijo, cuántos lo eran: por columnas. <em>El 1: 29/32.</em></dd></div>
+  <div><dt>Validación</dt><dd>Un grupo aparte para elegir época o ajustes, sin tocar el test. <em>El test, solo al final.</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
     <li>La pérdida inicial debe rondar \( \ln K \); si no, hay un fallo antes de entrenar.</li>
-    <li>Cada paso acerca la plantilla correcta a la imagen: \( \partial L/\partial W = (\mathbf{p}-\mathbf{y})^{\top}\mathbf{x} \).</li>
+    <li>Cada paso acerca la plantilla correcta a la imagen: \( (\mathbf{p}-\mathbf{y})^{\top}\mathbf{x} \).</li>
     <li>Matriz de confusión: filas reales, columnas predichas; recall por filas, precisión por columnas.</li>
   </ul>
 </div>
@@ -101,7 +165,7 @@
     "36/32 = 1,125"
    ],
    "correcta": 0,
-   "porque": "Recall = diagonal / suma de la <em>fila</em> (de los 36 unos reales, 29 se encontraron) \\(= 0{,}806\\). 29/32 \\(= 0{,}906\\) es la <em>precisión</em> (de lo que se llamó «1», el 91 % lo era), que usa la columna. 29/360 divide entre todas las imágenes y 36/32 ni siquiera es una proporción menor que 1."
+   "porque": "Recall = acierto de la diagonal entre la suma de la <em>fila</em> (de los 36 unos reales, 29 se encontraron) \\(= 0{,}806\\). 29/32 \\(= 0{,}906\\) es la <em>precisión</em> (de lo que se llamó «1», el 91 % lo era), que usa la columna. 29/360 divide entre todas las imágenes y 36/32 ni siquiera es una proporción menor que 1."
   },
   {
    "q": "En la matriz de confusión, ¿qué cuenta la celda de la fila 8 y la columna 1?",
@@ -136,12 +200,12 @@
 <p class="pregunta">Antes de entrenar, ¿qué pérdida y qué accuracy debería tener un modelo recién creado? ¿Y qué pasa, con números, en un paso del descenso del gradiente?</p>
 
 <h3>El chequeo de cordura: la pérdida inicial vale ≈ ln K</h3>
-<p>Con los pesos iniciales aleatorios y pequeños, los diez logits son casi iguales, la softmax reparte casi a partes iguales (\( \approx 1/10 \) cada clase) y la pérdida es \( \approx \ln 10 = 2{,}3026 \); el accuracy, \( \approx 1/10 \). El <a href="leccion-8.html#frag-12">fragmento 12</a> lo mide sobre el conjunto de entrenamiento: <strong>pérdida inicial 2,4179 y accuracy 0,096</strong>. Está algo por encima de 2,3026 porque «aleatorio» no es «uniforme»: esos pesos pequeños dan a algunas clases un poco más de probabilidad de la debida y la pérdida de una distribución así es mayor que la de la uniforme. Lo importante es el orden de magnitud. <strong>Si tu pérdida inicial con 10 clases fuera 50 o 0,01, algo está mal</strong> (softmax puesta dos veces, entradas sin escalar, pérdida equivocada, etiquetas mal).</p>
+<p>Con los pesos iniciales aleatorios y pequeños, los diez logits son casi iguales, la softmax reparte casi a partes iguales (\( \approx 1/10 \) cada clase) y la pérdida es \( \approx \ln 10 = 2{,}3026 \); el accuracy, \( \approx 1/10 \). El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> lo mide sobre el conjunto de entrenamiento: <strong>pérdida inicial 2,4179 y accuracy 0,096</strong>. Está algo por encima de 2,3026 porque «aleatorio» no es «uniforme»: esos pesos pequeños dan a algunas clases un poco más de probabilidad de la debida y la pérdida de una distribución así es mayor que la de la uniforme. Lo importante es el orden de magnitud. <strong>Si tu pérdida inicial con 10 clases fuera 50 o 0,01, algo está mal</strong> (softmax puesta dos veces, entradas sin escalar, pérdida equivocada, etiquetas mal).</p>
 
 <h3>Un paso del descenso, con todas las cuentas</h3>
 <p>Los pesos \( W \) cambian con la regla de siempre: \( W \leftarrow W - \eta\,\partial L/\partial W \) (\( \eta \) = tasa de aprendizaje, <em>learning rate</em>). Ya tenemos \( \partial L/\partial z_k = p_k - y_k \) (la sección de la entropía cruzada), y como \( z_k = \mathbf{w}_k\cdot\mathbf{x} + b_k \), la regla de la cadena da:</p>
 <div class="formula">\[ \frac{\partial L}{\partial \mathbf{w}_k} = (p_k - y_k)\,\mathbf{x} \qquad \frac{\partial L}{\partial b_k} = p_k - y_k \qquad\Longrightarrow\qquad \frac{\partial L}{\partial W} = (\mathbf{p}-\mathbf{y})^{\top}\,\mathbf{x} \]</div>
-<p>La fila \( k \) de \( W \) se mueve en la dirección de la entrada \( \mathbf{x} \) con signo \( -(p_k - y_k) \): <strong>la plantilla de la clase correcta se acerca a la imagen</strong> (\( p_y - 1 < 0 \)) y <strong>las plantillas de las clases que se creyó la red se alejan de ella</strong>. Lo vemos con números pequeños (\( D = 2 \), \( K = 3 \), una sola muestra, <a href="leccion-8.html#frag-13">fragmento 13</a>):</p>
+<p>La fila \( k \) de \( W \) se mueve en la dirección de la entrada \( \mathbf{x} \) con signo \( -(p_k - y_k) \): <strong>la plantilla de la clase correcta se acerca a la imagen</strong> (\( p_y - 1 < 0 \)) y <strong>las plantillas de las clases que se creyó la red se alejan de ella</strong>. Lo vemos con números pequeños (\( D = 2 \), \( K = 3 \), una sola muestra, <a href="laboratorio.html#paso-7">paso 7 del laboratorio</a>):</p>
 
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico · un paso completo</span>
@@ -155,7 +219,7 @@
     <li><strong>Actualizar</strong> (\( W \leftarrow W - 0{,}5\cdot dW \)): fila 0 \( = (0{,}5 + 0{,}4229;\ -0{,}5 + 0{,}8457) = (0{,}9229;\ 0{,}3457) \) (la plantilla de acción, la clase correcta, <em>se parece más</em> a \( \mathbf{x} \)); fila 1 \( = (-0{,}3457;\ -0{,}1914) \) (la de comedia, la equivocada, <em>se aleja</em>).</li>
     <li><strong>Resultado:</strong> con los pesos nuevos, \( \mathbf{p} = (0{,}9138;\ 0{,}0407;\ 0{,}0455) \) y la pérdida baja de 1,869 a <span class="res">0,0901</span>.</li>
   </ol>
-  <p>Una tasa de 0,5 con una sola muestra es un paso muy grande (por eso la pérdida casi desaparece de golpe). Con muchas muestras distintas, cada una tira de los pesos en su dirección y la media de todos esos tirones es lo que se llama el <strong>gradiente del lote</strong>. El fragmento 13 repite la cuenta con <code>backward()</code> y comprueba que el gradiente a mano (<code>dz.T @ x</code>) y el de autograd son idénticos.</p>
+  <p>Una tasa de 0,5 con una sola muestra es un paso muy grande (por eso la pérdida casi desaparece de golpe). Con muchas muestras distintas, cada una tira de los pesos en su dirección y la media de todos esos tirones es lo que se llama el <strong>gradiente del lote</strong>. El <a href="laboratorio.html#paso-7">paso 7 del laboratorio</a> repite la cuenta con NumPy (el gradiente a mano es <code>dz.T @ x</code>).</p>
 </div>
 
 <h3>El bucle de entrenamiento</h3>
@@ -167,14 +231,15 @@
   <li class="d">4 · backward()<small>calcular gradientes</small></li>
   <li class="a">5 · step()<small>mover los pesos</small></li>
 </ul>
-<p>El <a href="#frag-14">fragmento 14</a> entrena el modelo con <code>torch.optim.SGD(lr=0.5)</code>, lotes de 32 y 30 épocas: 45 actualizaciones por época, \( 45\cdot 30 = 1350 \) en total. Tras cada época mide la pérdida de entrenamiento y el accuracy en test (con <code>modelo.eval()</code> y <code>torch.no_grad()</code>: sin calcular gradientes):</p>
-<table>
-  <thead><tr><th>Época</th><th>1</th><th>2</th><th>5</th><th>10</th><th>20</th><th>30</th></tr></thead>
-  <tbody>
-    <tr><th scope="row">pérdida (train)</th><td>0,6976</td><td>0,4507</td><td>0,2633</td><td>0,1823</td><td>0,1289</td><td>0,1046</td></tr>
-    <tr><th scope="row">accuracy (test)</th><td>0,9028</td><td>0,9250</td><td>0,9444</td><td>0,9444</td><td>0,9639</td><td>0,9611</td></tr>
-  </tbody>
-</table>
+<p>El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> entrena el modelo con <code>torch.optim.SGD(lr=0.5)</code> (y el <a href="laboratorio.html#paso-7">paso 7</a> hace lo mismo con NumPy), lotes de 32 y 30 épocas: 45 actualizaciones por época, \( 45\cdot 30 = 1350 \) en total. Tras cada época mide la pérdida de entrenamiento y el accuracy en test (con <code>modelo.eval()</code> y <code>torch.no_grad()</code>: sin calcular gradientes):</p>
+<ul>
+<li><strong>Época 1</strong> — pérdida (train): 0,6976; accuracy (test): 0,9028</li>
+<li><strong>Época 2</strong> — pérdida (train): 0,4507; accuracy (test): 0,9250</li>
+<li><strong>Época 5</strong> — pérdida (train): 0,2633; accuracy (test): 0,9444</li>
+<li><strong>Época 10</strong> — pérdida (train): 0,1823; accuracy (test): 0,9444</li>
+<li><strong>Época 20</strong> — pérdida (train): 0,1289; accuracy (test): 0,9639</li>
+<li><strong>Época 30</strong> — pérdida (train): 0,1046; accuracy (test): 0,9611</li>
+</ul>
 <p>Fíjate en que <strong>una sola época</strong> (45 actualizaciones) ya lleva el modelo del 9 % al 90 %: los dígitos son un problema «fácil» para un modelo lineal. Después se afina poco a poco. Y el test no es monótono (0,9639 en la época 20, 0,9611 en la 30): con solo 360 imágenes de test, <strong>una imagen vale 0,28 puntos</strong>, así que diferencias de ese tamaño son ruido.</p>
 
 <div class="callout ojo">
@@ -193,13 +258,13 @@
 <p class="pregunta">El modelo acierta el 96 % del test. ¿En qué dígitos se equivoca, con qué los confunde y con cuánta seguridad?</p>
 
 <h3>Del logit a la clase y a la confianza</h3>
-<p>Con <code>torch.no_grad()</code> y el modelo en <code>eval()</code> se obtienen los logits del test; su <code>argmax(dim=1)</code> es la clase predicha y la softmax da la confianza. El <a href="leccion-8.html#frag-15">fragmento 15</a> muestra: <strong>346 aciertos de 360 → accuracy 0,9611</strong> y, para la imagen 7 del test (un 2), las probabilidades \( 0{,}991 \) para la clase 2, \( 0{,}005 \) para la 3 y \( 0{,}001 \) para la 8, obtenidas con <code>torch.topk</code>. Comprueba también que <code>argmax</code> de los logits y de las probabilidades coinciden en <em>todas</em> las imágenes.</p>
+<p>Con <code>torch.no_grad()</code> y el modelo en <code>eval()</code> se obtienen los logits del test; su <code>argmax(dim=1)</code> es la clase predicha y la softmax da la confianza. El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> muestra: <strong>346 aciertos de 360 → accuracy 0,9611</strong> y, para la imagen 7 del test (un 2), las probabilidades \( 0{,}991 \) para la clase 2, \( 0{,}005 \) para la 3 y \( 0{,}001 \) para la 8, obtenidas con <code>torch.topk</code>. Comprueba también que <code>argmax</code> de los logits y de las probabilidades coinciden en <em>todas</em> las imágenes.</p>
 
 <h3>La matriz de confusión</h3>
 <p>El accuracy es un solo número: dice cuántas veces acierta, no <em>dónde</em> falla. La <strong>matriz de confusión</strong> es una tabla \( K\times K \): la <strong>fila</strong> es la clase <em>real</em>, la <strong>columna</strong> la clase <em>predicha</em>, y la celda \( (i, j) \) cuenta cuántas imágenes de la clase \( i \) se predijeron como \( j \). La <strong>diagonal</strong> son los aciertos; todo lo que está fuera son errores, y cada celda dice <em>qué confunde con qué</em>. Es la tabla que haría Netflix para ver, por ejemplo, cuántas películas de acción ha etiquetado el modelo por error como comedia.</p>
 
 <div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · precisión y recall de una clase (<a href="#frag-17">fragmento 17</a>)</span>
+  <span class="lbl">Ejemplo numérico · precisión y recall de una clase (modelo de PyTorch, <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>)</span>
   <p>En la matriz del test (360 imágenes) la <strong>fila del 1</strong> tiene 36 imágenes reales: 29 se predijeron bien como 1, y las otras 7 se repartieron entre 3 (1), 6 (1), 8 (2) y 9 (3). Y la <strong>columna del 1</strong> suma 32 predicciones «1»: las 29 correctas más 3 que en realidad eran un 8 (3 casos de la fila 8).</p>
   <ul>
     <li><strong>TP</strong> (<em>true positives</em>, verdaderos positivos) = 29: eran 1 y se dijo 1.</li>
@@ -209,7 +274,7 @@
   <p><strong>Recall</strong> (¿de los 1 que había, cuántos encontré?) \( = TP/(TP+FN) = 29/36 = 0{,}806 \). <strong>Precisión</strong> (¿de los que dije 1, cuántos lo eran?) \( = TP/(TP+FP) = 29/32 = 0{,}906 \). (Con películas sería: recall = de todas las de terror del catálogo, ¿cuántas encontró?; precisión = de las que etiquetó como terror, ¿cuántas lo eran de verdad?) El 1 es el dígito que peor se encuentra (recall 0,806) y el que más se confunde con 9 (3 veces) y 8 (2 veces); el 8 tiene recall y precisión de 0,886 (31/35 en ambos). Los dígitos 2, 3, 4, 5 y 7 salen con 1,000 de recall.</p>
 </div>
 
-<p>Se calcula en tres líneas: <code>cm[real, pred] += 1</code> en un bucle, o <code>torch.bincount(y_te * 10 + pred_te, minlength=100).view(10, 10)</code> (un truco: \( 10\cdot\text{real}+\text{pred} \) codifica la celda con un solo número), o <code>sklearn.metrics.confusion_matrix</code>; el fragmento 17 comprueba que las tres dan la misma matriz y calcula la precisión y el recall de cada clase dividiendo la diagonal entre las sumas de columnas y de filas.</p>
+<p>Se calcula en tres líneas: <code>cm[real, pred] += 1</code> en un bucle, o <code>torch.bincount(y_te * 10 + pred_te, minlength=100).view(10, 10)</code> (un truco: \( 10\cdot\text{real}+\text{pred} \) codifica la celda con un solo número), o <code>sklearn.metrics.confusion_matrix</code>; el <a href="laboratorio.html#paso-8">paso 8 del laboratorio</a> la calcula con scikit-learn y calcula la precisión y el recall de cada clase dividiendo la diagonal entre las sumas de columnas y de filas.</p>
 
 <div class="callout recuerda">
   <span class="lbl">Experimento de arriba: «La matriz de confusión real, época a época», con todo detalle</span>
@@ -218,7 +283,7 @@
 </div>
 
 <h3>Mirar los errores</h3>
-<p>Ninguna métrica sustituye a <em>mirar</em>. El <a href="leccion-8.html#frag-18">fragmento 18</a> busca las 14 imágenes mal clasificadas con <code>(pred != y).nonzero()</code> y dibuja las tres primeras con caracteres. Una real 1 predicha 6 (confianza 0,45): el modelo duda. Una real 6 predicha 8 (0,68). Y una real 8 predicha como 1 con <strong>confianza 0,94</strong>: se equivoca con seguridad, un recordatorio de que la probabilidad de la softmax no es una garantía. Mirar los errores te dice si el fallo es del modelo (le falta capacidad) o de los datos (la imagen es ambigua incluso para una persona).</p>
+<p>Ninguna métrica sustituye a <em>mirar</em>. El modelo de PyTorch falla 14 imágenes (las cuenta el <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>, y el <a href="laboratorio.html#paso-8">paso 8</a> dibuja los fallos del modelo de NumPy). Las tres primeras: Una real 1 predicha 6 (confianza 0,45): el modelo duda. Una real 6 predicha 8 (0,68). Y una real 8 predicha como 1 con <strong>confianza 0,94</strong>: se equivoca con seguridad, un recordatorio de que la probabilidad de la softmax no es una garantía. Mirar los errores te dice si el fallo es del modelo (le falta capacidad) o de los datos (la imagen es ambigua incluso para una persona).</p>
 
 <div class="callout recuerda">
   <span class="lbl">Recuerda</span>
@@ -227,143 +292,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" id="frag-14" data-lang="python">
-  <header>
-    <h3>14 · El bucle de entrenamiento completo</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Una función <code>entrenar</code> con los cinco pasos del bucle de siempre (<code>zero_grad</code>, forward, pérdida, <code>backward</code>, <code>step</code>) sobre lotes, y la medición de la pérdida y del accuracy al final de cada época.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-
-def entrenar(modelo, epocas, lr):
-    criterio = nn.CrossEntropyLoss()
-    optimizador = torch.optim.SGD(modelo.parameters(), lr=lr)
-    historial = []
-    for epoca in range(1, epocas + 1):
-        modelo.train()
-        for xb, yb in cargador:
-            optimizador.zero_grad()
-            logits = modelo(xb)
-            perdida = criterio(logits, yb)
-            perdida.backward()
-            optimizador.step()
-        modelo.eval()
-        with torch.no_grad():
-            l_tr = criterio(modelo(X_tr), y_tr).item()
-            acc_te = (modelo(X_te).argmax(dim=1) == y_te).float().mean().item()
-        historial.append((l_tr, acc_te))
-        if epoca in (1, 2, 5, 10, 20, 30):
-            print(f&quot;época {epoca:2d} | pérdida train {l_tr:.4f} | accuracy test {acc_te:.4f}&quot;)
-    return historial
-
-torch.manual_seed(42)
-modelo = RegresionSoftmax(64, 10)
-historial = entrenar(modelo, epocas=30, lr=0.5)</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch …</code></td><td>Importamos PyTorch y <code>nn</code>.</td></tr>
-        <tr data-lines="4"><td><code>def entrenar(modelo, epocas, lr):</code></td><td>La función recibe un modelo, el número de épocas y la tasa de aprendizaje. Usa los datos que creamos en el fragmento 10 (<code>cargador</code>, <code>X_tr</code>, …).</td></tr>
-        <tr data-lines="5-7"><td><code>criterio = nn.CrossEntropyLoss() …</code></td><td>Crea la pérdida, el optimizador SGD sobre los parámetros del modelo y una lista donde guardar el historial.</td></tr>
-        <tr data-lines="8-9"><td><code>for epoca in range(1, epocas + 1): …</code></td><td>Una vuelta por época; <code>modelo.train()</code> pone el modelo en modo entrenamiento (afecta a capas como <em>dropout</em>; aquí no hay, pero es buena costumbre).</td></tr>
-        <tr data-lines="10-15"><td><code>for xb, yb in cargador: …</code></td><td>Los cinco pasos por cada lote: borrar gradientes acumulados, forward (logits), pérdida, <code>backward</code> y <code>step</code>, que actualiza los pesos.</td></tr>
-        <tr data-lines="16-19"><td><code>modelo.eval() …</code></td><td>Al acabar la época, <code>modelo.eval()</code> y <code>no_grad()</code>: medimos la pérdida sobre todo el entrenamiento y el accuracy sobre el test, sin gradientes.</td></tr>
-        <tr data-lines="20"><td><code>historial.append((l_tr, acc_te))</code></td><td>Guarda la pareja (pérdida, accuracy) de esa época.</td></tr>
-        <tr data-lines="21-22"><td><code>if epoca in (1, 2, 5, 10, 20, 30): …</code></td><td>Imprime solo algunas épocas para no llenar la pantalla.</td></tr>
-        <tr data-lines="23"><td><code>return historial</code></td><td>Devuelve el historial.</td></tr>
-        <tr data-lines="25-27"><td><code>torch.manual_seed(42) …</code></td><td>Semilla, modelo nuevo y 30 épocas con \( \eta = 0{,}5 \). Como hay 45 lotes por época, son 1.350 pasos de optimización.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>época  1 | pérdida train 0.6976 | accuracy test 0.9028
-época  2 | pérdida train 0.4507 | accuracy test 0.9250
-época  5 | pérdida train 0.2633 | accuracy test 0.9444
-época 10 | pérdida train 0.1823 | accuracy test 0.9444
-época 20 | pérdida train 0.1289 | accuracy test 0.9639
-época 30 | pérdida train 0.1046 | accuracy test 0.9611</pre>
-    <p>La pérdida de entrenamiento baja de 0,6976 (tras la primera época) a 0,1046 y el accuracy de test sube del 90,3 % al 96,1 %. El 96,4 % de la época 20 y el 96,1 % de la 30 oscilan por ruido: con solo 360 imágenes de test, una imagen son 0,28 puntos.</p>
-  </div>
-</article>
-
-<article class="snippet" id="frag-17" data-lang="python">
-  <header>
-    <h3>17 · La matriz de confusión, precisión y recall</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Construye la matriz de confusión de tres maneras (bucle, <code>bincount</code> y scikit-learn), saca la precisión y el recall de cada clase y localiza las tres confusiones más frecuentes.</p>
-  </header>
-  <pre class="code"><code>import numpy as np
-import torch
-from sklearn.metrics import confusion_matrix
-
-cm = torch.zeros(10, 10, dtype=torch.long)
-for real, pred in zip(y_te, pred_te):
-    cm[real, pred] += 1
-print(cm)
-print(&quot;diagonal (aciertos):&quot;, cm.diag().sum().item(), &quot;de&quot;, cm.sum().item())
-
-cm_rapida = torch.bincount(y_te * 10 + pred_te, minlength=100).view(10, 10)
-print(&quot;¿igual con bincount?&quot;, torch.equal(cm, cm_rapida))
-print(&quot;¿igual que sklearn? &quot;, np.array_equal(cm.numpy(), confusion_matrix(y_te, pred_te)))
-
-precision = cm.diag() / cm.sum(dim=0)
-recall = cm.diag() / cm.sum(dim=1)
-print(&quot;precision por clase:&quot;, precision.numpy().round(3))
-print(&quot;recall por clase   :&quot;, recall.numpy().round(3))
-
-fuera = cm.clone()
-fuera.fill_diagonal_(0)
-valores, posiciones = torch.topk(fuera.flatten(), k=3)
-for v, pos in zip(valores, posiciones):
-    print(f&quot;el {pos.item() // 10} se confundió con el {pos.item() % 10}: {v.item()} veces&quot;)</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-3"><td><code>import numpy as np …</code></td><td>Importamos NumPy, PyTorch y la matriz de confusión de scikit-learn (solo para comparar).</td></tr>
-        <tr data-lines="5-8"><td><code>cm = torch.zeros(10, 10, dtype=torch.long) …</code></td><td>Una matriz 10×10 de ceros enteros; por cada imagen se suma 1 en la casilla (fila = clase real, columna = clase predicha).</td></tr>
-        <tr data-lines="9"><td><code>print(&quot;diagonal (aciertos):&quot;, cm.diag().sum().item(), &quot;de&quot; …</code></td><td>La diagonal son los aciertos: 346 de 360.</td></tr>
-        <tr data-lines="11-12"><td><code>cm_rapida = torch.bincount(y_te * 10 + pred_te, minlength= …</code></td><td>La misma matriz sin bucle: <code>real * 10 + pred</code> convierte cada pareja en un único número de 0 a 99, <code>bincount</code> cuenta cuántas veces sale cada uno y <code>view(10, 10)</code> lo coloca en forma de matriz.</td></tr>
-        <tr data-lines="13"><td><code>print(&quot;¿igual que sklearn? &quot;, np.array_equal(cm.numpy(), c …</code></td><td>Compara con la de scikit-learn (<code>confusion_matrix(real, predicha)</code> usa la misma convención).</td></tr>
-        <tr data-lines="15-16"><td><code>precision = cm.diag() / cm.sum(dim=0) …</code></td><td>Precisión por clase = diagonal / suma de la <em>columna</em> (de lo que dije que era un 8, ¿qué fracción lo era?). Recall = diagonal / suma de la <em>fila</em> (de los 8 que había, ¿cuántos encontré?).</td></tr>
-        <tr data-lines="17-18"><td><code>print(&quot;precision por clase:&quot;, precision.numpy().round(3)) …</code></td><td>Imprime las dos listas redondeadas a 3 decimales.</td></tr>
-        <tr data-lines="20-21"><td><code>fuera = cm.clone() …</code></td><td>Copia la matriz y pone la diagonal a 0 para quedarse solo con los errores.</td></tr>
-        <tr data-lines="22"><td><code>valores, posiciones = torch.topk(fuera.flatten(), k=3)</code></td><td><code>flatten()</code> la aplana a 100 números y <code>topk</code> saca los 3 mayores con su posición.</td></tr>
-        <tr data-lines="23-24"><td><code>for v, pos in zip(valores, posiciones): …</code></td><td>Cada posición \( p \) corresponde a la fila <code>p // 10</code> (clase real) y la columna <code>p % 10</code> (clase predicha).</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>tensor([[35,  0,  0,  0,  1,  0,  0,  0,  0,  0],
-        [ 0, 29,  0,  1,  0,  0,  1,  0,  2,  3],
-        [ 0,  0, 35,  0,  0,  0,  0,  0,  0,  0],
-        [ 0,  0,  0, 37,  0,  0,  0,  0,  0,  0],
-        [ 0,  0,  0,  0, 36,  0,  0,  0,  0,  0],
-        [ 0,  0,  0,  0,  0, 37,  0,  0,  0,  0],
-        [ 0,  0,  0,  0,  0,  0, 35,  0,  1,  0],
-        [ 0,  0,  0,  0,  0,  0,  0, 36,  0,  0],
-        [ 0,  3,  0,  0,  0,  0,  0,  1, 31,  0],
-        [ 0,  0,  0,  0,  0,  0,  0,  0,  1, 35]])
-diagonal (aciertos): 346 de 360
-¿igual con bincount? True
-¿igual que sklearn?  True
-precision por clase: [1.    0.906 1.    0.974 0.973 1.    0.972 0.973 0.886 0.921]
-recall por clase   : [0.972 0.806 1.    1.    1.    1.    0.972 1.    0.886 0.972]
-el 1 se confundió con el 9: 3 veces
-el 8 se confundió con el 1: 3 veces
-el 1 se confundió con el 8: 2 veces</pre>
-    <p>Los tres métodos dan la misma matriz. La clase 1 tiene el recall más bajo, 0,806 (29 de 36 se reconocen): se confunde sobre todo con el 9 (3 veces) y con el 8 (2 veces); y el 8 tiene precisión y recall de 0,886. Muchas clases tienen recall 1,0: la media del accuracy esconde esas diferencias.</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-7"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 7 · El bucle por lotes escrito con NumPy, con la curva de pérdida y acierto; y paso 8 · la matriz de confusión, la precisión y el recall de cada dígito y los fallos dibujados. Pulsas ▶ y se ejecuta en tu navegador.</span></span></a>
 </section>
 
 </div>

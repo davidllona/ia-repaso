@@ -12,7 +12,7 @@ Lab.register("curso4/c4m5-regiones", function (root, api) {
   function logits(x) { var z = [], k; for (k = 0; k < K; k++) z.push(S.s * (WV[k][0] * x[0] + WV[k][1] * x[1]) + S.b[k]); return z; }
   var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
   row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
-  var view = api.view(colA, { aspect: 1.0, minH: 240, maxH: 400, drag: true, label: "Mapa de tráilers con las tres zonas de decisión (acción, comedia, terror), las flechas w de cada género y un tráiler de prueba" });
+  var view = api.view(colA, { aspect: 1.0, minH: 240, maxH: 400, drag: !matchMedia('(pointer:coarse)').matches, label: "Mapa de tráilers con las tres zonas de decisión (acción, comedia, terror), las flechas w de cada género y un tráiler de prueba" });
   var plot = api.plot(view, { xr: [-HM, HM], yr: [-HM, HM], xticks: 4, yticks: 4, pad: { l: 30, r: 12, t: 8, b: 22 }, xfmt: function (v) { return +v.toFixed(1); }, yfmt: function (v) { return +v.toFixed(1); } });
   var viewB = api.view(colB, { aspect: 1.0, minH: 240, maxH: 400, label: "Puntuaciones z y probabilidades de los tres géneros para el tráiler de prueba" });
   var ui = api.controls(root), out = api.readout(root);
