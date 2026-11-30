@@ -218,7 +218,7 @@ window.CURRICULUM = {
             {"n": 6, "slug": "leccion-6", "title": "Con pocos datos, toca poco: tres escenarios y un learning rate diminuto", "blurb": "Feature extraction, transfer learning y fine-tuning; por qué Adam(1e-5), las trampas de trainable en Keras 3 y un experimento honesto.", "min": 3},
             {"n": 7, "slug": "leccion-7", "title": "El proyecto empieza en carpetas: las fotos llegan a la red en lotes de 32", "blurb": "Dent o crack con VGG16: las 10 tareas, train/valid/test, ImageDataGenerator, flow_from_directory, batches y steps, y la cabeza con Dropout.", "min": 3},
             {"n": 8, "slug": "leccion-8", "title": "Un 90 % de acierto no basta: mira la brecha de las curvas y la matriz de confusión", "blurb": "compile y fit, loss frente a accuracy, curvas sanas o sobreajustadas, matriz de confusión y umbral, la parte 2 con BLIP y los errores típicos.", "min": 3},
-            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: comprimir, limpiar y reutilizar redes", "blurb": "Doce pasos explicados línea a línea: un autoencoder convolucional que quita ruido, VGG16 por dentro, congelar y afinar, y el detector de abolladuras y grietas de principio a fin.", "min": 60}
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿Podemos rescatar las fichas sucias del viejo videoclub?", "blurb": "Fichas de 8×8 escritas a mano: comprimir con PCA y con un autoencoder, quitar el ruido, detectar las raras, transfer learning con base congelada y fine-tuning, aumento de datos, Dropout, curvas y matriz de confusión, ejecutables en tu navegador; después el autoencoder convolucional y VGG16 en Keras, en Colab.", "min": 60}
           ]
         }
       ]
