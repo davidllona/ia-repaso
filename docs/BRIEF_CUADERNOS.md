@@ -70,3 +70,6 @@ En el navegador hay: numpy 1.26, pandas 2.2, scikit-learn 1.4, scipy 1.12, matpl
 
 ## Informe final (breve, en español; uno solo y terminas)
 Título del cuaderno, motor, datos que usa, nº de pasos y de celdas, qué lección cubre cada paso, resultado del probador, archivos nuevos fuera del módulo (p. ej. `datos/…`, `tools/datos/…`), y problemas.
+
+## Nota añadida: menciones a «fragmentos»
+Las lecciones nombran a menudo «el fragmento N» del laboratorio antiguo (en la parte visible y en Profundizar). Esos fragmentos ya no existen: cambia cada mención por el paso del cuaderno nuevo que hace eso, con enlace (`<a href="laboratorio.html#paso-6">paso 6 del laboratorio</a>`), o quita la mención reformulando lo justo si no hay paso equivalente. Es un cambio mínimo permitido aunque la lección ya tenga chuleta. Comprueba al final con `grep -n -i "fragmento" curso-N/modulo-M/*.html` que no queda ninguna.
