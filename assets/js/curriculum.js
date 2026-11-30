@@ -201,7 +201,7 @@ window.CURRICULUM = {
             {"n": 6, "slug": "leccion-6", "title": "El Transformer no ve el orden: hay que sumárselo", "blurb": "Codificación posicional: embedding + posición, senos y cosenos como manecillas de reloj.", "min": 4},
             {"n": 7, "slug": "leccion-7", "title": "Atención: cada título de tu historial decide a quién mirar", "blurb": "Q, K y V, la softmax de las puntuaciones, √d_k, cabezas, máscara causal y el bloque Transformer.", "min": 4},
             {"n": 8, "slug": "leccion-8", "title": "GPT solo predice la siguiente palabra (y tú eliges cuánto arriesga)", "blurb": "El bucle autorregresivo, la pérdida −ln p, temperatura, top-k y top-p, y cuándo usar cada familia.", "min": 4},
-            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: de las horas de Ana a elegir la siguiente palabra", "blurb": "Todo el código del módulo en 10 pasos explicados línea a línea: ventanas, una RNN y una LSTM por dentro, LSTM y GRU frente a una línea base, embeddings y coseno, el sello de posición, la atención y cómo elige palabra un GPT.", "min": 60}
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿Qué verá Ana después?", "blurb": "Un cuaderno estilo Jupyter con el historial de Ana: ventanas, una RNN y una LSTM a mano, embeddings y coseno, el sello de posición, la atención y cómo elige palabra un GPT, y al final lo mismo con Keras. Se ejecuta en tu navegador (el paso de Keras, en Colab).", "min": 65}
           ]
         },
         {
