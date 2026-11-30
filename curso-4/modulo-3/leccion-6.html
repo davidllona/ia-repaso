@@ -21,7 +21,7 @@
       <p class="eyebrow">Curso 4 · Módulo 3 · Lección 6 de 8</p>
       <h1>batch_size decide cuántos pasos das en cada época</h1>
       <p class="lead"><strong>Batch, mini-batch y SGD</strong> son el mismo bucle con distinto tamaño de lote. Pasar de uno a otro es cambiar un número en el <code>DataLoader</code>.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
@@ -30,23 +30,63 @@
 <details class="predice">
   <summary>Tienes 60 películas y entrenas 5 épocas con el mismo learning rate. ¿Quién acaba más cerca del fondo: con lotes de 60, de 10 o de 1?<span class="hint"></span></summary>
   <div>
-    <p><strong>Con lotes de 1 (SGD).</strong> Da 300 actualizaciones, frente a 30 (lotes de 10) y 5 (lote completo): el MSE final es 0,0098, 123,7 y 400,6. No es que el SGD sea mejor por naturaleza: con las mismas épocas ha dado 60 veces más pasos.</p>
+    <p><strong>Con lotes de 1.</strong> Da 300 pasos, frente a 30 (lotes de 10) y 5 (lote completo): el MSE final es 0,0098, 123,7 y 400,6. No es que sea mejor por naturaleza: con las mismas épocas ha dado 60 veces más pasos.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">El mismo promedio, con más o menos películas</h2>
-<p>El gradiente del coste es un <strong>promedio</strong> sobre las muestras, y se puede estimar con cuantas quieras. Es como una encuesta de satisfacción: leer todas las opiniones antes de cambiar nada (fiable pero lento), cambiar tras cada opinión (rápido pero caprichoso) o leerlas de 32 en 32.</p>
+<h2 id="idea">1 · El mismo promedio, con más o menos películas</h2>
+<p>El gradiente del MSE es una <strong>media</strong> sobre todas las películas. Una media se puede <em>estimar</em> con solo unas pocas. Es como una encuesta: leer todas las opiniones antes de cambiar nada, cambiar tras cada opinión o leerlas de 32 en 32.</p>
+<p>Un <strong>lote</strong> (<em>batch</em>) es el grupo de películas con el que se da cada paso. <code>batch_size</code> es su tamaño:</p>
 <table>
-  <thead><tr><th>Variante</th><th><code>batch_size</code></th><th>Pasos por época (N = 60)</th></tr></thead>
+  <thead><tr><th>Variante</th><th>batch_size</th><th>Pasos por época (60)</th></tr></thead>
   <tbody>
     <tr><td><strong>Batch</strong></td><td>60 (todas)</td><td>1</td></tr>
     <tr><td><strong>Mini-batch</strong></td><td>p. ej. 10</td><td>6</td></tr>
     <tr><td><strong>SGD</strong></td><td>1</td><td>60</td></tr>
   </tbody>
 </table>
-<p>Con <code>DataLoader(dataset, batch_size=10, shuffle=True)</code> el bucle gana un <code>for</code> interior, <code>for x, y in loader:</code>, y cada vuelta (una <strong>iteración</strong>) hace forward, coste, <code>zero_grad</code>, <code>backward</code> y <code>step</code> con un lote. <code>shuffle=True</code> baraja en cada época; el último lote puede salir más pequeño, y <code>drop_last=True</code> lo descarta.</p>
-<p>Los lotes pequeños dan muchos pasos baratos pero ruidosos: el camino zigzaguea y, con \( lr \) fijo, nunca se asienta del todo. El <strong>mini-batch</strong> (32, 64, 256…) es el término medio y el estándar en deep learning.</p>
+</section>
+
+<section>
+<h2 id="numeros">2 · Con números: el gradiente de cada película</h2>
+<p>Con w = b = 0 y las tres películas de siempre, cada una por su cuenta da su propio gradiente:</p>
+<div class="anim-pasos" data-titulo="Gradientes (de w y de b) según el lote">
+  <div class="paso"><p><strong>1. Solo Shrek</strong> (error −2, x = 1).</p><span class="grande">−4 · −4</span></div>
+  <div class="paso"><p><strong>2. Solo Toy Story</strong> (error −5, x = 2).</p><span class="grande">−20 · −10</span></div>
+  <div class="paso"><p><strong>3. Solo El Rey León</strong> (error −8, x = 3).</p><span class="grande">−48 · −16</span></div>
+  <div class="paso"><p><strong>4. Las tres (batch):</strong> la media de las tres. Es el gradiente «de verdad».</p><span class="grande">−24 · −10</span></div>
+  <div class="paso"><p><strong>5. Lote de 2</strong> (Shrek y El Rey León): media de dos. Ya se acerca.</p><span class="grande">−26 · −10</span></div>
+</div>
+<p>Una película sola da una estimación <strong>ruidosa</strong> (−4 o −48 según cuál toque). Un lote más grande se acerca más a la de verdad.</p>
+</section>
+
+<section>
+<h2 id="loader">3 · <code>DataLoader</code> sirve los lotes</h2>
+<p>Dos piezas de PyTorch se reparten el trabajo:</p>
+<ul class="flow">
+  <li class="a">Dataset<small>la caja: cuántas películas hay y «dame la n.º i»</small></li>
+  <li class="b">DataLoader<small>las sirve en lotes de batch_size</small></li>
+  <li class="d">for x, y in loader<small>una vuelta por lote</small></li>
+</ul>
+<p>El bucle gana un <code>for</code> por dentro. Cada vuelta con un lote es una <strong>iteración</strong>: predecir, medir, vaciar, calcular y mover, como siempre.</p>
+<div class="anim-pasos" data-titulo="Una época con 60 películas y batch_size = 10">
+  <div class="paso"><p><strong>1. Barajar.</strong> Con <code>shuffle=True</code> el orden cambia en cada época.</p><span class="grande">60 películas en otro orden</span></div>
+  <div class="paso"><p><strong>2. Lote 1:</strong> las 10 primeras. Las cinco líneas del bucle.</p><span class="grande">paso 1</span></div>
+  <div class="paso"><p><strong>3. Lote 2:</strong> las 10 siguientes, con el modelo ya movido.</p><span class="grande">paso 2</span></div>
+  <div class="paso"><p><strong>4. … hasta el lote 6.</strong> Se acabaron las películas: fin de la época.</p><span class="grande">6 pasos por época</span></div>
+  <div class="paso"><p><strong>5. Nueva época:</strong> se baraja otra vez y vuelta a empezar.</p><span class="grande">5 épocas = 30 pasos</span></div>
+</div>
+</section>
+
+<section>
+<h2 id="ruido">4 · Muchos pasos baratos o pocos fiables</h2>
+<ul class="flow">
+  <li class="a">BATCH<small>pocos pasos, camino suave</small></li>
+  <li class="d">MINI-BATCH<small>32, 64, 256…: el término medio</small></li>
+  <li class="b">SGD<small>muchos pasos, camino en zigzag</small></li>
+</ul>
+<p>Con lotes pequeños el camino zigzaguea y, con un lr fijo, nunca se asienta del todo en el fondo. El <strong>mini-batch</strong> es lo estándar en deep learning.</p>
 </section>
 
 <figure class="demo" data-demo="curso4/c4m3-lotes" data-titulo="Batch, mini-batch y SGD: lotes, camino y coste por época">
@@ -54,31 +94,28 @@
   <div class="observa">Con 30 el camino es suave pero da 1 paso por época; con 1 da 30 y zigzaguea alrededor del fondo sin asentarse.</div>
 </figure>
 
-<section>
-<h2 id="numeros">Con números: el gradiente de cada película</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · \( w = b = 0 \)</span>
-  <p>El gradiente de una sola película es \( dw = 2\cdot\text{error}\cdot x \) y \( db = 2\cdot\text{error} \):</p>
-  <table>
-    <thead><tr><th>Lote</th><th>\( dw \)</th><th>\( db \)</th></tr></thead>
-    <tbody>
-      <tr><td>Shrek (error −2, x = 1)</td><td>−4</td><td>−4</td></tr>
-      <tr><td>Toy Story (−5, x = 2)</td><td>−20</td><td>−10</td></tr>
-      <tr><td>El Rey León (−8, x = 3)</td><td>−48</td><td>−16</td></tr>
-      <tr><th scope="row">las 3 (batch)</th><td class="res">−24</td><td class="res">−10</td></tr>
-      <tr><th scope="row">Shrek + Rey León</th><td>−26</td><td>−10</td></tr>
-    </tbody>
-  </table>
-  <p>El promedio de las tres da el gradiente completo (−24, −10). Una sola película da una estimación ruidosa (−4 o −48 según cuál toque); el lote de 2 se acerca más (−26).</p>
-</div>
-</section>
-
 <details class="predice">
   <summary>Tienes 60 películas y usas <code>batch_size=7</code>. ¿Cuántos lotes da cada época? ¿Y con <code>drop_last=True</code>?<span class="hint"></span></summary>
   <div>
-    <p><strong>9 y 8.</strong> 60 = 8 · 7 + 4: ocho lotes de 7 y un último de 4. <code>len(loader)</code> te da 9. Con <code>drop_last=True</code> se tira ese lote incompleto y quedan 8 actualizaciones por época.</p>
+    <p><strong>9 y 8.</strong> 60 = 8 · 7 + 4: ocho lotes de 7 y un último de 4. <code>drop_last=True</code> («tira el último») descarta ese lote incompleto y quedan 8 pasos por época.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Lote (batch)</dt><dd>El grupo de películas con el que se da cada paso.</dd></div>
+  <div><dt>batch_size</dt><dd>El tamaño del lote. <em>60, 10 o 1.</em></dd></div>
+  <div><dt>Batch</dt><dd>Todas a la vez: 1 paso por época, suave y lento.</dd></div>
+  <div><dt>Mini-batch</dt><dd>Lotes medianos (32, 64…): el estándar.</dd></div>
+  <div><dt>SGD</dt><dd>De una en una: muchos pasos, ruidosos. <em>60 por época.</em></dd></div>
+  <div><dt>Iteración</dt><dd>Una vuelta del bucle con un lote: un paso.</dd></div>
+  <div><dt>Dataset</dt><dd>La caja de datos: cuántos hay y «dame el n.º i».</dd></div>
+  <div><dt>DataLoader</dt><dd>Sirve el Dataset en lotes. <em>DataLoader(datos, batch_size=10, shuffle=True).</em></dd></div>
+  <div><dt>shuffle</dt><dd>Barajar en cada época.</dd></div>
+  <div><dt>drop_last</dt><dd>Tirar el último lote si sale incompleto. <em>60 con lotes de 7: 9 → 8.</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -132,7 +169,7 @@
 </section>
 
 <details class="profundizar">
-  <summary><span>Profundizar: la explicación completa<small>La analogía de la encuesta, ventajas e inconvenientes de cada variante, el bucle con DataLoader y el resultado del fragmento 10, los detalles de shuffle, drop_last, num_workers y la semilla, y el aviso sobre el loss de un lote.</small></span></summary>
+  <summary><span>Profundizar: la explicación completa<small>La analogía de la encuesta, ventajas e inconvenientes de cada variante, el bucle con DataLoader y el resultado del <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>, los detalles de shuffle, drop_last, num_workers y la semilla, y el aviso sobre el loss de un lote.</small></span></summary>
   <div class="prof-body">
 <h2 id="lotes">Batch, mini-batch y SGD con <code>DataLoader</code></h2>
 
@@ -178,13 +215,15 @@
 
 <h3>Con <code>DataLoader</code> en el bucle</h3>
 <p>El bucle de entrenamiento gana un <code>for</code> interior: la <strong>época</strong> recorre todos los datos y cada <strong>iteración</strong> procesa un lote:</p>
-<pre class="ascii">for epoch in range(epochs):
-    for x, y in loader:                 # una iteración = un lote
-        loss = criterion(model(x), y)
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()</pre>
-<p>El <em>cambio de «batch» a «SGD»</em> es literalmente cambiar un número: <code>DataLoader(dataset, batch_size=60)</code> es batch GD, <code>batch_size=10</code> es mini-batch y <code>batch_size=1</code> es SGD. El fragmento 10 los ejecuta con los 60 puntos de los laboratorios, mismo <code>lr = 0,01</code> y 5 épocas: hace <strong>5, 30 y 300 actualizaciones</strong> respectivamente y el MSE final es 400,6, 123,7 y 0,0098. No es que SGD sea «mejor» por naturaleza: es que con el mismo número de épocas ha dado 60 veces más pasos. Con 300 actualizaciones llega a \( w = -3{,}003 \), mientras que el batch, con 5, se ha quedado en \( w = -8{,}22 \).</p>
+<ol class="pasos">
+  <li><code>for epoch in range(epochs):</code> una vuelta por época…</li>
+  <li><code>for x, y in loader:</code> …y, dentro, una iteración por lote:</li>
+  <li><code>loss = criterion(model(x), y)</code></li>
+  <li><code>optimizer.zero_grad()</code></li>
+  <li><code>loss.backward()</code></li>
+  <li><code>optimizer.step()</code></li>
+</ol>
+<p>El <em>cambio de «batch» a «SGD»</em> es literalmente cambiar un número: <code>DataLoader(dataset, batch_size=60)</code> es batch GD, <code>batch_size=10</code> es mini-batch y <code>batch_size=1</code> es SGD. El <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> los ejecuta con los 60 puntos de los laboratorios, mismo <code>lr = 0,01</code> y 5 épocas: hace <strong>5, 30 y 300 actualizaciones</strong> respectivamente y el MSE final es 400,6, 123,7 y 0,0098. No es que SGD sea «mejor» por naturaleza: es que con el mismo número de épocas ha dado 60 veces más pasos. Con 300 actualizaciones llega a \( w = -3{,}003 \), mientras que el batch, con 5, se ha quedado en \( w = -8{,}22 \).</p>
 
 <h3>Los detalles del <code>DataLoader</code></h3>
 <ul>
@@ -207,103 +246,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-10">
-  <header>
-    <h3>10 · <code>Dataset</code> + <code>DataLoader</code>: batch, mini-batch y SGD</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Entrenar con el mismo número de épocas y el mismo <code>lr</code> variando <code>batch_size</code> (60, 10 y 1), contar las actualizaciones por época y ver cómo reparte los lotes <code>drop_last</code>.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-from torch.utils.data import Dataset, DataLoader
-
-class Data(Dataset):
-    def __init__(self):
-        torch.manual_seed(0)
-        self.x = torch.arange(-3, 3, 0.1).view(-1, 1)
-        self.y = -3 * self.x + 0.1 * torch.randn(self.x.size())
-        self.len = self.x.shape[0]
-
-    def __getitem__(self, index):
-        return self.x[index], self.y[index]
-
-    def __len__(self):
-        return self.len
-
-dataset = Data()
-print("muestras:", len(dataset), " primera:", [round(v.item(), 3) for v in dataset[0]])
-
-def entrenar(batch_size, lr, epocas=5):
-    torch.manual_seed(1)
-    model = nn.Linear(1, 1)
-    with torch.no_grad():
-        model.weight.fill_(-10.0); model.bias.fill_(-20.0)
-    optimizer = torch.optim.SGD(model.parameters(), lr=lr)
-    criterion = nn.MSELoss()
-    loader = DataLoader(dataset, batch_size=batch_size, shuffle=True)
-    pasos = 0
-    for epoch in range(epocas):
-        for x, y in loader:
-            loss = criterion(model(x), y)
-            optimizer.zero_grad()
-            loss.backward()
-            optimizer.step()
-            pasos += 1
-    total = criterion(model(dataset.x), dataset.y).item()
-    return pasos, model.weight.item(), model.bias.item(), total
-
-print("batch_size  lr     actualizaciones  w        b        MSE total")
-for bs, lr in [(60, 0.01), (10, 0.01), (1, 0.01)]:
-    pasos, w, b, mse = entrenar(bs, lr)
-    print(f"{bs:10d}  {lr:&lt;5}  {pasos:15d}  {w:7.4f}  {b:7.4f}  {mse:8.4f}")
-
-for kw in ({}, {"drop_last": True}):
-    tamanos = [len(x) for x, _ in DataLoader(dataset, batch_size=7, **kw)]
-    print(kw or "por defecto", "-&gt;", tamanos)</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-3"><td><code>import torch …</code></td><td><code>torch</code>, <code>nn</code> y las clases <code>Dataset</code> y <code>DataLoader</code> (módulo 2).</td></tr>
-        <tr data-lines="5"><td><code>class Data(Dataset):</code></td><td>Nuestro <code>Dataset</code> propio.</td></tr>
-        <tr data-lines="6-10"><td><code>def __init__(self): …</code></td><td>El constructor genera los 60 puntos de los laboratorios (con la semilla 0 dentro, para que sean siempre los mismos) y guarda cuántos hay.</td></tr>
-        <tr data-lines="12-13"><td><code>def __getitem__(self, index): …</code></td><td><code>__getitem__</code> devuelve la pareja (<em>x</em>, <em>y</em>) de la muestra <code>index</code>.</td></tr>
-        <tr data-lines="15-16"><td><code>def __len__(self): …</code></td><td><code>__len__</code> dice cuántas muestras hay.</td></tr>
-        <tr data-lines="18"><td><code>dataset = Data()</code></td><td>Crea el dataset.</td></tr>
-        <tr data-lines="19"><td><code>print("muestras:", len(dataset), " primera:", [rou …</code></td><td>Imprime cuántas muestras tiene y la primera pareja (<code>dataset[0]</code> llama a <code>__getitem__(0)</code>).</td></tr>
-        <tr data-lines="21"><td><code>def entrenar(batch_size, lr, epocas=5):</code></td><td>Una función que entrena y devuelve el resultado, para poder repetirla con distintos lotes.</td></tr>
-        <tr data-lines="22-25"><td><code>torch.manual_seed(1) …</code></td><td>Semilla, modelo con los mismos pesos iniciales (−10 y −20) en cada ejecución.</td></tr>
-        <tr data-lines="26-27"><td><code>optimizer = torch.optim.SGD(model.parameters(), lr …</code></td><td>Optimizador SGD y coste.</td></tr>
-        <tr data-lines="28"><td><code>loader = DataLoader(dataset, batch_size=batch_size …</code></td><td>El <code>DataLoader</code>: <code>batch_size</code> es el tamaño del lote y <code>shuffle=True</code> baraja en cada época.</td></tr>
-        <tr data-lines="29"><td><code>pasos = 0</code></td><td>Contador de actualizaciones.</td></tr>
-        <tr data-lines="30"><td><code>for epoch in range(epocas):</code></td><td>Bucle de épocas.</td></tr>
-        <tr data-lines="31"><td><code>for x, y in loader:</code></td><td>Bucle de lotes: cada iteración recibe un lote <code>x</code>, <code>y</code>.</td></tr>
-        <tr data-lines="32-35"><td><code>loss = criterion(model(x), y) …</code></td><td>Las cinco líneas de siempre, ahora con el coste del <em>lote</em>.</td></tr>
-        <tr data-lines="36"><td><code>pasos += 1</code></td><td>Cuenta una actualización.</td></tr>
-        <tr data-lines="37"><td><code>total = criterion(model(dataset.x), dataset.y).ite …</code></td><td>Al acabar, el MSE de <em>todo</em> el conjunto (para comparar), no el de un lote.</td></tr>
-        <tr data-lines="38"><td><code>return pasos, model.weight.item(), model.bias.item …</code></td><td>Devuelve nº de actualizaciones, parámetros finales y coste.</td></tr>
-        <tr data-lines="40"><td><code>print("batch_size  lr     actualizaciones  w       …</code></td><td>Cabecera de la tabla de resultados.</td></tr>
-        <tr data-lines="41-43"><td><code>for bs, lr in [(60, 0.01), (10, 0.01), (1, 0.01)]: …</code></td><td>Tres entrenamientos con el mismo lr: batch (60), mini-batch (10) y SGD (1), e imprime una fila para cada uno.</td></tr>
-        <tr data-lines="45-47"><td><code>for kw in ({}, {"drop_last": True}): …</code></td><td>Muestra cómo reparte los lotes un <code>DataLoader</code> con <code>batch_size=7</code> sin y con <code>drop_last=True</code>: <code>len(x)</code> es el tamaño de cada lote.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>muestras: 60  primera: [-3.0, 8.887]
-batch_size  lr     actualizaciones  w        b        MSE total
-        60  0.01                 5  -8.2198  -18.1078  400.6223
-        10  0.01                30  -4.2239  -10.9715  123.6977
-         1  0.01               300  -3.0029  -0.0326    0.0098
-por defecto -&gt; [7, 7, 7, 7, 7, 7, 7, 7, 4]
-{'drop_last': True} -&gt; [7, 7, 7, 7, 7, 7, 7, 7]</pre>
-    <p>Con 5 épocas y el mismo <code>lr = 0,01</code>: el <em>batch</em> hace <strong>5</strong> actualizaciones y se queda lejos (<em>w</em> = −8,22; MSE 400,6); el mini-batch de 10 hace <strong>30</strong> (MSE 123,7) y SGD con lotes de 1 hace <strong>300</strong> y llega a <em>w</em> = −3,003, <em>b</em> = −0,033 y MSE 0,0098. No es que SGD sea «mejor» en sí: ha dado 60 veces más pasos por el mismo número de épocas. Con <code>batch_size=7</code>, los 60 datos dan 9 lotes, el último de solo 4; con <code>drop_last=True</code> se tira y quedan 8.</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-7"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Pasos 7 y 11 · Un repartidor de lotes hecho a mano: 5, 30 o 300 pasos según batch_size y el último lote incompleto; luego con DataLoader. Pulsas ▶ y se ejecuta en tu navegador (el paso 11, en Colab).</span></span></a>
 </section>
 
 </div>

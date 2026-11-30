@@ -20,8 +20,8 @@
     <div>
       <p class="eyebrow">Curso 4 · Módulo 3 · Lección 5 de 8</p>
       <h1>zero_grad, backward, step: el bucle de todo PyTorch</h1>
-      <p class="lead">Lo que hacías a mano tiene su pieza en PyTorch: <code>nn.Linear</code> predice, <code>nn.MSELoss</code> mide y <code>optim.SGD</code> mueve los parámetros. Son cinco líneas que verás en <strong>todos</strong> los programas que entrenan algo.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a></p>
+      <p class="lead">Lo que hacías a mano tiene su pieza en PyTorch: <code>nn.Linear</code> predice, <code>nn.MSELoss</code> mide y <code>optim.SGD</code> mueve los números. Son cinco líneas que verás en <strong>todos</strong> los programas que entrenan algo.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
@@ -30,21 +30,33 @@
 <details class="predice">
   <summary>Quitas <code>optimizer.zero_grad()</code> del bucle. ¿Qué pasa: da un error, entrena igual o el coste empieza a oscilar?<span class="hint"></span></summary>
   <div>
-    <p><strong>Oscila, sin ningún error.</strong> Cada <code>backward()</code> suma su gradiente a los de las vueltas anteriores, así que los pasos son cada vez más grandes y el modelo se pasa de largo. PyTorch no vacía solo porque acumular a veces es útil (sumar varios lotes pequeños para simular uno enorme).</p>
+    <p><strong>Oscila, sin ningún error.</strong> Cada <code>backward()</code> suma su gradiente a los de antes, los pasos crecen y el modelo se pasa de largo.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Cada línea a mano tiene su pieza</h2>
-<p>El modelo es <code>model = nn.Linear(1, 1)</code>, el coste <code>criterion = nn.MSELoss()</code> y el <strong>optimizador</strong> <code>optimizer = torch.optim.SGD(model.parameters(), lr=0.1)</code>: recibe los parámetros que debe mover y el tamaño del paso. Con ellos el bucle queda así:</p>
-<pre class="ascii">for epoch in range(epochs):
-  yhat = model(x)            # 1
-  loss = criterion(yhat, y)  # 2
-  optimizer.zero_grad()      # 3
-  loss.backward()            # 4
-  optimizer.step()           # 5</pre>
-<p>Son (1) forward, (2) coste, (3) vaciar, (4) gradientes y (5) mover. <code>step()</code> hace exactamente \( p \leftarrow p - lr\cdot p.\mathrm{grad} \) en cada parámetro: entrenando así salen <strong>los mismos</strong> \( w \) y \( b \) que con el bucle a mano. El orden importa: <code>step()</code> va <em>después</em> de <code>backward()</code> (necesita los gradientes nuevos) y <code>zero_grad()</code> <em>antes</em> del <code>backward()</code> siguiente. En PyTorch 2.x, <code>zero_grad()</code> no pone ceros sino <code>None</code>.</p>
-<p>Con <code>SGD(..., momentum=0.9)</code> el paso tiene <strong>inercia</strong>, como una bola pesada: guarda una velocidad \( v \leftarrow \mu\,v + g \) y avanza \( p \leftarrow p - lr\cdot v \). En un valle estrecho las sacudidas de un lado a otro se cancelan y el avance a lo largo del valle se acumula.</p>
+<h2 id="idea">1 · Cada cosa a mano tiene su pieza</h2>
+<table>
+  <thead><tr><th>A mano</th><th>Pieza de PyTorch</th></tr></thead>
+  <tbody>
+    <tr><td>predecir con w · x + b</td><td><code>nn.Linear(1, 1)</code></td></tr>
+    <tr><td>medir el MSE</td><td><code>nn.MSELoss()</code></td></tr>
+    <tr><td>mover: número − lr × gradiente</td><td><code>optim.SGD</code></td></tr>
+  </tbody>
+</table>
+<p>El <strong>optimizador</strong> es la pieza que mueve los números del modelo. Sale del cajón <code>torch.optim</code>. <strong>SGD</strong> es el más sencillo: el descenso del gradiente de siempre. Se crea con <code>optim.SGD(model.parameters(), lr=0.1)</code>: la lista de números que debe mover y el tamaño del paso.</p>
+</section>
+
+<section>
+<h2 id="bucle">2 · Las cinco líneas del bucle</h2>
+<div class="anim-pasos" data-titulo="Una época, línea a línea">
+  <div class="paso"><p><strong>1. Predecir.</strong> <code>yhat = model(x)</code></p><span class="grande">forward</span></div>
+  <div class="paso"><p><strong>2. Medir.</strong> <code>loss = criterion(yhat, y)</code></p><span class="grande">coste</span></div>
+  <div class="paso"><p><strong>3. Vaciar.</strong> <code>optimizer.zero_grad()</code> borra los gradientes de la vuelta anterior.</p><span class="grande">.grad → vacío</span></div>
+  <div class="paso"><p><strong>4. Calcular.</strong> <code>loss.backward()</code> deja los gradientes nuevos en cada <code>.grad</code>.</p><span class="grande">gradientes</span></div>
+  <div class="paso"><p><strong>5. Mover.</strong> <code>optimizer.step()</code> hace número − lr × gradiente en todos los números del modelo.</p><span class="grande">w y b cambian</span></div>
+</div>
+<p>Las cinco van dentro de <code>for epoch in range(epochs):</code>, que repite el bloque una vez por época. Con los mismos valores de partida salen <strong>los mismos</strong> w y b que con el bucle a mano.</p>
 </section>
 
 <figure class="demo" data-demo="curso4/c4m3-bucle-lineas" data-titulo="El bucle de entrenamiento, línea a línea">
@@ -53,31 +65,68 @@
 </figure>
 
 <section>
-<h2 id="numeros">Con números: dos pasos con momentum</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · \( lr = 0{,}1 \), \( \mu = 0{,}9 \)</span>
-  <p>El recomendador tiene un único mando \( p \) («cuánto peso da al género de lo que ves»), el mejor ajuste es \( p = 5 \) y el coste es \( (p - 5)^2 \), con gradiente \( g = 2(p - 5) \). Partimos de \( p = 0 \):</p>
-  <ol class="pasos">
-    <li><strong>Paso 1.</strong> \( g = -10 \); \( v = 0{,}9\cdot 0 - 10 = -10 \); \( p = 0 - 0{,}1\cdot(-10) = 1 \).</li>
-    <li><strong>Paso 2.</strong> \( g = 2(1 - 5) = -8 \); \( v = 0{,}9\cdot(-10) - 8 = -17 \); \( p = 1 + 1{,}7 = \) <span class="res">2,7</span>.</li>
-  </ol>
-  <p>Sin momentum, el paso 2 usaría solo \( g = -8 \) y llegaría a \( p = 1{,}8 \). La velocidad acumulada (−17 en vez de −8) empuja más.</p>
+<h2 id="orden">3 · El orden importa</h2>
+<div class="callout regla">
+  <span class="lbl">Regla fácil</span>
+  <p><code>step()</code> va <strong>después</strong> de <code>backward()</code>: necesita los gradientes nuevos. <code>zero_grad()</code> va <strong>antes</strong> del <code>backward()</code> siguiente. En PyTorch 2, <code>zero_grad()</code> no pone ceros: deja el <code>.grad</code> vacío (<code>None</code>).</p>
+</div>
+</section>
+
+<section>
+<h2 id="momentum">4 · Momentum: una bola con inercia</h2>
+<p>Con <code>optim.SGD(..., momentum=0.9)</code> el paso tiene <strong>inercia</strong>, como una bola pesada que rueda cuesta abajo. Guarda una <strong>velocidad</strong> v:</p>
+<ul class="flow">
+  <li class="a">VELOCIDAD<small>v = 0,9 · v + gradiente</small></li>
+  <li class="b">PASO<small>número − lr · v</small></li>
+</ul>
+<p>El 0,9 (se escribe μ, «mu») dice cuánto recuerda de la velocidad anterior. En un valle estrecho, los bandazos de lado a lado se anulan y el avance por el fondo se acumula.</p>
+</section>
+
+<figure class="demo" data-demo="curso4/c4m3-momentum" data-titulo="SGD con y sin momentum en un valle estrecho">
+  <div class="haz">Pulsa «Ejecutar 300 pasos» con lr = 0,008 y μ = 0,9. Compara el camino azul (sin momentum) con el rojo (con momentum). Prueba μ = 0,5 y μ = 0,99.</div>
+  <div class="observa">Al principio la bola roja se pasa de largo, pero luego avanza por el valle mucho más deprisa. Con μ = 0,99 oscila mucho y tarda en asentarse.</div>
+</figure>
+
+<section>
+<h2 id="numeros">5 · Con números: dos pasos con momentum</h2>
+<p>El recomendador tiene un solo mando, p («cuánto pesa el género de lo que ves»). El mejor valor es 5 y el coste es (p − 5)². Su gradiente: 2 · (p − 5). Empezamos en p = 0, con lr = 0,1:</p>
+<div class="anim-pasos" data-titulo="Momentum 0,9, paso a paso">
+  <div class="paso"><p><strong>1. Gradiente.</strong> 2 · (0 − 5).</p><span class="grande">g = −10</span></div>
+  <div class="paso"><p><strong>2. Velocidad.</strong> 0,9 · 0 + (−10). Paso: 0 − 0,1 · (−10).</p><span class="grande">v = −10 · p = 1</span></div>
+  <div class="paso"><p><strong>3. Nuevo gradiente.</strong> 2 · (1 − 5).</p><span class="grande">g = −8</span></div>
+  <div class="paso"><p><strong>4. La velocidad acumula.</strong> 0,9 · (−10) + (−8). Paso: 1 − 0,1 · (−17).</p><span class="grande">v = −17 · p = 2,7</span></div>
+  <div class="paso"><p><strong>5. Sin momentum</strong> el segundo paso usaría solo −8 y llegaría a 1,8.</p><span class="grande">2,7 frente a 1,8</span></div>
 </div>
 </section>
 
 <details class="predice">
-  <summary>Con \( \mu = 0{,}9 \), si el gradiente fuera siempre el mismo, ¿cuánto más largos acabarían siendo los pasos que sin momentum?<span class="hint"></span></summary>
+  <summary>Con μ = 0,9, si el gradiente fuera siempre el mismo, ¿cuánto más largos acabarían siendo los pasos que sin momentum?<span class="hint"></span></summary>
   <div>
-    <p><strong>10 veces.</strong> La velocidad crece hasta \( g/(1-\mu) = g/0{,}1 \). Por eso al principio el momentum se pasa de largo (en el fragmento 12 el coste sube a 63 en el paso 5) y luego avanza mucho más deprisa: <code>lr</code> y <code>momentum</code> se eligen juntos.</p>
+    <p><strong>10 veces:</strong> la velocidad crece hasta el gradiente entre 0,1. Por eso al principio el momentum se pasa de largo (con los datos del <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>, el coste sube a 63 en el paso 5) y luego avanza mucho más deprisa: <code>lr</code> y <code>momentum</code> se eligen juntos.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Optimizador</dt><dd>La pieza que mueve los números del modelo. <em>optim.SGD.</em></dd></div>
+  <div><dt>SGD</dt><dd>El descenso del gradiente: número − lr × gradiente.</dd></div>
+  <div><dt>model.parameters()</dt><dd>La lista de números que el optimizador puede mover. <em>weight y bias.</em></dd></div>
+  <div><dt>criterion</dt><dd>El medidor del coste. <em>nn.MSELoss().</em></dd></div>
+  <div><dt>zero_grad()</dt><dd>Vacía los gradientes de la vuelta anterior. Va antes de backward().</dd></div>
+  <div><dt>backward()</dt><dd>Calcula los gradientes nuevos y los deja en .grad.</dd></div>
+  <div><dt>step()</dt><dd>Da el paso en todos los números. La única línea que cambia w y b.</dd></div>
+  <div><dt>Momentum</dt><dd>Inercia: el paso recuerda la velocidad anterior. <em>v = 0,9 · v + g.</em></dd></div>
+  <div><dt>Mu</dt><dd>Cuánto se recuerda de la velocidad. <em>0,9: hasta 10 veces más rápido.</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
     <li>Bucle estándar: <code>model(x)</code>, <code>criterion</code>, <code>zero_grad()</code>, <code>backward()</code>, <code>step()</code>.</li>
-    <li><code>step()</code> es el mismo \( p \leftarrow p - lr\cdot p.\mathrm{grad} \) del bucle a mano; sin <code>zero_grad()</code> los gradientes se acumulan.</li>
-    <li>El momentum suma inercia: \( v \leftarrow \mu v + g \); acelera en los valles largos, pero al principio se pasa.</li>
+    <li><code>step()</code> es el mismo p ← p − lr · p.grad del bucle a mano; sin <code>zero_grad()</code> los gradientes se acumulan.</li>
+    <li>El momentum suma inercia: v ← μ·v + g; acelera en los valles largos, pero al principio se pasa.</li>
   </ul>
 </div>
 
@@ -142,7 +191,7 @@
     <tr><td>actualizar</td><td><code>with torch.no_grad(): w -= lr * w.grad ...</code></td><td><code>optimizer.step()</code></td></tr>
   </tbody>
 </table>
-<p>El <strong>optimizador</strong> se crea con los parámetros que debe mover y el learning rate: <code>optimizer = torch.optim.SGD(model.parameters(), lr=0.1)</code>. SGD son las siglas de <em>Stochastic Gradient Descent</em>; en PyTorch la clase <code>SGD</code> es la que implementa el descenso del gradiente (con un solo lote, es el «batch GD»; con lotes más pequeños, el SGD y el mini-batch del apartado siguiente). Su <code>step()</code> hace exactamente \( p \leftarrow p - lr\cdot p.\mathrm{grad} \) para cada parámetro. El fragmento 9 lo demuestra: entrena con <code>nn.Linear</code> + <code>MSELoss</code> + <code>SGD</code> y comprueba que los \( w \) y \( b \) finales son <strong>los mismos</strong> que los del bucle a mano.</p>
+<p>El <strong>optimizador</strong> se crea con los parámetros que debe mover y el learning rate: <code>optimizer = torch.optim.SGD(model.parameters(), lr=0.1)</code>. SGD son las siglas de <em>Stochastic Gradient Descent</em>; en PyTorch la clase <code>SGD</code> es la que implementa el descenso del gradiente (con un solo lote, es el «batch GD»; con lotes más pequeños, el SGD y el mini-batch del apartado siguiente). Su <code>step()</code> hace exactamente \( p \leftarrow p - lr\cdot p.\mathrm{grad} \) para cada parámetro. El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> lo demuestra: entrena con <code>nn.Linear</code> + <code>MSELoss</code> + <code>SGD</code> y comprueba que los \( w \) y \( b \) finales son <strong>los mismos</strong> que los del bucle a mano.</p>
 
 <p>Los argumentos de <code>SGD</code> que debes conocer:</p>
 <table>
@@ -155,16 +204,18 @@
     <tr><td><code>nesterov</code></td><td>variante de momentum que «mira un poco hacia delante»</td><td>False</td></tr>
   </tbody>
 </table>
-<p>El optimizador guarda su configuración en <code>optimizer.param_groups</code> (una lista de grupos de parámetros, cada uno con su <code>lr</code>, <code>momentum</code>…): el fragmento 9 la imprime. Así se puede, más adelante, dar un learning rate distinto a cada capa.</p>
+<p>El optimizador guarda su configuración en <code>optimizer.param_groups</code> (una lista de grupos de parámetros, cada uno con su <code>lr</code>, <code>momentum</code>…): el <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> la imprime. Así se puede, más adelante, dar un learning rate distinto a cada capa.</p>
 
 <h3>El bucle estándar, y por qué ese orden</h3>
 <p>Las cinco líneas que verás en <em>todos</em> los programas de PyTorch:</p>
-<pre class="ascii">for epoch in range(epochs):
-    yhat = model(x)               # 1. forward
-    loss = criterion(yhat, y)     # 2. coste
-    optimizer.zero_grad()         # 3. vaciar los .grad de la vuelta anterior
-    loss.backward()               # 4. calcular los gradientes de ESTA vuelta
-    optimizer.step()              # 5. mover los parámetros con esos gradientes</pre>
+<ol class="pasos">
+  <li><code>yhat = model(x)</code>: 1, forward.</li>
+  <li><code>loss = criterion(yhat, y)</code>: 2, coste.</li>
+  <li><code>optimizer.zero_grad()</code>: 3, vaciar los <code>.grad</code> de la vuelta anterior.</li>
+  <li><code>loss.backward()</code>: 4, calcular los gradientes de <em>esta</em> vuelta.</li>
+  <li><code>optimizer.step()</code>: 5, mover los parámetros con esos gradientes.</li>
+</ol>
+<p>Las cinco van dentro de <code>for epoch in range(epochs):</code>.</p>
 <p>El orden importa en dos sitios: <code>step()</code> tiene que ir <em>después</em> de <code>backward()</code> (necesita los gradientes recién calculados) y <code>zero_grad()</code> tiene que ir <em>antes</em> de <code>backward()</code> (puede estar al principio o al final de la vuelta, pero siempre antes del <code>backward()</code> siguiente; lo que no vale es no ponerlo). <strong>¿Por qué PyTorch no vacía los gradientes solo?</strong> Porque acumular es útil a veces: sumar los gradientes de varios lotes pequeños para simular un lote enorme que no cabe en memoria, o entrenar con dos costes a la vez. Como PyTorch no sabe cuál es tu caso, te deja a ti decidir cuándo vaciar. En PyTorch 2.x, <code>optimizer.zero_grad()</code> no pone ceros sino <code>None</code> (<code>set_to_none=True</code> por defecto, más rápido): si imprimes <code>w.grad</code> justo después verás <code>None</code>, no <code>0</code>.</p>
 
 <div class="callout recuerda">
@@ -189,182 +240,19 @@
     <li><strong>Paso 1.</strong> \( g = 2(0 - 5) = -10 \); \( v = 0{,}9\cdot 0 + (-10) = -10 \); \( p = 0 - 0{,}1\cdot(-10) = 1 \).</li>
     <li><strong>Paso 2.</strong> \( g = 2(1 - 5) = -8 \); \( v = 0{,}9\cdot(-10) + (-8) = -17 \); \( p = 1 - 0{,}1\cdot(-17) = 2{,}7 \).</li>
   </ol>
-  <p>Sin momentum, el paso 2 habría llegado a \( p = 1 + 0{,}8 = 1{,}8 \). Con él, a \( 2{,}7 \): la velocidad acumulada (−17 en vez de −8) ya empuja más. El fragmento 12 comprueba que el optimizador da exactamente 1,0 y 2,7.</p>
+  <p>Sin momentum, el paso 2 habría llegado a \( p = 1 + 0{,}8 = 1{,}8 \). Con él, a \( 2{,}7 \): la velocidad acumulada (−17 en vez de −8) ya empuja más. El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> comprueba que el optimizador da exactamente 1,0 y 2,7.</p>
 </div>
 
-<figure class="demo" data-demo="curso4/c4m3-momentum" data-titulo="SGD con y sin momentum en un valle estrecho">
-  <div class="haz">Pulsa «Ejecutar 300 pasos» con lr = 0,008 y μ = 0,9. Compara el camino azul (sin momentum) con el rojo (con momentum) y las curvas de coste. Prueba μ = 0,5 y μ = 0,99, y sube el learning rate.</div>
-  <div class="observa">Al principio el momentum <strong>empeora</strong> (la bola se pasa de largo y el coste se dispara), pero luego avanza por el valle mucho más deprisa que el SGD normal, que se arrastra con los gradientes minúsculos del fondo plano. Con μ muy alto (0,99) la bola oscila mucho y tarda en asentarse. Es un ajuste más: <code>lr</code> y <code>momentum</code> se eligen juntos.</div>
-</figure>
 
-<p>Con datos reales del fragmento 12 (50 puntos de \( y = 2x + 1 \) más ruido, con \( x \) entre 0 y 10, sin centrar, lr = 0,01 y 100 pasos), el MSE final es 0,053 sin momentum, 0,026 con \( \mu = 0{,}5 \) y 0,015 con \( \mu = 0{,}9 \); y el sesgo, que debería valer 0,976, llega a 0,577, 0,736 y 0,977 respectivamente. Fíjate en que con \( \mu = 0{,}9 \) el coste empieza mucho <em>peor</em> (63 en el paso 5) y acaba mejor: es la firma del momentum. En el <a href="../../curso-5/modulo-2.html">módulo 2 del Curso 5</a> lo verás de nuevo junto a otros optimizadores (Adam, RMSprop).</p>
+<p>Con datos reales del <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> (50 puntos de \( y = 2x + 1 \) más ruido, con \( x \) entre 0 y 10, sin centrar, lr = 0,01 y 100 pasos), el MSE final es 0,053 sin momentum, 0,026 con \( \mu = 0{,}5 \) y 0,015 con \( \mu = 0{,}9 \); y el sesgo, que debería valer 0,976, llega a 0,577, 0,736 y 0,977 respectivamente. Fíjate en que con \( \mu = 0{,}9 \) el coste empieza mucho <em>peor</em> (63 en el paso 5) y acaba mejor: es la firma del momentum. En el <a href="../../curso-5/modulo-2.html">módulo 2 del Curso 5</a> lo verás de nuevo junto a otros optimizadores (Adam, RMSprop).</p>
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-9">
-  <header>
-    <h3>9 · El bucle estándar: <code>nn.Linear</code> + <code>MSELoss</code> + <code>SGD</code>, y comprobación contra el bucle a mano</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Entrenar el mismo problema con las tres piezas de PyTorch y demostrar que el resultado es el mismo que el del bucle a mano (mismos valores iniciales, mismo <code>lr</code>).</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-
-torch.manual_seed(0)
-X = torch.arange(-3, 3, 0.1).view(-1, 1)
-Y = -3 * X + 0.1 * torch.randn(X.size())
-
-model = nn.Linear(1, 1)                          # el modelo
-with torch.no_grad():
-    model.weight.fill_(-10.0)                    # mismos valores iniciales que a mano
-    model.bias.fill_(-20.0)
-criterion = nn.MSELoss()                         # el coste
-optimizer = torch.optim.SGD(model.parameters(), lr=0.1)   # el optimizador
-
-for epoch in range(30):
-    yhat = model(X)                              # 1. hacia delante
-    loss = criterion(yhat, Y)                    # 2. coste
-    optimizer.zero_grad()                        # 3. vaciar gradientes
-    loss.backward()                              # 4. calcular gradientes
-    optimizer.step()                             # 5. actualizar parámetros
-    if epoch in (0, 3, 6, 10, 20, 29):
-        print(f"época {epoch:2d}  loss = {loss.item():9.4f}  w = {model.weight.item():7.4f}  b = {model.bias.item():8.4f}")
-
-print("param_groups:", {k: v for k, v in optimizer.param_groups[0].items() if k in ("lr", "momentum", "weight_decay")})
-
-# comprobación: lo mismo a mano con w -= lr * grad
-w = torch.tensor(-10.0, requires_grad=True)
-b = torch.tensor(-20.0, requires_grad=True)
-for epoch in range(30):
-    loss = torch.mean((w * X + b - Y) ** 2)
-    loss.backward()
-    with torch.no_grad():
-        w -= 0.1 * w.grad
-        b -= 0.1 * b.grad
-    w.grad.zero_(); b.grad.zero_()
-print("¿mismos w y b que a mano?", abs(model.weight.item() - w.item()) &lt; 1e-5 and abs(model.bias.item() - b.item()) &lt; 1e-5)</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch …</code></td><td>Importa <code>torch</code> y <code>nn</code>.</td></tr>
-        <tr data-lines="4-6"><td><code>torch.manual_seed(0) …</code></td><td>Los mismos datos que el fragmento 7 (misma semilla): 60 puntos de <em>y</em> = −3<em>x</em> más ruido.</td></tr>
-        <tr data-lines="8"><td><code>model = nn.Linear(1, 1)                          # …</code></td><td>El <strong>modelo</strong>: una capa lineal 1 → 1.</td></tr>
-        <tr data-lines="9-11"><td><code>with torch.no_grad(): …</code></td><td>Le fijamos los mismos valores iniciales que a mano (−10 y −20), en el sitio y sin apuntar en el grafo.</td></tr>
-        <tr data-lines="12"><td><code>criterion = nn.MSELoss()                         # …</code></td><td>El <strong>coste</strong>: un objeto <code>MSELoss</code> (promedio de cuadrados).</td></tr>
-        <tr data-lines="13"><td><code>optimizer = torch.optim.SGD(model.parameters(), lr …</code></td><td>El <strong>optimizador</strong>: SGD, al que se le entregan los parámetros del modelo y el learning rate.</td></tr>
-        <tr data-lines="15"><td><code>for epoch in range(30):</code></td><td>El bucle: 30 épocas con todos los datos a la vez.</td></tr>
-        <tr data-lines="16"><td><code>yhat = model(X)                              # 1.  …</code></td><td>1. Forward: <code>model(X)</code>.</td></tr>
-        <tr data-lines="17"><td><code>loss = criterion(yhat, Y)                    # 2.  …</code></td><td>2. Coste.</td></tr>
-        <tr data-lines="18"><td><code>optimizer.zero_grad()                        # 3.  …</code></td><td>3. <code>zero_grad()</code> vacía los gradientes de la vuelta anterior.</td></tr>
-        <tr data-lines="19"><td><code>loss.backward()                              # 4.  …</code></td><td>4. <code>backward()</code> calcula los nuevos.</td></tr>
-        <tr data-lines="20"><td><code>optimizer.step()                             # 5.  …</code></td><td>5. <code>step()</code> mueve los parámetros: <code>p -= lr * p.grad</code> para cada uno.</td></tr>
-        <tr data-lines="21-22"><td><code>if epoch in (0, 3, 6, 10, 20, 29): …</code></td><td>Imprime el estado en algunas épocas (<code>.item()</code> extrae el número de un tensor de un elemento).</td></tr>
-        <tr data-lines="24"><td><code>print("param_groups:", {k: v for k, v in optimizer …</code></td><td>Muestra solo algunas claves de la configuración del optimizador: <code>param_groups[0]</code> es el primer (y único) grupo de parámetros.</td></tr>
-        <tr data-lines="26-28"><td><code># comprobación: lo mismo a mano con w -= lr * grad …</code></td><td>Comprobación: los mismos parámetros iniciales, ahora como tensores sueltos.</td></tr>
-        <tr data-lines="29-35"><td><code>for epoch in range(30): …</code></td><td>El bucle a mano del fragmento 7 con 30 épocas (cálculo del coste con la fórmula, <code>backward()</code>, actualización y vaciado).</td></tr>
-        <tr data-lines="36"><td><code>print("¿mismos w y b que a mano?", abs(model.weigh …</code></td><td>Compara los parámetros finales de las dos versiones con una tolerancia de 10⁻⁵.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>época  0  loss =  533.5634  w = -5.9939  b = -16.0689
-época  3  loss =  107.2833  w = -3.3657  b =  -8.2613
-época  6  loss =   28.0490  w = -3.1101  b =  -4.2329
-época 10  loss =    4.7240  w = -3.0374  b =  -1.7327
-época 20  loss =    0.0628  w = -2.9984  b =  -0.1816
-época 29  loss =    0.0091  w = -2.9943  b =  -0.0196
-param_groups: {'lr': 0.1, 'momentum': 0, 'weight_decay': 0}
-¿mismos w y b que a mano? True</pre>
-    <p>Las líneas impresas del bucle estándar son <strong>idénticas</strong> a las del fragmento 7 (mismo coste 533.56 → 0.0091, mismos <em>w</em> y <em>b</em>). La configuración muestra <code>lr: 0.1</code>, <code>momentum: 0</code> y <code>weight_decay: 0</code> (los valores por defecto de lo que no pasamos). Y la última línea, <code>True</code>, confirma que <code>optimizer.step()</code> hace <em>exactamente</em> <code>w -= lr * w.grad</code> para cada parámetro: el optimizador es solo comodidad.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-12">
-  <header>
-    <h3>12 · SGD con momentum: la fórmula a mano frente al optimizador</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Comparar <code>momentum = 0, 0.5 y 0.9</code> en un problema con la variable sin centrar, y comprobar a mano dos pasos de la fórmula v ← μ·v + g; p ← p − lr·v.</p>
-  </header>
-  <pre class="code"><code>import torch
-
-torch.manual_seed(0)
-x = torch.linspace(0, 10, 50)
-y = 2 * x + 1 + 0.1 * torch.randn(50)
-
-def entrenar(momentum, lr=0.01, pasos=100):
-    w = torch.tensor(0.0, requires_grad=True)
-    b = torch.tensor(0.0, requires_grad=True)
-    opt = torch.optim.SGD([w, b], lr=lr, momentum=momentum)
-    historia = []
-    for _ in range(pasos):
-        loss = torch.mean((w * x + b - y) ** 2)
-        opt.zero_grad(); loss.backward(); opt.step()
-        historia.append(loss.item())
-    return historia, w.item(), b.item()
-
-A = torch.stack([x, torch.ones(50)], dim=1)
-print("exacto (lstsq): w, b =", [round(v, 4) for v in torch.linalg.lstsq(A, y[:, None]).solution.flatten().tolist()])
-print("momentum  loss(5)  loss(10) loss(20) loss(50) loss(100)   w       b")
-for mu in (0.0, 0.5, 0.9):
-    h, w, b = entrenar(mu)
-    print(f"{mu:&lt;9}  " + " ".join(f"{h[k]:8.3f}" for k in (4, 9, 19, 49, 99)) + f"   {w:6.3f}  {b:6.3f}")
-
-# dos pasos de momentum a mano: v = mu*v + grad ;  p = p - lr*v
-p = torch.tensor(0.0, requires_grad=True)
-opt = torch.optim.SGD([p], lr=0.1, momentum=0.9)
-v = 0.0
-for paso in (1, 2):
-    loss = (p - 5) ** 2                  # gradiente = 2 (p - 5)
-    opt.zero_grad(); loss.backward()
-    g = p.grad.item()
-    v = 0.9 * v + g
-    esperado = p.item() - 0.1 * v
-    opt.step()
-    print(f"paso {paso}: grad = {g:.4f}  v = {v:.4f}  p a mano = {esperado:.4f}  p del optimizador = {p.item():.4f}")</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>Importa PyTorch.</td></tr>
-        <tr data-lines="3-5"><td><code>torch.manual_seed(0) …</code></td><td>50 puntos de <em>y</em> = 2<em>x</em> + 1 con ruido, con <em>x</em> entre 0 y 10 (sin centrar: valle largo y estrecho).</td></tr>
-        <tr data-lines="7"><td><code>def entrenar(momentum, lr=0.01, pasos=100):</code></td><td>Una función que entrena con un valor de <code>momentum</code> dado.</td></tr>
-        <tr data-lines="8-9"><td><code>w = torch.tensor(0.0, requires_grad=True) …</code></td><td><em>w</em> y <em>b</em> empiezan en 0.</td></tr>
-        <tr data-lines="10"><td><code>opt = torch.optim.SGD([w, b], lr=lr, momentum=mome …</code></td><td>El optimizador recibe una <strong>lista</strong> de tensores (no hace falta un modelo) y el argumento <code>momentum</code>.</td></tr>
-        <tr data-lines="11"><td><code>historia = []</code></td><td>Lista donde anotar el coste de cada paso.</td></tr>
-        <tr data-lines="12-15"><td><code>for _ in range(pasos): …</code></td><td>100 pasos: coste, <code>zero_grad</code>, <code>backward</code>, <code>step</code> (en una sola línea separados por <code>;</code>) y anota el coste.</td></tr>
-        <tr data-lines="16"><td><code>return historia, w.item(), b.item()</code></td><td>Devuelve la historia del coste y los parámetros finales.</td></tr>
-        <tr data-lines="18-19"><td><code>A = torch.stack([x, torch.ones(50)], dim=1) …</code></td><td>La solución exacta con <code>lstsq</code>, para saber a dónde deberíamos llegar.</td></tr>
-        <tr data-lines="20"><td><code>print("momentum  loss(5)  loss(10) loss(20) loss(5 …</code></td><td>Cabecera de la tabla.</td></tr>
-        <tr data-lines="21-23"><td><code>for mu in (0.0, 0.5, 0.9): …</code></td><td>Para tres valores de momentum, entrena e imprime el coste en los pasos 5, 10, 20, 50 y 100 (<code>h[4]</code> es el paso 5) y los parámetros finales.</td></tr>
-        <tr data-lines="25"><td><code># dos pasos de momentum a mano: v = mu*v + grad ;  …</code></td><td>Comentario con la fórmula que vamos a comprobar a mano.</td></tr>
-        <tr data-lines="26-28"><td><code>p = torch.tensor(0.0, requires_grad=True) …</code></td><td>Un parámetro <em>p</em> = 0, un optimizador con <code>lr=0.1</code> y <code>momentum=0.9</code>, y la velocidad inicial <em>v</em> = 0.</td></tr>
-        <tr data-lines="29-30"><td><code>for paso in (1, 2): …</code></td><td>Dos pasos; el coste es (<em>p</em> − 5)², cuyo gradiente es 2(<em>p</em> − 5).</td></tr>
-        <tr data-lines="31-32"><td><code>opt.zero_grad(); loss.backward() …</code></td><td>Calcula el gradiente (<code>backward</code>) y lo lee.</td></tr>
-        <tr data-lines="33-34"><td><code>v = 0.9 * v + g …</code></td><td>La fórmula a mano: nueva velocidad <em>v</em> = 0,9·<em>v</em> + <em>g</em> y el valor esperado de <em>p</em>.</td></tr>
-        <tr data-lines="35"><td><code>opt.step()</code></td><td>El paso real del optimizador.</td></tr>
-        <tr data-lines="36"><td><code>print(f"paso {paso}: grad = {g:.4f}  v = {v:.4f}   …</code></td><td>Imprime el valor esperado frente al del optimizador.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>exacto (lstsq): w, b = [2.0057, 0.9762]
-momentum  loss(5)  loss(10) loss(20) loss(50) loss(100)   w       b
-0.0           0.133    0.114    0.104    0.080    0.053    2.065   0.577
-0.5           4.394    0.312    0.090    0.054    0.026    2.042   0.736
-0.9          63.264   12.433    1.107    0.748    0.015    1.994   0.977
-paso 1: grad = -10.0000  v = -10.0000  p a mano = 1.0000  p del optimizador = 1.0000
-paso 2: grad = -8.0000  v = -17.0000  p a mano = 2.7000  p del optimizador = 2.7000</pre>
-    <p>La solución exacta es <em>w</em> = 2,0057, <em>b</em> = 0,9762. Sin momentum el coste baja lento (0,053 tras 100 pasos y <em>b</em> = 0,577, todavía lejos). Con μ = 0,9 empieza <strong>peor</strong> (63,3 en el paso 5: la bola se pasa de largo) pero acaba mucho mejor: coste 0,015 y <em>b</em> = 0,977. Y los dos pasos a mano coinciden con el optimizador: <em>g</em> = −10, <em>v</em> = −10, <em>p</em> = 1,0; luego <em>g</em> = −8, <em>v</em> = 0,9·(−10) − 8 = −17 y <em>p</em> = 1 + 1,7 = <strong>2,7</strong>.</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-6"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Pasos 6 y 10 · Un optimizador hecho a mano con zero_grad, step y momentum, y los dos pasos 1,0 y 2,7; luego con optim.SGD. Pulsas ▶ y se ejecuta en tu navegador (el paso 10, en Colab).</span></span></a>
 </section>
 
 </div>

@@ -407,7 +407,8 @@ window.CURRICULUM = {
             {"n": 5, "slug": "leccion-5", "title": "zero_grad, backward, step: el bucle de todo PyTorch", "blurb": "Cada línea del bucle a mano tiene su pieza: optim.SGD hace el paso, zero_grad vacía, y el momentum le da inercia a la bola.", "min": 3},
             {"n": 6, "slug": "leccion-6", "title": "batch_size decide cuántos pasos das en cada época", "blurb": "El mismo bucle con lotes de 60, de 10 o de 1: 5, 30 o 300 pasos en 5 épocas, el gradiente de un lote y el último lote incompleto.", "min": 3},
             {"n": 7, "slug": "leccion-7", "title": "El learning rate y el mejor modelo se eligen con validación", "blurb": "Por qué lr = 0,4 diverge y 0,2 gana, train / validación / test, copiar el mejor state_dict con deepcopy y guardarlo a disco.", "min": 3},
-            {"n": 8, "slug": "leccion-8", "title": "Con varias variables cambia una línea… y hay que estandarizar", "blurb": "nn.Linear(k, 1) y nn.Linear(k, m), variables en escalas distintas que explotan o se atascan, z = (x − μ)/σ y la lista de errores típicos.", "min": 3}
+            {"n": 8, "slug": "leccion-8", "title": "Con varias variables cambia una línea… y hay que estandarizar", "blurb": "nn.Linear(k, 1) y nn.Linear(k, m), variables en escalas distintas que explotan o se atascan, z = (x − μ)/σ y la lista de errores típicos.", "min": 3},
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿Cuántas horas verán la próxima película? Una recta que aprende sola", "blurb": "Un cuaderno que ejecutas tú: predicción, MSE, gradiente, bucle, optimizador con momentum, lotes, validación y estandarizar, primero a mano con NumPy en tu navegador y luego con PyTorch (nn.Linear, optim.SGD, DataLoader) en Colab.", "min": 60}
           ]
         },
         {

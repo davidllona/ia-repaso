@@ -20,25 +20,43 @@
     <div>
       <p class="eyebrow">Curso 4 · Módulo 3 · Lección 8 de 8</p>
       <h1>Con varias variables cambia una línea… y hay que estandarizar</h1>
-      <p class="lead">Las horas vistas no dependen solo del presupuesto. Con \( k \) variables el modelo es <code>nn.Linear(k, 1)</code> y el resto del código no cambia, pero si las variables tienen escalas muy distintas, el entrenamiento explota o se atasca.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a></p>
+      <p class="lead">Las horas vistas no dependen solo del presupuesto. Con k datos por película el modelo es <code>nn.Linear(k, 1)</code> y el resto del código no cambia. Pero si los datos van en escalas muy distintas, el entrenamiento explota o se atasca.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Una variable es el presupuesto en cientos de millones (de 0 a 1) y otra la duración en minutos (de 0 a 100). Entrenas con \( lr = 0{,}001 \). ¿Qué pasa?<span class="hint"></span></summary>
+  <summary>Un dato es el presupuesto en cientos de millones (de 0 a 1) y otro la duración en minutos (de 0 a 100). Entrenas con lr = 0,001. ¿Qué pasa?<span class="hint"></span></summary>
   <div>
-    <p><strong>Explota:</strong> el coste pasa de 534 a 5,4·10¹⁶ en la época 10 y a <code>nan</code> en la 100. La duración, con números tan grandes, tiene una curvatura de ≈ 6.700 y su \( lr \) máximo es ≈ 0,0003. Si bajas a 0,0001 es estable, pero entonces el presupuesto casi no se mueve.</p>
+    <p><strong>Explota:</strong> el coste pasa de 534 a 5,4·10¹⁶ en la época 10 y a <code>nan</code> («no es un número») en la 100. Con números tan grandes, la duración solo aguanta un lr de 0,0003. Con 0,0001 no explota, pero entonces el presupuesto casi no se mueve.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">El mismo código, con números en la misma escala</h2>
-<p>La <strong>regresión múltiple</strong> suma una contribución por variable: \( \hat{y} = w_1 x_1 + w_2 x_2 + \dots + w_k x_k + b \). Cada \( w_j \) dice cuánto cambia la predicción al subir \( x_j \) una unidad, con las demás quietas. En PyTorch solo cambia una línea: <code>nn.Linear(k, 1)</code>, con <code>weight</code> de forma <code>(1, k)</code> y datos <code>X</code> de forma <code>(N, k)</code>. Coste, optimizador y bucle no cambian.</p>
-<p>Si una variable va de 0 a 1 y otra de 0 a 100, el cuenco es un valle extremo: la de números grandes limita el \( lr \) y la pequeña casi no avanza. La solución es <strong>estandarizar</strong> cada columna, \( z = (x - \mu)/\sigma \), para que todas tengan media 0 y desviación 1: <code>Xs = (X - X.mean(dim=0)) / X.std(dim=0)</code>. Con eso, <code>lr = 0.1</code> llega a un coste de 0,0117 en 100 épocas. \( \mu \) y \( \sigma \) se calculan <strong>solo con los datos de entrenamiento</strong>.</p>
-<p>Para predecir <strong>varias cosas a la vez</strong> (horas vistas y nota media), <code>nn.Linear(k, m)</code>: <code>weight</code> <code>(m, k)</code>, una fila por salida, y cada salida es una regresión independiente que comparte las entradas.</p>
+<h2 id="idea">1 · Varios datos: una contribución por dato</h2>
+<p>La <strong>regresión múltiple</strong> suma una contribución por dato: ŷ = w₁·x₁ + w₂·x₂ + … + b. Cada peso dice cuánto cambia la predicción al subir su dato en 1, con los demás quietos.</p>
+<div class="anim-pasos" data-titulo="Dos datos: presupuesto y estrenos rivales">
+  <div class="paso"><p><strong>1. Los datos</strong> de la película, ya centrados: presupuesto x₁ = 1, estrenos rivales esa semana x₂ = −1.</p><span class="grande">x = (1, −1)</span></div>
+  <div class="paso"><p><strong>2. Presupuesto.</strong> Peso 2: suma 2 · 1.</p><span class="grande">+2</span></div>
+  <div class="paso"><p><strong>3. Rivales.</strong> Peso −3 (más rivales, menos horas): −3 · (−1).</p><span class="grande">+3</span></div>
+  <div class="paso"><p><strong>4. Sesgo.</strong> b = 1.</p><span class="grande">ŷ = 2 + 3 + 1 = 6</span></div>
+  <div class="paso"><p><strong>5. El modelo entrenado</strong> con 100 películas aprende casi esos pesos y predice 5,992.</p><span class="grande">5,992 ≈ 6</span></div>
+</div>
+<p>En PyTorch solo cambia una línea: <code>nn.Linear(2, 1)</code>. Los datos <code>X</code> tienen forma <code>(N, 2)</code>. Coste, optimizador y bucle, igual.</p>
+</section>
+
+<section>
+<h2 id="escala">2 · Escalas distintas: explota o se atasca</h2>
+<p>Si un dato va de 0 a 1 y otro de 0 a 100, el paisaje es un valle extremo. El dato de números grandes pone una pared muy empinada que no deja subir el lr; el pequeño, un fondo plano por el que casi no se avanza.</p>
+<table>
+  <thead><tr><th>Sin escalar</th><th>Qué pasa</th></tr></thead>
+  <tbody>
+    <tr><td>lr = 0,001</td><td>explota: <code>nan</code></td></tr>
+    <tr><td>lr = 0,0001</td><td>no explota, pero se atasca en 1,09</td></tr>
+  </tbody>
+</table>
 </section>
 
 <figure class="demo" data-demo="curso4/c4m3-multiple" data-titulo="Regresión múltiple en vivo: la escala de las variables importa">
@@ -47,22 +65,67 @@
 </figure>
 
 <section>
-<h2 id="numeros">Con números: predecir con dos variables y volver a minutos</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico</span>
-  <ol class="pasos">
-    <li><strong>Dos variables.</strong> \( x_1 \) = presupuesto y \( x_2 \) = estrenos rivales esa semana, ya centradas. Con \( w = (2, -3) \) y \( b = 1 \), una película con \( (1, -1) \): \( 2\cdot 1 + (-3)(-1) + 1 = \) <span class="res">6</span>. El modelo entrenado del fragmento 13 da 5,992.</li>
-    <li><strong>Deshacer el escalado.</strong> La duración tiene \( \mu = 50 \) y \( \sigma = 20 \) minutos, y el modelo aprendió \( w = 1 \) sobre \( z \). Su contribución es \( 1\cdot\frac{x - 50}{20} = 0{,}05\,x - 2{,}5 \): el peso real es \( w/\sigma = \) <span class="res">0,05 por minuto</span> y el sesgo se mueve \( -2{,}5 \).</li>
-  </ol>
+<h2 id="estandarizar">3 · Estandarizar: todo en la misma escala</h2>
+<p><strong>Estandarizar</strong> una columna es restarle su media y dividir entre su <strong>desviación típica</strong> (cuánto se separan los valores de la media, normalmente). Todas quedan con media 0 y desviación 1. Con eso, lr = 0,1 baja el coste a 0,0117 en 100 épocas.</p>
+<div class="anim-pasos" data-titulo="La duración: media 50 minutos, desviación 20">
+  <div class="paso"><p><strong>1. 90 minutos.</strong> (90 − 50) / 20.</p><span class="grande">2</span></div>
+  <div class="paso"><p><strong>2. 50 minutos</strong>, la media.</p><span class="grande">0</span></div>
+  <div class="paso"><p><strong>3. 30 minutos.</strong> (30 − 50) / 20.</p><span class="grande">−1</span></div>
+  <div class="paso"><p><strong>4. Volver a minutos.</strong> Si el modelo aprende peso 1 sobre la duración estandarizada, por minuto es 1 / 20.</p><span class="grande">0,05 por minuto</span></div>
 </div>
+<div class="callout regla">
+  <span class="lbl">Regla fácil</span>
+  <p>La media y la desviación se calculan <strong>solo con las películas de entrenamiento</strong>, y se reutilizan para validación, prueba y estrenos nuevos.</p>
+</div>
+</section>
+
+<section>
+<h2 id="salidas">4 · Varias salidas a la vez</h2>
+<p>Para predecir horas y nota a la vez: <code>nn.Linear(2, 2)</code>. Sus pesos tienen <strong>una fila por salida</strong>; cada salida es una regresión aparte que comparte los datos. Entrenado con 100 películas:</p>
+<table>
+  <thead><tr><th>Salida</th><th>Pesos aprendidos</th><th>Los de verdad</th></tr></thead>
+  <tbody>
+    <tr><td>horas</td><td>1,99 · −2,988</td><td>2 · −3</td></tr>
+    <tr><td>nota</td><td>0,488 · 3,992</td><td>0,5 · 4</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section>
+<h2 id="fallos">5 · Los errores de siempre</h2>
+<table>
+  <thead><tr><th>Error</th><th>Arreglo</th></tr></thead>
+  <tbody>
+    <tr><td>datos en <code>float64</code></td><td><code>.float()</code></td></tr>
+    <tr><td>datos de forma <code>(3,)</code></td><td><code>.view(-1, 1)</code></td></tr>
+    <tr><td><code>w = w - lr * w.grad</code></td><td><code>w -= …</code> en <code>no_grad()</code></td></tr>
+    <tr><td>clase sin <code>super().__init__()</code></td><td>añadirlo al principio</td></tr>
+  </tbody>
+</table>
 </section>
 
 <details class="predice">
   <summary>Llega un estreno nuevo y lo quieres predecir con el modelo estandarizado. ¿Lo estandarizas con su propia media y desviación, o con las del entrenamiento?<span class="hint"></span></summary>
   <div>
-    <p><strong>Con las del entrenamiento.</strong> El modelo aprendió con números en esa escala; si usaras la media del propio estreno, cualquier película quedaría en 0 y el modelo recibiría números en otra escala. Lo mismo para validación y test: se reutilizan \( \mu \) y \( \sigma \) del entrenamiento.</p>
+    <p><strong>Con las del entrenamiento.</strong> El modelo aprendió con esa escala. Con la media del propio estreno, cualquier película quedaría en 0.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Regresión múltiple</dt><dd>Una contribución por dato. <em>2 · 1 − 3 · (−1) + 1 = 6.</em></dd></div>
+  <div><dt>nn.Linear(k, 1)</dt><dd>k datos de entrada, 1 salida; weight de forma (1, k).</dd></div>
+  <div><dt>Escalas distintas</dt><dd>Un dato de 0 a 1 y otro de 0 a 100: explota o se atasca.</dd></div>
+  <div><dt>nan</dt><dd>«No es un número»: el coste ha explotado.</dd></div>
+  <div><dt>Desviación típica</dt><dd>Cuánto se separan los valores de su media. <em>20 minutos.</em></dd></div>
+  <div><dt>Estandarizar</dt><dd>(x − media) / desviación: media 0, desviación 1. <em>90 min → 2.</em></dd></div>
+  <div><dt>Deshacer el escalado</dt><dd>Peso real = peso / desviación. <em>1 / 20 = 0,05 por minuto.</em></dd></div>
+  <div><dt>Media del entrenamiento</dt><dd>Se reutiliza con validación, prueba y estrenos.</dd></div>
+  <div><dt>nn.Linear(k, m)</dt><dd>m salidas a la vez; weight (m, k), una fila por salida.</dd></div>
+  <div><dt>Errores típicos</dt><dd>float64, forma (3,), w = w − …, olvidar super().__init__().</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -127,7 +190,7 @@
 </section>
 
 <details class="profundizar">
-  <summary><span>Profundizar: la explicación completa<small>Regresión múltiple con el Dataset del módulo 2 y el resultado del fragmento 13, las dos formas de fallar sin escalar, la fórmula para deshacer el escalado, varias salidas con nn.Linear(2, 2), la tabla de errores típicos con su mensaje real y el resumen de todo el módulo.</small></span></summary>
+  <summary><span>Profundizar: la explicación completa<small>Regresión múltiple con el Dataset del módulo 2 y el resultado del <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>, las dos formas de fallar sin escalar, la fórmula para deshacer el escalado, varias salidas con nn.Linear(2, 2), la tabla de errores típicos con su mensaje real y el resumen de todo el módulo.</small></span></summary>
   <div class="prof-body">
 <h2 id="multiple">Regresión múltiple y varias salidas</h2>
 
@@ -140,13 +203,13 @@
 
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico · una predicción con dos variables</span>
-  <p>Imagina que \( x_1 \) es el presupuesto y \( x_2 \) cuántos estrenos rivales hay esa semana (a más competencia, menos horas), los dos ya centrados en su media. Con \( w = (2,\,-3) \) y \( b = 1 \), una película con \( (x_1, x_2) = (1, -1) \) (presupuesto por encima de la media y poca competencia) da \( \hat{y} = 2\cdot 1 + (-3)\cdot(-1) + 1 = 2 + 3 + 1 = 6 \). Son justo los coeficientes con los que generamos los datos del fragmento 13 (\( y = 1 + 2x_1 - 3x_2 \) más ruido), así que el modelo, si aprende bien, debe acercarse a 6 en esta muestra.</p>
+  <p>Imagina que \( x_1 \) es el presupuesto y \( x_2 \) cuántos estrenos rivales hay esa semana (a más competencia, menos horas), los dos ya centrados en su media. Con \( w = (2,\,-3) \) y \( b = 1 \), una película con \( (x_1, x_2) = (1, -1) \) (presupuesto por encima de la media y poca competencia) da \( \hat{y} = 2\cdot 1 + (-3)\cdot(-1) + 1 = 2 + 3 + 1 = 6 \). Son justo los coeficientes con los que generamos los datos del <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> (\( y = 1 + 2x_1 - 3x_2 \) más ruido), así que el modelo, si aprende bien, debe acercarse a 6 en esta muestra.</p>
 </div>
 
-<p>El <code>Dataset</code> del módulo 2 se adapta cambiando la forma de <code>x</code>: <code>self.x = torch.randn(n, 2)</code> y <code>__getitem__</code> devuelve <code>self.x[i]</code> (de forma <code>(2,)</code>) y <code>self.y[i]</code> (de forma <code>(1,)</code>); el <code>DataLoader</code> apila 20 muestras en un lote <code>x</code> de forma <code>(20, 2)</code> e <code>y</code> de forma <code>(20, 1)</code>. Con 100 muestras y <code>batch_size=20</code> hay 5 actualizaciones por época. El resultado tras 30 épocas (fragmento 13): \( w \approx (2{,}007;\,-2{,}987) \), \( b \approx 0{,}998 \), predicción para \( (1,-1) \) de 5,992 y scikit-learn, que usa la fórmula exacta, da \( (2{,}008;\,-2{,}987) \) y 1,002: casi iguales (la pequeña diferencia viene del ruido del mini-batch y de parar tras 30 épocas).</p>
+<p>El <code>Dataset</code> del módulo 2 se adapta cambiando la forma de <code>x</code>: <code>self.x = torch.randn(n, 2)</code> y <code>__getitem__</code> devuelve <code>self.x[i]</code> (de forma <code>(2,)</code>) y <code>self.y[i]</code> (de forma <code>(1,)</code>); el <code>DataLoader</code> apila 20 muestras en un lote <code>x</code> de forma <code>(20, 2)</code> e <code>y</code> de forma <code>(20, 1)</code>. Con 100 muestras y <code>batch_size=20</code> hay 5 actualizaciones por época. El resultado tras 30 épocas (<a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>): \( w \approx (2{,}007;\,-2{,}987) \), \( b \approx 0{,}998 \), predicción para \( (1,-1) \) de 5,992 y scikit-learn, que usa la fórmula exacta, da \( (2{,}008;\,-2{,}987) \) y 1,002: casi iguales (la pequeña diferencia viene del ruido del mini-batch y de parar tras 30 épocas).</p>
 
 <h3>Variables en escalas distintas: estandarizar</h3>
-<p>Ya vimos que el descenso va tan lento como la dirección más «plana» y que el lr lo limita la más «empinada». Con varias variables eso se agrava si una tiene valores enormes y otra pequeños. Imagina que en el fragmento 14 \( x_1 \) es el presupuesto (en cientos de millones de euros) y \( x_2 \) la duración en minutos: dos variables en unidades muy distintas, como mezclar euros y minutos en la misma cuenta. Aquí \( x_1 \) va de 0 a 1 y \( x_2 \) de 0 a 100 (y \( y = 1 + 2x_1 + 0{,}05\,x_2 \) más ruido): la curvatura en la dirección de \( x_2 \) es \( \approx 2\cdot\overline{x_2^2} \approx 6.700 \) (lr máximo \( \approx 0{,}0003 \)), y en la de \( x_1 \) solo \( \approx 0{,}67 \):</p>
+<p>Ya vimos que el descenso va tan lento como la dirección más «plana» y que el lr lo limita la más «empinada». Con varias variables eso se agrava si una tiene valores enormes y otra pequeños. Imagina que en el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> \( x_1 \) es el presupuesto (en cientos de millones de euros) y \( x_2 \) la duración en minutos: dos variables en unidades muy distintas, como mezclar euros y minutos en la misma cuenta. Aquí \( x_1 \) va de 0 a 1 y \( x_2 \) de 0 a 100 (y \( y = 1 + 2x_1 + 0{,}05\,x_2 \) más ruido): la curvatura en la dirección de \( x_2 \) es \( \approx 2\cdot\overline{x_2^2} \approx 6.700 \) (lr máximo \( \approx 0{,}0003 \)), y en la de \( x_1 \) solo \( \approx 0{,}67 \):</p>
 <ul>
   <li><code>lr = 0.001</code>: supera el límite de \( x_2 \) y <strong>explota</strong>: el coste pasa de 534 (época 1) a 5,4·10¹⁶ (época 10) y a <code>nan</code> (época 100).</li>
   <li><code>lr = 0.0001</code>: es estable, pero la dirección de \( x_1 \) avanza con un factor \( 1 - 0{,}0001\cdot 0{,}67 \approx 0{,}99993 \): <strong>casi no se mueve</strong>; tras 100 épocas el coste sigue en 1,09.</li>
@@ -157,7 +220,7 @@
   <span class="lbl">Ejemplo numérico · deshacer el escalado para leer los pesos en unidades originales</span>
   <p>Un peso entrenado con variables estandarizadas se refiere a \( z \), no a \( x \). Supón que \( x_2 \) es la duración en minutos, con media \( \mu = 50 \) y desviación \( \sigma = 20 \), y que el modelo aprendió \( w = 1 \) sobre \( z_2 \). Entonces su contribución es \( 1\cdot\dfrac{x_2 - 50}{20} = 0{,}05\,x_2 - 2{,}5 \): el peso <strong>en la escala original</strong> es \( w/\sigma = 1/20 = 0{,}05 \) (0,05 por cada minuto, en lugar de «1 por cada 20 minutos») y el sesgo se desplaza en \( -w\,\mu/\sigma = -2{,}5 \). En general:</p>
   <div class="formula">\[ w_j^{\text{orig}} = \frac{w_j}{\sigma_j} \qquad\quad b^{\text{orig}} = b - \sum_j \frac{w_j\,\mu_j}{\sigma_j} \]</div>
-  <p>En el fragmento 14 eso devuelve \( (1{,}9972;\ 0{,}0502) \) y \( b = 0{,}999 \), frente a los valores verdaderos \( (2;\ 0{,}05) \) y 1.</p>
+  <p>En el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> eso devuelve \( (1{,}9972;\ 0{,}0502) \) y \( b = 0{,}999 \), frente a los valores verdaderos \( (2;\ 0{,}05) \) y 1.</p>
 </div>
 
 <div class="callout recuerda">
@@ -168,13 +231,13 @@
 
 <h3>Varias salidas: <code>nn.Linear(k, m)</code></h3>
 <p>A veces hay que predecir <strong>varios números a la vez</strong> (por ejemplo, las horas vistas <em>y</em> la nota media de una película, a partir de su presupuesto y su duración). El objetivo \( y \) pasa a ser una matriz <code>(N, m)</code> y el modelo <code>nn.Linear(k, m)</code>. Su <code>weight</code> tiene forma <code>(m, k)</code>: <strong>una fila por salida</strong>, y su <code>bias</code> forma <code>(m,)</code>. Cada salida es una regresión lineal independiente que comparte las entradas: la fila \( j \) de \( W \) y \( b_j \) solo influyen en la salida \( j \). El coste, <code>nn.MSELoss</code>, promedia el error cuadrático sobre <em>todos</em> los \( N \cdot m \) números, así que es la media de los MSE de cada salida.</p>
-<p>En el fragmento 15 (piensa en \( y_1 \) como las horas vistas y en \( y_2 \) como la nota media; las fórmulas están inventadas), con \( y_1 = 1 + 2x_1 - 3x_2 \) e \( y_2 = -1 + 0{,}5x_1 + 4x_2 \) (más ruido), el modelo <code>nn.Linear(2, 2)</code> (6 parámetros) aprende <code>weight</code> \( \approx \begin{pmatrix}1{,}99 & -2{,}99\\ 0{,}49 & 3{,}99\end{pmatrix} \) y <code>bias</code> \( \approx (1{,}00;\,-1{,}01) \): las dos regresiones a la vez. Y <strong>predecir con varias salidas</strong> es llamar al modelo con un lote: <code>model(nuevos)</code> con <code>nuevos</code> de forma <code>(2, 2)</code> devuelve una matriz <code>(2, 2)</code> con una fila por muestra y una columna por salida (la muestra \( (1,-1) \) da \( (5{,}98;\,-4{,}51) \); la verdad sin ruido es \( 6 \) y \( -4{,}5 \)).</p>
+<p>En el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> (piensa en \( y_1 \) como las horas vistas y en \( y_2 \) como la nota media; las fórmulas están inventadas), con \( y_1 = 1 + 2x_1 - 3x_2 \) e \( y_2 = -1 + 0{,}5x_1 + 4x_2 \) (más ruido), el modelo <code>nn.Linear(2, 2)</code> (6 parámetros) aprende <code>weight</code> \( \approx \begin{pmatrix}1{,}99 & -2{,}99\\ 0{,}49 & 3{,}99\end{pmatrix} \) y <code>bias</code> \( \approx (1{,}00;\,-1{,}01) \): las dos regresiones a la vez. Y <strong>predecir con varias salidas</strong> es llamar al modelo con un lote: <code>model(nuevos)</code> con <code>nuevos</code> de forma <code>(2, 2)</code> devuelve una matriz <code>(2, 2)</code> con una fila por muestra y una columna por salida (la muestra \( (1,-1) \) da \( (5{,}98;\,-4{,}51) \); la verdad sin ruido es \( 6 \) y \( -4{,}5 \)).</p>
 
 <h2 id="errores">Errores típicos, con su mensaje real</h2>
 
 <p class="pregunta">Cuando el entrenamiento «no funciona», ¿qué es lo primero que miras?</p>
 
-<p>Casi todos los problemas de este módulo caen en seis familias. El fragmento 17 provoca cada uno con el mensaje real de PyTorch 2.14:</p>
+<p>Casi todos los problemas de este módulo caen en seis familias. El <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> provoca cada uno con el mensaje real de PyTorch 2.14:</p>
 <table>
   <thead><tr><th>Síntoma</th><th>Causa</th><th>Qué hacer</th></tr></thead>
   <tbody>
@@ -220,428 +283,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-13">
-  <header>
-    <h3>13 · Regresión múltiple: <code>Dataset</code> de dos variables y <code>nn.Linear(2, 1)</code></h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Entrenar una regresión con dos variables de entrada usando <code>Dataset</code>, <code>DataLoader</code> y mini-batch, comparar el resultado con scikit-learn y predecir una muestra nueva.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-from torch.utils.data import Dataset, DataLoader
-from sklearn.linear_model import LinearRegression
-
-class Data2D(Dataset):
-    def __init__(self, n=100):
-        torch.manual_seed(0)
-        self.x = torch.randn(n, 2)                                     # dos variables
-        self.y = (1 + 2 * self.x[:, 0] - 3 * self.x[:, 1]).view(-1, 1)  # y = 1 + 2·x1 - 3·x2
-        self.y = self.y + 0.1 * torch.randn(n, 1)                      # más ruido
-    def __getitem__(self, i):
-        return self.x[i], self.y[i]
-    def __len__(self):
-        return len(self.x)
-
-data = Data2D()
-x0, y0 = data[0]
-print("una muestra: x =", x0.shape, " y =", y0.shape)
-loader = DataLoader(data, batch_size=20, shuffle=True)
-xb, yb = next(iter(loader))
-print("un lote: x =", tuple(xb.shape), " y =", tuple(yb.shape))
-
-torch.manual_seed(1)
-model = nn.Linear(2, 1)
-print("weight:", tuple(model.weight.shape), " bias:", tuple(model.bias.shape))
-criterion = nn.MSELoss()
-optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
-for epoch in range(30):
-    for x, y in loader:
-        loss = criterion(model(x), y)
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
-    if epoch in (0, 4, 14, 29):
-        print(f"época {epoch + 1:2d}  w = {model.weight.detach().flatten().numpy().round(3)}  b = {model.bias.item():.3f}  loss último lote = {loss.item():.4f}")
-
-nuevo = torch.tensor([[1.0, -1.0]])
-print("predicción para (1, -1):", round(model(nuevo).item(), 3), " (verdad sin ruido: 1 + 2 + 3 = 6)")
-sk = LinearRegression().fit(data.x.numpy(), data.y.numpy())
-print("scikit-learn: coef =", sk.coef_.flatten().round(3), " intercept =", sk.intercept_.round(3))</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-4"><td><code>import torch …</code></td><td><code>torch</code>, <code>nn</code>, <code>Dataset</code>/<code>DataLoader</code> y <code>LinearRegression</code> de scikit-learn (solo para comparar).</td></tr>
-        <tr data-lines="6"><td><code>class Data2D(Dataset):</code></td><td>Un <code>Dataset</code> con dos variables.</td></tr>
-        <tr data-lines="7-8"><td><code>def __init__(self, n=100): …</code></td><td>Constructor, con semilla; <code>n</code> es el número de muestras (100).</td></tr>
-        <tr data-lines="9"><td><code>self.x = torch.randn(n, 2)                         …</code></td><td>Dos variables por muestra: <code>randn(n, 2)</code> da una matriz <code>(100, 2)</code> de números normales.</td></tr>
-        <tr data-lines="10"><td><code>self.y = (1 + 2 * self.x[:, 0] - 3 * self.x[:, 1]) …</code></td><td>El objetivo: <em>y</em> = 1 + 2·<em>x</em>₁ − 3·<em>x</em>₂ (<code>[:, 0]</code> es la primera columna, <code>[:, 1]</code> la segunda); <code>view(-1, 1)</code> lo deja como columna <code>(100, 1)</code>.</td></tr>
-        <tr data-lines="11"><td><code>self.y = self.y + 0.1 * torch.randn(n, 1)          …</code></td><td>Le añadimos ruido.</td></tr>
-        <tr data-lines="12-13"><td><code>def __getitem__(self, i): …</code></td><td><code>__getitem__</code>: devuelve una fila de <code>x</code> (forma <code>(2,)</code>) y su <code>y</code> (forma <code>(1,)</code>).</td></tr>
-        <tr data-lines="14-15"><td><code>def __len__(self): …</code></td><td><code>__len__</code>.</td></tr>
-        <tr data-lines="17"><td><code>data = Data2D()</code></td><td>Crea el dataset.</td></tr>
-        <tr data-lines="18-19"><td><code>x0, y0 = data[0] …</code></td><td>Mira una muestra: <code>x</code> es <code>(2,)</code> e <code>y</code> es <code>(1,)</code>.</td></tr>
-        <tr data-lines="20"><td><code>loader = DataLoader(data, batch_size=20, shuffle=T …</code></td><td><code>DataLoader</code> con lotes de 20 muestras, barajados.</td></tr>
-        <tr data-lines="21-22"><td><code>xb, yb = next(iter(loader)) …</code></td><td><code>next(iter(loader))</code> pide el primer lote: <code>x</code> de forma <code>(20, 2)</code> e <code>y</code> de forma <code>(20, 1)</code>.</td></tr>
-        <tr data-lines="24-25"><td><code>torch.manual_seed(1) …</code></td><td>El modelo: <code>nn.Linear(2, 1)</code> (2 variables, 1 salida).</td></tr>
-        <tr data-lines="26"><td><code>print("weight:", tuple(model.weight.shape), " bias …</code></td><td>Formas de los parámetros: <code>weight</code> <code>(1, 2)</code> y <code>bias</code> <code>(1,)</code>.</td></tr>
-        <tr data-lines="27-28"><td><code>criterion = nn.MSELoss() …</code></td><td>Coste y optimizador (lr 0,1).</td></tr>
-        <tr data-lines="29"><td><code>for epoch in range(30):</code></td><td>30 épocas.</td></tr>
-        <tr data-lines="30"><td><code>for x, y in loader:</code></td><td>Un lote por iteración (5 por época).</td></tr>
-        <tr data-lines="31-34"><td><code>loss = criterion(model(x), y) …</code></td><td>Las cuatro líneas del bucle: coste, <code>zero_grad</code>, <code>backward</code>, <code>step</code>.</td></tr>
-        <tr data-lines="35-36"><td><code>if epoch in (0, 4, 14, 29): …</code></td><td>En las épocas 1, 5, 15 y 30 imprime los pesos (<code>detach().flatten().numpy().round(3)</code> los pasa a NumPy), el sesgo y el coste del último lote.</td></tr>
-        <tr data-lines="38-39"><td><code>nuevo = torch.tensor([[1.0, -1.0]]) …</code></td><td>Una muestra nueva (1, −1) y la predicción del modelo; sin ruido el valor verdadero es 1 + 2 + 3 = 6.</td></tr>
-        <tr data-lines="40-41"><td><code>sk = LinearRegression().fit(data.x.numpy(), data.y …</code></td><td>La misma regresión con scikit-learn (solución exacta) para comparar coeficientes y término independiente.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>una muestra: x = torch.Size([2])  y = torch.Size([1])
-un lote: x = (20, 2)  y = (20, 1)
-weight: (1, 2)  bias: (1,)
-época  1  w = [ 1.111 -2.074]  b = 0.627  loss último lote = 1.7179
-época  5  w = [ 1.959 -2.963]  b = 0.999  loss último lote = 0.0130
-época 15  w = [ 2.007 -2.986]  b = 1.001  loss último lote = 0.0151
-época 30  w = [ 2.007 -2.987]  b = 0.998  loss último lote = 0.0119
-predicción para (1, -1): 5.992  (verdad sin ruido: 1 + 2 + 3 = 6)
-scikit-learn: coef = [ 2.008 -2.987]  intercept = [1.002]</pre>
-    <p>Cada muestra es <code>(2,)</code>/<code>(1,)</code> y cada lote <code>(20, 2)</code>/<code>(20, 1)</code>; <code>weight</code> es <code>(1, 2)</code>. En una sola época los pesos ya han pasado de valores aleatorios a (1,11; −2,07) (con <em>b</em> = 0,627), tras 5 épocas son (1,96; −2,96) y a partir de la 15 se estabilizan en torno a <strong>(2,007; −2,987)</strong> con <em>b</em> ≈ 0,998; el coste del último lote (≈ 0,012) es de nivel del ruido (0,1² = 0,01). La predicción para (1, −1) es <strong>5,992</strong> (cercana a 6) y scikit-learn da prácticamente lo mismo: <code>[2.008, -2.987]</code> e intercepto 1.002. La diferencia con scikit-learn es de milésimas: viene del ruido del mini-batch y de haber parado a las 30 épocas.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-14">
-  <header>
-    <h3>14 · Escalar las variables: sin escalar explota o se atasca; estandarizadas, converge</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Ver con dos variables de escalas muy distintas (0–1 y 0–100) cómo falla el entrenamiento sin escalar, estandarizar con <code>mean</code> y <code>std</code> y deshacer el escalado para leer los pesos en las unidades originales.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-
-torch.manual_seed(0)
-n = 200
-x1 = torch.rand(n, 1)                         # entre 0 y 1
-x2 = torch.rand(n, 1) * 100                   # entre 0 y 100: otra escala
-X = torch.cat([x1, x2], dim=1)
-Y = 1 + 2 * x1 + 0.05 * x2 + 0.1 * torch.randn(n, 1)
-
-def entrenar(X, Y, lr, epocas=100):
-    torch.manual_seed(1)
-    model = nn.Linear(2, 1)
-    opt = torch.optim.SGD(model.parameters(), lr=lr)
-    crit = nn.MSELoss()
-    perdidas = []
-    for _ in range(epocas):
-        loss = crit(model(X), Y)
-        opt.zero_grad(); loss.backward(); opt.step()
-        perdidas.append(loss.item())
-    return model, perdidas
-
-for lr in (0.001, 0.0001):
-    _, p = entrenar(X, Y, lr)
-    print(f"sin escalar, lr = {lr}: loss en épocas 1, 10, 100 = {p[0]:.3g}, {p[9]:.3g}, {p[99]:.3g}")
-
-media, desv = X.mean(dim=0), X.std(dim=0)     # media y desviación de cada columna
-Xs = (X - media) / desv                       # estandarizar
-print("medias tras escalar:", Xs.mean(dim=0).numpy().round(3), " desviaciones:", Xs.std(dim=0).numpy().round(3))
-model, p = entrenar(Xs, Y, lr=0.1)
-print(f"estandarizado, lr = 0.1: loss en épocas 1, 10, 100 = {p[0]:.3g}, {p[9]:.3g}, {p[99]:.3g}")
-
-w = model.weight.detach().flatten()
-b = model.bias.detach()
-w_orig = w / desv                             # deshacer el escalado
-b_orig = b - (w * media / desv).sum()
-print("pesos en la escala original:", w_orig.numpy().round(4), " sesgo:", b_orig.numpy().round(3))
-print("verdad:                      [2.     0.05]   sesgo: 1")</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch …</code></td><td><code>torch</code> y <code>nn</code>.</td></tr>
-        <tr data-lines="4"><td><code>torch.manual_seed(0)</code></td><td>Semilla.</td></tr>
-        <tr data-lines="5"><td><code>n = 200</code></td><td>200 muestras.</td></tr>
-        <tr data-lines="6"><td><code>x1 = torch.rand(n, 1)                         # en …</code></td><td>Primera variable: <code>rand</code> da números uniformes entre 0 y 1.</td></tr>
-        <tr data-lines="7"><td><code>x2 = torch.rand(n, 1) * 100                   # en …</code></td><td>Segunda variable: entre 0 y 100.</td></tr>
-        <tr data-lines="8"><td><code>X = torch.cat([x1, x2], dim=1)</code></td><td>Las junta en una matriz <code>(200, 2)</code> (<code>cat</code> con <code>dim=1</code> pega columnas).</td></tr>
-        <tr data-lines="9"><td><code>Y = 1 + 2 * x1 + 0.05 * x2 + 0.1 * torch.randn(n, 1)</code></td><td>El objetivo: 1 + 2·<em>x</em>₁ + 0,05·<em>x</em>₂ más ruido.</td></tr>
-        <tr data-lines="11"><td><code>def entrenar(X, Y, lr, epocas=100):</code></td><td>Una función que entrena <code>nn.Linear(2, 1)</code> con los datos y el <code>lr</code> que le des y devuelve el modelo y la lista de costes.</td></tr>
-        <tr data-lines="12-13"><td><code>torch.manual_seed(1) …</code></td><td>Semilla (mismos pesos iniciales) y modelo.</td></tr>
-        <tr data-lines="14-15"><td><code>opt = torch.optim.SGD(model.parameters(), lr=lr) …</code></td><td>Optimizador SGD y coste MSE.</td></tr>
-        <tr data-lines="16"><td><code>perdidas = []</code></td><td>Lista para anotar el coste de cada época.</td></tr>
-        <tr data-lines="17-20"><td><code>for _ in range(epocas): …</code></td><td>El bucle de siempre con todos los datos (batch) y anota el coste.</td></tr>
-        <tr data-lines="21"><td><code>return model, perdidas</code></td><td>Devuelve el modelo y los costes.</td></tr>
-        <tr data-lines="23-25"><td><code>for lr in (0.001, 0.0001): …</code></td><td>Prueba dos learning rates <strong>sin escalar</strong> e imprime el coste en las épocas 1, 10 y 100 (<code>.3g</code> = 3 cifras significativas).</td></tr>
-        <tr data-lines="27"><td><code>media, desv = X.mean(dim=0), X.std(dim=0)     # me …</code></td><td>La media y la desviación típica de <strong>cada columna</strong> (<code>dim=0</code>: a lo largo de las muestras).</td></tr>
-        <tr data-lines="28"><td><code>Xs = (X - media) / desv                       # es …</code></td><td>Estandariza: resta la media y divide por la desviación, columna a columna (por broadcasting).</td></tr>
-        <tr data-lines="29"><td><code>print("medias tras escalar:", Xs.mean(dim=0).numpy …</code></td><td>Comprueba que ahora cada columna tiene media 0 y desviación 1.</td></tr>
-        <tr data-lines="30-31"><td><code>model, p = entrenar(Xs, Y, lr=0.1) …</code></td><td>Entrena con las variables estandarizadas y <code>lr=0.1</code> e imprime los costes.</td></tr>
-        <tr data-lines="33-34"><td><code>w = model.weight.detach().flatten() …</code></td><td>Los pesos y el sesgo aprendidos (en unidades «estandarizadas»).</td></tr>
-        <tr data-lines="35"><td><code>w_orig = w / desv                             # de …</code></td><td>Deshace el escalado en los pesos: <em>w</em>/σ.</td></tr>
-        <tr data-lines="36"><td><code>b_orig = b - (w * media / desv).sum()</code></td><td>Y en el sesgo: <em>b</em> − Σ <em>w</em>·μ/σ.</td></tr>
-        <tr data-lines="37-38"><td><code>print("pesos en la escala original:", w_orig.numpy …</code></td><td>Imprime los pesos y el sesgo en las unidades originales y los valores verdaderos con los que se generaron los datos.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>sin escalar, lr = 0.001: loss en épocas 1, 10, 100 = 534, 5.38e+16, nan
-sin escalar, lr = 0.0001: loss en épocas 1, 10, 100 = 534, 1.1, 1.09
-medias tras escalar: [ 0. -0.]  desviaciones: [1. 1.]
-estandarizado, lr = 0.1: loss en épocas 1, 10, 100 = 25, 0.464, 0.0117
-pesos en la escala original: [1.9972 0.0502]  sesgo: [0.999]
-verdad:                      [2.     0.05]   sesgo: 1</pre>
-    <p>Sin escalar y con <code>lr = 0.001</code> el coste <strong>explota</strong>: 534 en la época 1, 5,38·10¹⁶ en la 10 y <code>nan</code> en la 100. Con <code>lr = 0.0001</code> es estable: baja deprisa al principio (534 → 1,1 en 10 épocas) pero luego se <strong>atasca</strong> en 1,09 tras 100 épocas, muy lejos del ruido (0,01). Tras estandarizar (medias 0 y desviaciones 1), con <code>lr = 0.1</code> el coste baja de 25 a 0,464 y a 0,0117. Al deshacer el escalado recuperamos <code>[1.9972, 0.0502]</code> y sesgo 0,999, casi exactamente los valores verdaderos <code>[2, 0.05]</code> y 1.</p>
-  </div>
-</article>
-
-</section>
-
-<section>
-<h2 class="sin-num" id="resto">Código: el resto del módulo</h2>
-<p>Tres fragmentos más del módulo: el 3 escribe la recta como una clase propia de <code>nn.Module</code> (<a href="leccion-1.html">lección 1</a>), el 15 entrena un modelo con dos salidas a la vez y el 17 provoca, uno a uno, los errores típicos de la tabla de «Profundizar» con su mensaje real.</p>
-
-<article class="snippet" data-lang="python" id="frag-3">
-  <header>
-    <h3>3 · Una clase propia de <code>nn.Module</code> (y su gemela con <code>nn.Sequential</code>)</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Escribir un modelo como clase con <code>__init__</code> y <code>forward</code>, ver sus parámetros con nombre y comprobar que <code>model(x)</code> es lo mismo que llamar a <code>forward</code>.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-
-class LR(nn.Module):
-    def __init__(self, in_size, out_size):
-        super().__init__()
-        self.linear = nn.Linear(in_size, out_size)
-
-    def forward(self, x):
-        return self.linear(x)
-
-torch.manual_seed(1)
-model = LR(1, 1)
-print(model)
-for name, p in model.named_parameters():
-    print(name, tuple(p.shape), p.requires_grad)
-
-x = torch.tensor([[1.0], [2.0]])
-print(torch.equal(model(x), model.forward(x)))   # model(x) llama a forward
-
-seq = nn.Sequential(nn.Linear(1, 1))               # la misma idea sin escribir la clase
-print(list(model.state_dict().keys()), list(seq.state_dict().keys()))</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch …</code></td><td>Importa <code>torch</code> y <code>nn</code>.</td></tr>
-        <tr data-lines="4"><td><code>class LR(nn.Module):</code></td><td>Nuestra clase <code>LR</code> <strong>hereda</strong> de <code>nn.Module</code>: así obtiene <code>parameters()</code>, <code>state_dict()</code>, <code>train()</code>/<code>eval()</code>, etc.</td></tr>
-        <tr data-lines="5"><td><code>def __init__(self, in_size, out_size):</code></td><td>El constructor recibe cuántas variables entran y cuántas salen.</td></tr>
-        <tr data-lines="6"><td><code>super().__init__()</code></td><td><code>super().__init__()</code> inicializa la parte interna de <code>nn.Module</code> (el registro de capas y parámetros). Tiene que ser la primera línea.</td></tr>
-        <tr data-lines="7"><td><code>self.linear = nn.Linear(in_size, out_size)</code></td><td>Declara la capa como atributo. <code>nn.Module</code> detecta que es una capa y registra sus parámetros con el nombre <code>linear.weight</code> y <code>linear.bias</code>.</td></tr>
-        <tr data-lines="9-10"><td><code>def forward(self, x): …</code></td><td><code>forward</code> dice cómo se calcula la salida a partir de la entrada: aquí, pasarla por la capa.</td></tr>
-        <tr data-lines="12"><td><code>torch.manual_seed(1)</code></td><td>Semilla para que los pesos iniciales sean siempre los mismos.</td></tr>
-        <tr data-lines="13"><td><code>model = LR(1, 1)</code></td><td>Crea el modelo: una entrada y una salida.</td></tr>
-        <tr data-lines="14"><td><code>print(model)</code></td><td>Imprimir un modelo muestra su estructura como un árbol de capas.</td></tr>
-        <tr data-lines="15-16"><td><code>for name, p in model.named_parameters(): …</code></td><td>Recorre los parámetros con su nombre: imprime nombre, forma y si se derivan (<code>requires_grad</code>).</td></tr>
-        <tr data-lines="18"><td><code>x = torch.tensor([[1.0], [2.0]])</code></td><td>Una entrada de ejemplo, forma <code>(2, 1)</code>.</td></tr>
-        <tr data-lines="19"><td><code>print(torch.equal(model(x), model.forward(x)))   # …</code></td><td><code>torch.equal</code> compara dos tensores. <code>model(x)</code> y <code>model.forward(x)</code> dan lo mismo, pero se usa siempre <code>model(x)</code>, que además ejecuta los «ganchos» internos de PyTorch.</td></tr>
-        <tr data-lines="21"><td><code>seq = nn.Sequential(nn.Linear(1, 1))               …</code></td><td>La misma idea sin escribir la clase: <code>nn.Sequential</code> encadena capas en orden.</td></tr>
-        <tr data-lines="22"><td><code>print(list(model.state_dict().keys()), list(seq.st …</code></td><td>Compara los nombres de los parámetros de las dos versiones: <code>linear.weight</code> frente a <code>0.weight</code>.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>LR(
-  (linear): Linear(in_features=1, out_features=1, bias=True)
-)
-linear.weight (1, 1) True
-linear.bias (1,) True
-True
-['linear.weight', 'linear.bias'] ['0.weight', '0.bias']</pre>
-    <p><code>print(model)</code> muestra <code>LR( (linear): Linear(in_features=1, out_features=1, bias=True) )</code>. Los dos parámetros se llaman <code>linear.weight</code> (forma <code>(1, 1)</code>) y <code>linear.bias</code> (forma <code>(1,)</code>) y ambos tienen <code>requires_grad=True</code>. <code>model(x)</code> y <code>model.forward(x)</code> son iguales (<code>True</code>). Y la versión con <code>nn.Sequential</code> hace lo mismo pero llama a los parámetros <code>0.weight</code> y <code>0.bias</code>: si guardas un modelo con unos nombres, tienes que cargarlo en un modelo con <em>los mismos nombres</em>.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-15">
-  <header>
-    <h3>15 · Varias salidas: <code>nn.Linear(2, 2)</code> con un <code>Y</code> de dos columnas</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Entrenar un único modelo que predice dos números a la vez, leer su matriz <code>weight</code> (una fila por salida) y predecir un lote.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-
-torch.manual_seed(0)
-n = 100
-X = torch.randn(n, 2)
-Y1 = 1 + 2 * X[:, 0] - 3 * X[:, 1]
-Y2 = -1 + 0.5 * X[:, 0] + 4 * X[:, 1]
-Y = torch.stack([Y1, Y2], dim=1) + 0.1 * torch.randn(n, 2)    # 2 salidas por muestra
-print("X:", tuple(X.shape), " Y:", tuple(Y.shape))
-
-torch.manual_seed(1)
-model = nn.Linear(2, 2)                        # 2 entradas -&gt; 2 salidas
-print("weight:", tuple(model.weight.shape), " bias:", tuple(model.bias.shape),
-      " parámetros:", sum(p.numel() for p in model.parameters()))
-crit = nn.MSELoss()
-opt = torch.optim.SGD(model.parameters(), lr=0.1)
-for epoch in range(100):
-    loss = crit(model(X), Y)
-    opt.zero_grad(); loss.backward(); opt.step()
-print("loss final:", round(loss.item(), 4))
-print("weight aprendido (fila = una salida):")
-print(model.weight.detach().numpy().round(3))
-print("bias aprendido:", model.bias.detach().numpy().round(3))
-print("verdad: [[2, -3], [0.5, 4]] y [1, -1]")
-
-nuevos = torch.tensor([[1.0, -1.0], [0.0, 2.0]])
-print("predicciones (una fila por muestra, una columna por salida):")
-print(model(nuevos).detach().numpy().round(2))</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch …</code></td><td><code>torch</code> y <code>nn</code>.</td></tr>
-        <tr data-lines="4-6"><td><code>torch.manual_seed(0) …</code></td><td>Semilla, 100 muestras y dos variables de entrada <code>(100, 2)</code>.</td></tr>
-        <tr data-lines="7"><td><code>Y1 = 1 + 2 * X[:, 0] - 3 * X[:, 1]</code></td><td>Primera salida verdadera: 1 + 2·<em>x</em>₁ − 3·<em>x</em>₂.</td></tr>
-        <tr data-lines="8"><td><code>Y2 = -1 + 0.5 * X[:, 0] + 4 * X[:, 1]</code></td><td>Segunda salida verdadera: −1 + 0,5·<em>x</em>₁ + 4·<em>x</em>₂.</td></tr>
-        <tr data-lines="9"><td><code>Y = torch.stack([Y1, Y2], dim=1) + 0.1 * torch.ran …</code></td><td><code>stack(..., dim=1)</code> pone las dos salidas como columnas, <code>(100, 2)</code>, y se les añade ruido.</td></tr>
-        <tr data-lines="10"><td><code>print("X:", tuple(X.shape), " Y:", tuple(Y.shape))</code></td><td>Imprime las formas de <code>X</code> y de <code>Y</code>.</td></tr>
-        <tr data-lines="12-13"><td><code>torch.manual_seed(1) …</code></td><td>Semilla y modelo con 2 entradas y 2 salidas.</td></tr>
-        <tr data-lines="14-15"><td><code>print("weight:", tuple(model.weight.shape), " bias …</code></td><td>Formas de <code>weight</code> y <code>bias</code> y número total de parámetros.</td></tr>
-        <tr data-lines="16-17"><td><code>crit = nn.MSELoss() …</code></td><td>Coste MSE y optimizador SGD (lr 0,1).</td></tr>
-        <tr data-lines="18-20"><td><code>for epoch in range(100): …</code></td><td>100 épocas con todos los datos; <code>MSELoss</code> promedia sobre las 100 × 2 = 200 componentes.</td></tr>
-        <tr data-lines="21"><td><code>print("loss final:", round(loss.item(), 4))</code></td><td>Coste final.</td></tr>
-        <tr data-lines="22-23"><td><code>print("weight aprendido (fila = una salida):") …</code></td><td>La matriz <code>weight</code> aprendida: cada fila es una de las dos regresiones.</td></tr>
-        <tr data-lines="24"><td><code>print("bias aprendido:", model.bias.detach().numpy …</code></td><td>El vector <code>bias</code>.</td></tr>
-        <tr data-lines="25"><td><code>print("verdad: [[2, -3], [0.5, 4]] y [1, -1]")</code></td><td>Los valores verdaderos, para comparar.</td></tr>
-        <tr data-lines="27"><td><code>nuevos = torch.tensor([[1.0, -1.0], [0.0, 2.0]])</code></td><td>Dos muestras nuevas, forma <code>(2, 2)</code>.</td></tr>
-        <tr data-lines="28-29"><td><code>print("predicciones (una fila por muestra, una col …</code></td><td>Predice las dos de golpe: una fila por muestra y una columna por salida, redondeado a 2 decimales.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>X: (100, 2)  Y: (100, 2)
-weight: (2, 2)  bias: (2,)  parámetros: 6
-loss final: 0.0111
-weight aprendido (fila = una salida):
-[[ 1.99  -2.988]
- [ 0.488  3.992]]
-bias aprendido: [ 1.001 -1.01 ]
-verdad: [[2, -3], [0.5, 4]] y [1, -1]
-predicciones (una fila por muestra, una columna por salida):
-[[ 5.98 -4.51]
- [-4.97  6.97]]</pre>
-    <p><code>X</code> es <code>(100, 2)</code> e <code>Y</code> también <code>(100, 2)</code>. El modelo tiene <code>weight</code> <code>(2, 2)</code>, <code>bias</code> <code>(2,)</code> y <strong>6 parámetros</strong>. Tras 100 épocas el coste es 0,0111 (cercano al ruido, 0,01) y la matriz aprendida, <code>[[1.99, -2.988], [0.488, 3.992]]</code> con sesgos <code>[1.001, -1.01]</code>, está casi igual que la verdadera <code>[[2, -3], [0.5, 4]]</code> y <code>[1, -1]</code>. Las predicciones de las dos muestras nuevas son <code>[[5.98, -4.51], [-4.97, 6.97]]</code>; las verdaderas, sin ruido, serían (6; −4,5) y (−5; 7).</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-17">
-  <header>
-    <h3>17 · Los errores típicos, con su mensaje real de PyTorch 2.14</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Provocar a propósito siete errores típicos de la regresión con PyTorch y leer el mensaje que da cada uno (o, en el último, el síntoma silencioso).</p>
-  </header>
-  <pre class="code"><code>import warnings
-import torch
-from torch import nn
-
-def intentar(titulo, f):
-    try:
-        f()
-    except Exception as e:
-        print(f"{titulo}\n   {type(e).__name__}: {str(e).splitlines()[0]}")
-
-lineal = nn.Linear(1, 1)
-
-intentar("1. entrada float64 en un modelo float32",
-         lambda: lineal(torch.tensor([[1.0], [2.0]], dtype=torch.float64)))
-intentar("2. entrada con forma (3,) en lugar de (3, 1)",
-         lambda: lineal(torch.tensor([1.0, 2.0, 3.0])))
-intentar("3. backward() sin requires_grad",
-         lambda: (torch.tensor(2.0) * 3).backward())
-
-w = torch.tensor(1.0, requires_grad=True)
-def en_sitio():
-    w.sub_(0.1)                                        # w -= 0.1 en sitio
-intentar("4. actualizar un parámetro en sitio sin torch.no_grad()", en_sitio)
-
-class Mala(nn.Module):
-    def __init__(self):
-        self.linear = nn.Linear(1, 1)                  # se nos olvidó super().__init__()
-intentar("5. clase nn.Module sin super().__init__()", Mala)
-
-w = torch.tensor(1.0, requires_grad=True)
-loss = (w * 2 - 5) ** 2
-loss.backward()
-w = w - 0.1 * w.grad                                   # crea un tensor NUEVO, no actualiza el parámetro
-print("6. w = w - lr * w.grad  -&gt;  w.is_leaf =", w.is_leaf, " requires_grad =", w.requires_grad, " w.grad =", end=" ")
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore")
-    print(w.grad)
-
-x = torch.tensor([[1.0], [2.0], [3.0]])
-y = torch.tensor([2.0, 5.0, 8.0])                      # forma (3,) en lugar de (3, 1)
-torch.manual_seed(1)
-modelo = nn.Linear(1, 1)
-opt = torch.optim.SGD(modelo.parameters(), lr=0.05)
-crit = nn.MSELoss()
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore")
-    for _ in range(500):
-        loss = crit(modelo(x), y)
-        opt.zero_grad(); loss.backward(); opt.step()
-print("7. y de forma (3,) frente a yhat de forma (3, 1): w =", round(modelo.weight.item(), 3),
-      " b =", round(modelo.bias.item(), 3), " loss =", round(loss.item(), 3))</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-3"><td><code>import warnings …</code></td><td>Importa <code>warnings</code>, <code>torch</code> y <code>nn</code>.</td></tr>
-        <tr data-lines="5-9"><td><code>def intentar(titulo, f): …</code></td><td>Una función auxiliar: ejecuta <code>f()</code>, y si da error imprime su título, el tipo de excepción y la primera línea del mensaje.</td></tr>
-        <tr data-lines="11"><td><code>lineal = nn.Linear(1, 1)</code></td><td>Una capa lineal 1 → 1 (en <code>float32</code>).</td></tr>
-        <tr data-lines="13-14"><td><code>intentar("1. entrada float64 en un modelo float32", …</code></td><td>Error 1: una entrada en <code>float64</code> (<code>dtype=torch.float64</code>) en una capa <code>float32</code>.</td></tr>
-        <tr data-lines="15-16"><td><code>intentar("2. entrada con forma (3,) en lugar de (3 …</code></td><td>Error 2: una entrada de forma <code>(3,)</code> en lugar de <code>(3, 1)</code>: PyTorch la toma como <em>una</em> muestra de 3 variables.</td></tr>
-        <tr data-lines="17-18"><td><code>intentar("3. backward() sin requires_grad", …</code></td><td>Error 3: <code>backward()</code> sobre un tensor que no depende de nada con <code>requires_grad</code>.</td></tr>
-        <tr data-lines="20-23"><td><code>w = torch.tensor(1.0, requires_grad=True) …</code></td><td>Error 4: modificar en el sitio (<code>sub_</code> equivale a <code>-=</code>) un parámetro con <code>requires_grad=True</code> fuera de <code>torch.no_grad()</code>.</td></tr>
-        <tr data-lines="25-28"><td><code>class Mala(nn.Module): …</code></td><td>Error 5: una clase <code>nn.Module</code> que asigna una capa sin haber llamado a <code>super().__init__()</code>.</td></tr>
-        <tr data-lines="30-32"><td><code>w = torch.tensor(1.0, requires_grad=True) …</code></td><td>Error 6, preparación: un parámetro <em>w</em>, un coste y su <code>backward()</code>.</td></tr>
-        <tr data-lines="33"><td><code>w = w - 0.1 * w.grad                               …</code></td><td><code>w = w - 0.1 * w.grad</code> crea un tensor <strong>nuevo</strong>: ya no es el parámetro original.</td></tr>
-        <tr data-lines="34-37"><td><code>print("6. w = w - lr * w.grad  -&gt;  w.is_leaf =", w …</code></td><td>Imprime si el nuevo <em>w</em> sigue siendo una «hoja» del grafo y cuánto vale su <code>.grad</code> (con los avisos silenciados).</td></tr>
-        <tr data-lines="39-40"><td><code>x = torch.tensor([[1.0], [2.0], [3.0]]) …</code></td><td>Error 7, preparación: <code>x</code> de forma <code>(3, 1)</code> pero <code>y</code> de forma <code>(3,)</code>.</td></tr>
-        <tr data-lines="41-44"><td><code>torch.manual_seed(1) …</code></td><td>Semilla, modelo, optimizador y coste.</td></tr>
-        <tr data-lines="45-49"><td><code>with warnings.catch_warnings(): …</code></td><td>Entrena 500 pasos con las formas desiguales (silenciando el aviso para no repetirlo 500 veces).</td></tr>
-        <tr data-lines="50-51"><td><code>print("7. y de forma (3,) frente a yhat de forma ( …</code></td><td>Imprime los parámetros aprendidos y el coste.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>1. entrada float64 en un modelo float32
-   RuntimeError: mat1 and mat2 must have the same dtype, but got Double and Float
-2. entrada con forma (3,) en lugar de (3, 1)
-   RuntimeError: mat1 and mat2 shapes cannot be multiplied (1x3 and 1x1)
-3. backward() sin requires_grad
-   RuntimeError: element 0 of tensors does not require grad and does not have a grad_fn
-4. actualizar un parámetro en sitio sin torch.no_grad()
-   RuntimeError: a leaf Variable that requires grad is being used in an in-place operation.
-5. clase nn.Module sin super().__init__()
-   AttributeError: cannot assign module before Module.__init__() call
-6. w = w - lr * w.grad  -&gt;  w.is_leaf = False  requires_grad = True  w.grad = None
-7. y de forma (3,) frente a yhat de forma (3, 1): w = 0.005  b = 4.989  loss = 6.0</pre>
-    <p>Cada error da el mensaje que verás en tu terminal: «mat1 and mat2 must have the same dtype, but got Double and Float»; «mat1 and mat2 shapes cannot be multiplied (1x3 and 1x1)»; «element 0 of tensors does not require grad and does not have a grad_fn»; «a leaf Variable that requires grad is being used in an in-place operation»; y «cannot assign module before Module.__init__() call». En el 6, <code>w</code> deja de ser una hoja (<code>is_leaf = False</code>) y su <code>.grad</code> es <code>None</code>. Y el 7 es el silencioso: no da error, pero el modelo aprende <code>w ≈ 0.005</code> y <code>b ≈ 4.989</code> con coste 6.0, es decir, <strong>predice siempre la media de y (5)</strong> porque compara cada predicción con todos los objetivos.</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-9"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Pasos 9 y 11 · Dos datos con escalas distintas: explota, se atasca y, estandarizado, converge; varias salidas y deshacer el escalado. Pulsas ▶ y se ejecuta en tu navegador (el paso 11, en Colab).</span></span></a>
 </section>
 
 </div>
