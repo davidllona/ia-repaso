@@ -73,3 +73,7 @@ Título del cuaderno, motor, datos que usa, nº de pasos y de celdas, qué lecci
 
 ## Nota añadida: menciones a «fragmentos»
 Las lecciones nombran a menudo «el fragmento N» del laboratorio antiguo (en la parte visible y en Profundizar). Esos fragmentos ya no existen: cambia cada mención por el paso del cuaderno nuevo que hace eso, con enlace (`<a href="laboratorio.html#paso-6">paso 6 del laboratorio</a>`), o quita la mención reformulando lo justo si no hay paso equivalente. Es un cambio mínimo permitido aunque la lección ya tenga chuleta. Comprueba al final con `grep -n -i "fragmento" curso-N/modulo-M/*.html` que no queda ninguna.
+
+## Nota añadida: ejercicios y Pyodide
+- Los ejercicios (```python ejercicio) deben ser de navegador: una celda de ejercicio colab no tiene resultado guardado.
+- En Pyodide `np.bincount` falla con enteros int64: usa `(y == c).sum()` o `np.unique(..., return_counts=True)`.
