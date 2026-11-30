@@ -1,4 +1,4 @@
-/* Experimento: curva de aprendizaje REAL de un DQN en CartPole-v1 (tres semillas del fragmento 14 del módulo, 300 episodios cada una,
+/* Experimento: curva de aprendizaje REAL de un DQN en CartPole-v1 (tres semillas de un DQN con Gymnasium, 300 episodios cada una,
    ejecutadas con Keras 3.15 y Gymnasium 1.4). No se calcula en el navegador: son los retornos medidos. */
 Lab.register("curso3/c3m6-curva-dqn", function (root, api) {
   var D = api.d, M = api.math;
@@ -9,7 +9,7 @@ Lab.register("curso3/c3m6-curva-dqn", function (root, api) {
   var view = api.view(root, { aspect: 1.8, minH: 240, maxH: 380, label: "Retorno por episodio de un DQN en CartPole para tres semillas, con media móvil" });
   var p = api.plot(view, { xr: [0, 300], yr: [0, 500], xticks: 6, yticks: 5, xlabel: "episodio", ylabel: "retorno (pasos en pie)", pad: { l: 46, r: 16, t: 12, b: 36 } });
   var C0 = api.colors();
-  api.legend(root, [[C0.terracota, "semilla 0 (la del fragmento 14)"], [C0.cobalto, "semilla 1"], [C0.oliva, "semilla 2"], [C0.muted, "ε (de 1 a 0,05, dibujado ×500)"]]);
+  api.legend(root, [[C0.terracota, "semilla 0"], [C0.cobalto, "semilla 1"], [C0.oliva, "semilla 2"], [C0.muted, "ε (de 1 a 0,05, dibujado ×500)"]]);
   var ui = api.controls(root), out = api.readout(root);
   ui.slider({ label: "Ventana de la media móvil (episodios)", min: 1, max: 60, step: 1, value: S.win, fmt: function (v) { return v; }, onInput: function (v) { S.win = v; update(); } });
   ["semilla 0", "semilla 1", "semilla 2"].forEach(function (n, i) { ui.toggle({ label: n, value: true, onChange: function (v) { S.show[i] = v; update(); } }); });
@@ -27,8 +27,8 @@ Lab.register("curso3/c3m6-curva-dqn", function (root, api) {
       D.path(ctx, mov(r, S.win).map(function (v, i) { return [p.x(i + 1), p.y(v)]; }), cols[k], 2.8);
     });
     ctx.restore();
-    D.text(ctx, "máximo posible: 500", p.box.x + p.box.w - 4, p.y(500) + 14, { align: "right", size: 10.5, color: C.olivaInk, weight: 600 });
-    D.text(ctx, "azar ≈ 22", p.box.x + p.box.w - 4, p.y(22) - 5, { align: "right", size: 10.5, color: C.ink2, weight: 600 });
+    D.text(ctx, "máximo posible: 500", p.box.x + p.box.w - 4, p.y(500) + 14, { align: "right", size: 11, color: C.olivaInk, weight: 600 });
+    D.text(ctx, "azar ≈ 22", p.box.x + p.box.w - 4, p.y(22) - 5, { align: "right", size: 11, color: C.ink2, weight: 600 });
   }
   function update() {
     var s = "";

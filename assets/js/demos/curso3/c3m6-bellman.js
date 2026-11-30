@@ -28,12 +28,12 @@ Lab.register("curso3/c3m6-bellman", function (root, api) {
 
   function draw(ctx, w, h, C) {
     var r = rhs(), e = exact(), ay = h * 0.52, ax = w * 0.17, bx = w * 0.5, tx = w * 0.85, R = Math.min(30, w * 0.075);
-    var fs = w < 460 ? 9.5 : 11.5;
+    var fs = w < 460 ? 11 : 11.5;
     function node(x, y, name, v, ok, sq) {
       var fill = ok ? C.olivaWash : C.cobaltoWash;
       if (sq) D.rect(ctx, x - R, y - R, 2 * R, 2 * R, C.paper, C.ink, 2); else D.circle(ctx, x, y, R, fill, ok ? C.oliva : C.ink, 2.4);
       D.text(ctx, name, x, y - 2, { align: "center", size: 15, weight: 700, color: C.ink });
-      D.text(ctx, sq ? "V = 0" : "V = " + f(v, 1), x, y + 13, { align: "center", size: fs - 1, color: C.ink2, mono: true });
+      D.text(ctx, sq ? "V = 0" : "V = " + f(v, 1), x, y + 13, { align: "center", size: Math.max(11, fs - 1), color: C.ink2, mono: true });
     }
     // flechas
     D.arrow(ctx, ax + R + 3, ay - 9, bx - R - 3, ay - 9, C.cobalto, 2);
@@ -51,7 +51,7 @@ Lab.register("curso3/c3m6-bellman", function (root, api) {
     D.text(ctx, "película vista", tx, ay + R + 14, { align: "center", size: fs, color: C.muted });
     D.text(ctx, "portada", ax, ay + R + 14, { align: "center", size: fs, color: C.muted });
     D.text(ctx, "ficha de peli", bx, ay + R + 14, { align: "center", size: fs, color: C.muted });
-    D.text(ctx, "el verde = el valor ya cumple Bellman", w / 2, h - 6, { align: "center", size: fs - 0.5, color: C.muted });
+    D.text(ctx, "el verde = el valor ya cumple Bellman", w / 2, h - 6, { align: "center", size: Math.max(11, fs - 0.5), color: C.muted });
   }
   function update() {
     var r = rhs(), e = exact(), g = S.g;

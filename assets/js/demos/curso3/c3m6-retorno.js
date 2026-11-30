@@ -36,10 +36,10 @@ Lab.register("curso3/c3m6-retorno", function (root, api) {
     var small = b.w / N < 42;
     for (t = 0; t < N; t++) {
       var cx = p.x(t + 0.5);
-      D.text(ctx, "t=" + t, cx, b.y + b.h + 14, { align: "center", size: small ? 9.5 : 11, color: C.muted, mono: true });
-      D.text(ctx, "×" + Math.pow(S.gamma, t).toFixed(2).replace(".", ","), cx, b.y + b.h + 28, { align: "center", size: small ? 9 : 10.5, color: C.ink2, mono: true, weight: 600 });
+      D.text(ctx, "t=" + t, cx, b.y + b.h + 14, { align: "center", size: 11, color: C.muted, mono: true });
+      D.text(ctx, (small ? "" : "×") + Math.pow(S.gamma, t).toFixed(2).replace(".", ","), cx, b.y + b.h + 28, { align: "center", size: 11, color: C.ink2, mono: true, weight: 600 });
     }
-    D.text(ctx, "peso γᵗ", b.x - 4, b.y + b.h + 28, { align: "right", size: 9.5, color: C.ink2 });
+    D.text(ctx, "peso γᵗ", b.x - 4, b.y + b.h + 28, { align: "right", size: 11, color: C.ink2 });
   }
   var drag = null;
   function hit(px, py) {

@@ -58,7 +58,7 @@ Lab.register("curso3/c3m6-q-gridworld", function (root, api) {
   function geom(w, h) { var m = 6; return { m: m, cw: (w - 2 * m) / COLS, ch: (h - 2 * m) / ROWS }; }
   function fv(v) { return (v < -0.005 ? "−" : "") + Math.abs(v).toFixed(1).replace(".", ","); }
   function draw(ctx, w, h, C) {
-    var g = geom(w, h), fs = Math.max(8.5, Math.min(11.5, g.cw / 7.5));
+    var g = geom(w, h), fs = Math.max(11, Math.min(11.5, g.cw / 7.5));
     for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) {
       var x = g.m + c * g.cw, y = g.m + r * g.ch, cx = x + g.cw / 2, cy = y + g.ch / 2;
       if (isWall(r, c)) { D.rect(ctx, x + 1, y + 1, g.cw - 2, g.ch - 2, C.line, C.ink, 1.2); D.text(ctx, "anuncio", cx, cy + 4, { align: "center", size: 11, color: C.muted }); continue; }

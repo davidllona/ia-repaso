@@ -21,28 +21,77 @@
       <p class="eyebrow">Curso 3 · Módulo 6 · Lección 7 de 8</p>
       <h1>DQN: una red sustituye a la tabla, y dos trucos evitan que se descontrole</h1>
       <p class="lead">Cuando los estados no caben en una tabla, una red neuronal aprende la «fórmula» de Q. Entrenarla tal cual se descontrola; el replay buffer y la red objetivo la estabilizan.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-6.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-6.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
+
 <details class="predice">
-  <summary>El estado de CartPole son 4 números reales. Si partieras cada uno en 20 tramos para usar una tabla Q, ¿cuántas filas tendría?<span class="hint"></span></summary>
+  <summary>El estado de CartPole son 4 números con decimales. Si partieras cada uno en 20 tramos para usar una tabla Q, ¿cuántas filas tendría?<span class="hint"></span></summary>
   <div>
-    <p><strong>\( 20^4 = 160\,000 \) filas</strong>, y casi ninguna se visitaría nunca. En StreamFlix serían millones de usuarios. Hace falta algo que <strong>generalice</strong>: que lo aprendido en un estado sirva para los parecidos. Eso hace una red neuronal.</p>
+    <p><strong>\( 20^4 = 160\,000 \) filas</strong>, y casi ninguna se visitaría nunca. Hace falta algo que <strong>generalice</strong>: que lo aprendido en un estado sirva para los parecidos.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Regresión hacia un objetivo, con la diana quieta</h2>
-<p>Una tabla Q es memorizar la nota que cada usuario daría a cada película; una red es aprender una <em>fórmula de los gustos</em>. La <strong>red Q</strong> recibe el estado (4 números en CartPole) y devuelve <strong>un valor por acción</strong> (2), sin activación final; se actúa con <code>argmax</code>.</p>
-<p>Se entrena como una regresión: que \( Q(s,a) \) se acerque al objetivo de Bellman, con pérdida de Huber (cuadrática para errores pequeños, lineal para los grandes):</p>
-<div class="formula">\[ y = r + \gamma\,(1-d)\,\max_{a'} Q^{-}(s', a') \]</div>
-<p>\( d = 1 \) si el episodio <em>terminó</em> de verdad (<code>terminated</code>). Hecho tal cual, se descontrola por dos motivos, y DQN trae dos arreglos:</p>
-<ul>
-  <li><strong>Datos correlacionados</strong> (veinte capítulos seguidos de la misma serie) → <strong>replay buffer</strong>: guarda las últimas transiciones y entrena con minilotes al azar.</li>
-  <li><strong>Objetivo móvil</strong> (\( y \) depende de la red que entrenas) → <strong>red objetivo</strong> \( Q^{-} \): una copia congelada que solo se actualiza cada \( C \) pasos.</li>
+<h2 id="idea">1 · Cuando la tabla no cabe</h2>
+<p>La tabla Q necesita una fila por situación. Eso solo funciona con pocas:</p>
+<table>
+  <thead><tr><th>Problema</th><th>Situaciones</th></tr></thead>
+  <tbody>
+    <tr><td>Lago helado</td><td>16: cabe</td></tr>
+    <tr><td>CartPole (4 números)</td><td>infinitas</td></tr>
+    <tr><td>Usuarios de StreamFlix</td><td>millones</td></tr>
+  </tbody>
+</table>
+<p>En vez de memorizar una nota por usuario y película, se aprende una <em>fórmula de los gustos</em>, que sirve también para usuarios nuevos: una <strong>red neuronal</strong>.</p>
+</section>
+
+<section>
+<h2 id="red-q">2 · La red Q: entra el estado, sale un valor por acción</h2>
+<p>Una red neuronal es una fórmula con muchos <strong>pesos</strong> (números que se ajustan al aprender), organizada en <strong>capas</strong>. La <strong>red Q</strong> recibe el estado y devuelve un valor Q por acción, de una sola pasada:</p>
+<ul class="flow">
+  <li class="a">ESTADO<small>4 números</small></li>
+  <li class="d">CAPA 32<small>con ReLU</small></li>
+  <li class="d">CAPA 32<small>con ReLU</small></li>
+  <li class="b">Q(s, ·)<small>2 valores</small></li>
 </ul>
+<p>La última capa va <strong>sin activación</strong>: un valor Q puede ser cualquier número. Para actuar, la acción de mayor valor (<code>argmax</code>). Esta red tiene 1282 pesos.</p>
+</section>
+
+<section>
+<h2 id="objetivo-dqn">3 · Se entrena como una regresión</h2>
+<p>Como en Q-learning, cada experiencia da un <strong>objetivo</strong> \( y \) y la red acerca su valor Q a él:</p>
+<div class="formula">\[ y = r + \gamma\,(1-d)\,\max_{a'} Q^{-}(s', a') \]</div>
+<p>\( d \) vale 1 si la partida <em>terminó</em> de verdad (<code>terminated</code>): entonces no hay futuro. \( Q^{-} \) es la red objetivo (paso 5). El error se mide con la pérdida de <strong>Huber</strong>: al cuadrado para errores pequeños, en línea recta para los grandes.</p>
+<div class="anim-pasos" data-titulo="Tres errores: MSE frente a Huber">
+  <div class="paso"><p><strong>1.</strong> La red se equivoca en 0,5, 0,2 y 4.</p><span class="grande">e = 0,5 · 0,2 · 4</span></div>
+  <div class="paso"><p><strong>2.</strong> MSE (error cuadrático medio): cada error al cuadrado.</p><span class="grande">0,25 + 0,04 + 16 → media 5,43</span></div>
+  <div class="paso"><p><strong>3.</strong> Huber: medio cuadrado si es pequeño; si pasa de 1, el error − 0,5.</p><span class="grande">0,125 + 0,02 + 3,5 → media 1,215</span></div>
+  </div>
+</section>
+
+<section>
+<h2 id="numeros">4 · Con números: el objetivo de una transición</h2>
+<p>CartPole: \( r = 1 \) (el palo sigue en pie), \( \gamma = 0{,}99 \) y la red objetivo da \( [\,2;\; 5\,] \) en el estado siguiente.</p>
+<div class="anim-pasos" data-titulo="El objetivo según cómo acaba el paso">
+  <div class="paso"><p><strong>1.</strong> La partida sigue (\( d = 0 \)).</p><span class="grande">1 + 0,99 · 5 = 5,95</span></div>
+  <div class="paso"><p><strong>2.</strong> El palo cayó (<code>terminated</code>, \( d = 1 \)): no hay futuro.</p><span class="grande">1 + 0 = 1</span></div>
+  <div class="paso"><p><strong>3.</strong> Se acabó el tiempo (<code>truncated</code>, 500 pasos): el futuro seguía ahí, \( d = 0 \).</p><span class="grande">5,95</span></div>
+</div>
+</section>
+
+<section>
+<h2 id="trucos">5 · Dos trucos para que no se descontrole</h2>
+<p>Entrenada tal cual, la red se descontrola. DQN trae dos arreglos:</p>
+<table>
+  <thead><tr><th>Problema</th><th>Arreglo</th></tr></thead>
+  <tbody>
+    <tr><td>Pasos seguidos casi iguales (veinte capítulos de la misma serie): la red olvida lo demás</td><td><strong>Replay buffer</strong>: una memoria con las últimas experiencias; se entrena con un puñado al azar (un <strong>minilote</strong>)</td></tr>
+    <tr><td>El objetivo usa la misma red que entrenas: la diana se mueve con cada disparo</td><td><strong>Red objetivo</strong>: una copia congelada que calcula y; se actualiza cada C pasos</td></tr>
+  </tbody>
+</table>
 </section>
 
 <figure class="demo" data-demo="curso3/c3m6-dqn-mini" data-titulo="Mini-DQN: sin replay se olvida; sin red objetivo, se oscila">
@@ -51,24 +100,42 @@
 </figure>
 
 <section>
-<h2 id="numeros">Con números: el objetivo de una transición</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico</span>
-  <p>CartPole: \( r = 1 \) (el palo sigue en pie), \( \gamma = 0{,}99 \) y la red objetivo da \( Q^{-}(s',\cdot) = [\,2;\; 5\,] \).</p>
-  <ol class="pasos">
-    <li><strong>Episodio sigue</strong> (\( d = 0 \)): \( y = 1 + 0{,}99 \cdot 5 = \) <span class="res">5,95</span>.</li>
-    <li><strong>El palo cayó</strong> (<code>terminated</code>, \( d = 1 \)): \( y = 1 + 0 = \) <span class="res">1</span>: no hay futuro.</li>
-    <li><strong>Se acabó el tiempo</strong> (<code>truncated</code> a 500 pasos): el futuro seguía existiendo, así que \( d = 0 \) y \( y = 5{,}95 \).</li>
-  </ol>
-</div>
+<h2 id="algoritmo">6 · El algoritmo, y lo que consigue de verdad</h2>
+<ul class="flow">
+  <li class="a">JUGAR<small>épsilon-greedy con la red</small></li>
+  <li class="d">GUARDAR<small>la experiencia en el buffer</small></li>
+  <li class="b">ENTRENAR<small>un minilote al azar hacia y</small></li>
+  <li class="c">COPIAR<small>a la red objetivo cada C pasos</small></li>
+</ul>
+<p>Al azar, CartPole aguanta unos 22 pasos. Un DQN pequeño, tras 300 partidas (un minuto de ordenador), llega a unos 190. Aprende, pero con altibajos y muy distinto según la semilla: el máximo es 500.</p>
 </section>
 
+<figure class="demo" data-demo="curso3/c3m6-curva-dqn" data-titulo="Curva de aprendizaje real de un DQN en CartPole (3 semillas)">
+  <div class="haz">Mira las tres semillas con la ventana en 20; luego súbela a 60 y deja solo una semilla.</div>
+  <div class="observa">Con ε grande ronda 15–25, como el azar; después sube con altibajos, distinto en cada semilla.</div>
+</figure>
+
 <details class="predice">
-  <summary>Entrenas el DQN de CartPole durante 300 episodios (un minuto de CPU). ¿Habrá «resuelto» el entorno (media de 475 sobre un máximo de 500)?<span class="hint"></span></summary>
+  <summary>Entrenas el DQN de CartPole durante 300 partidas (un minuto). ¿Habrá «resuelto» el juego (media de 475 sobre un máximo de 500)?<span class="hint"></span></summary>
   <div>
-    <p><strong>No.</strong> Con la semilla 0 llega a 192 de media sin explorar (el azar consigue unos 22); con las semillas 1 y 2 la media final ronda 106–110. DQN aprende, pero es inestable y varía mucho entre semillas: por eso siempre se muestran varias.</p>
+    <p><strong>No.</strong> Llega a unos 190 sin explorar (el azar, unos 22), y con otras semillas, menos. Es inestable.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Generalizar</dt><dd>Que lo aprendido sirva para casos parecidos nunca vistos. <em>Un usuario nuevo.</em></dd></div>
+  <div><dt>Red Q</dt><dd>Red que recibe el estado y da un valor por acción. <em>4 números → 2 valores.</em></dd></div>
+  <div><dt>Sin activación</dt><dd>La última capa puede dar cualquier número. <em>Un valor Q de 5,95.</em></dd></div>
+  <div><dt>Objetivo de DQN</dt><dd>Premio + gamma · (1 − d) · la mejor Q de la red objetivo. <em>1 + 0,99 · 5 = 5,95.</em></dd></div>
+  <div><dt>Terminado o truncado</dt><dd>Solo un final de verdad anula el futuro. <em>Palo caído: y = 1.</em></dd></div>
+  <div><dt>Pérdida de Huber</dt><dd>Cuadrática para errores pequeños, recta para los grandes. <em>1,215 frente a 5,43.</em></dd></div>
+  <div><dt>Replay buffer</dt><dd>Memoria de experiencias de la que se sacan minilotes al azar. <em>Las últimas 10 000.</em></dd></div>
+  <div><dt>Minilote</dt><dd>Un puñado de experiencias para un paso de entrenamiento. <em>64.</em></dd></div>
+  <div><dt>Red objetivo</dt><dd>Copia congelada que calcula el objetivo. <em>Se copia cada 500 pasos.</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -153,7 +220,7 @@
   <li class="b">Dense 32 · ReLU</li>
   <li class="c">Q(s, ·)<small>2 valores, sin activación</small></li>
 </ul>
-<p>Cuenta de parámetros de esa red: \( 4 \cdot 32 + 32 = 160 \) (primera capa) \( + 32 \cdot 32 + 32 = 1056 \) (segunda) \( + 32 \cdot 2 + 2 = 66 \) (salida) \( = 1282 \), lo mismo que informa <code>summary()</code> en el <a href="#frag-11">fragmento 11</a>. Si lo comparas con la tabla de FrozenLake (64 números), la red es más grande, pero cubre un espacio continuo entero.</p>
+<p>Cuenta de parámetros de esa red: \( 4 \cdot 32 + 32 = 160 \) (primera capa) \( + 32 \cdot 32 + 32 = 1056 \) (segunda) \( + 32 \cdot 2 + 2 = 66 \) (salida) \( = 1282 \), lo mismo que informa <code>summary()</code> en el <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> (allí, con capas de 64, salen 4610). Si lo comparas con la tabla de FrozenLake (64 números), la red es más grande, pero cubre un espacio continuo entero.</p>
 
 <h3>Cómo se entrena: regresión hacia un objetivo móvil</h3>
 <p>Es un problema de regresión: queremos que \( Q(s,a;\theta) \) se parezca al <strong>objetivo</strong> de Bellman, igual que en Q-learning tabular. Para una transición \( (s,a,r,s',d) \), donde \( d = 1 \) si \( s' \) es final:</p>
@@ -171,15 +238,16 @@
   <span class="lbl">Ejemplo numérico: tres errores</span>
   <p>Tu red predice lo buena que es una recomendación y se equivoca en tres casos: errores \( e = 0{,}5;\; 0{,}2;\; 4{,}0 \) (el último, por ejemplo, predijo 5 estrellas y el usuario puso 1).</p>
   <table>
-    <thead><tr><th>Error</th><th>MSE (\( e^2 \))</th><th>Huber</th></tr></thead>
+    <thead><tr><th>Error</th><th>MSE</th><th>Huber</th></tr></thead>
     <tbody>
-      <tr><td>0,5</td><td>0,25</td><td>\( \tfrac12 \cdot 0{,}25 = 0{,}125 \)</td></tr>
-      <tr><td>0,2</td><td>0,04</td><td>\( \tfrac12 \cdot 0{,}04 = 0{,}02 \)</td></tr>
-      <tr><td>4,0</td><td>16</td><td>\( 4 - 0{,}5 = 3{,}5 \)</td></tr>
-      <tr><td><strong>Media</strong></td><td class="res">\( 16{,}29/3 = 5{,}43 \)</td><td class="res">\( 3{,}645/3 = 1{,}215 \)</td></tr>
+      <tr><td>0,5</td><td>0,25</td><td>0,125</td></tr>
+      <tr><td>0,2</td><td>0,04</td><td>0,02</td></tr>
+      <tr><td>4,0</td><td>16</td><td>4 − 0,5 = 3,5</td></tr>
+      <tr><td><strong>Media</strong></td><td class="res">5,43</td><td class="res">1,215</td></tr>
     </tbody>
   </table>
-  <p>El error de 4 aporta 16 al MSE y solo 3,5 a Huber. Es lo que calcula el <a href="#frag-11">fragmento 11</a>. En la práctica, Huber equivale a recortar el gradiente a ±1: ningún objetivo extremo puede dar un paso gigante. (Otra práctica habitual en Atari es recortar las recompensas a −1, 0, +1.)</p>
+  <p>MSE es el error al cuadrado (\( e^2 \)); Huber, \( \tfrac12 e^2 \) mientras \( |e| \le 1 \).</p>
+  <p>El error de 4 aporta 16 al MSE y solo 3,5 a Huber. Es lo que calcula el <a href="laboratorio.html#paso-8">paso 8 del laboratorio</a>. En la práctica, Huber equivale a recortar el gradiente a ±1: ningún objetivo extremo puede dar un paso gigante. (Otra práctica habitual en Atari es recortar las recompensas a −1, 0, +1.)</p>
 </div>
 
 <h3>Por qué la receta ingenua falla, y las dos piezas que la arreglan</h3>
@@ -210,20 +278,14 @@
 </div>
 
 <h3>El algoritmo DQN completo</h3>
-<pre class="ascii">Crear red Q (pesos θ) y red objetivo Q⁻ (pesos θ⁻ = θ).  Buffer vacío.
-repetir para cada EPISODIO:
-    s = estado inicial
-    repetir hasta fin del episodio:
-        a = ε-greedy sobre Q(s, ·)                  # explorar / explotar
-        (s', r, terminated, truncated) = entorno.paso(a)
-        guardar (s, a, r, s', terminated) en el buffer
-        si el buffer tiene suficientes transiciones:
-            tomar un minilote al azar del buffer
-            y = r + γ · (1 − terminated) · máx Q⁻(s', ·)     # con la red objetivo
-            θ ← θ − η · ∇θ  Huber( y − Q(s, a; θ) )          # un paso de descenso
-        cada C pasos:  θ⁻ ← θ                               # copiar a la red objetivo
-        s = s'
-    bajar ε</pre>
+<ol class="pasos">
+  <li>Crear la red Q (pesos \( \theta \)) y la red objetivo \( Q^{-} \) como copia (\( \theta^{-} = \theta \)). Buffer vacío.</li>
+  <li>En cada paso de cada episodio: elegir \( a \) con ε-greedy sobre \( Q(s,\cdot) \), hacerla y recibir \( s' \), \( r \), <code>terminated</code> y <code>truncated</code>.</li>
+  <li>Guardar \( (s, a, r, s', \text{terminated}) \) en el buffer.</li>
+  <li>Si el buffer ya tiene bastantes: sacar un minilote al azar, calcular \( y = r + \gamma\,(1-\text{terminated})\max Q^{-}(s',\cdot) \) y dar un paso de descenso sobre la pérdida de Huber entre \( y \) y \( Q(s,a;\theta) \).</li>
+  <li>Cada \( C \) pasos, copiar: \( \theta^{-} \leftarrow \theta \). Pasar a \( s' \).</li>
+  <li>Al acabar el episodio, bajar ε.</li>
+</ol>
 
 <table>
   <caption>Hiperparámetros del DQN de CartPole que verás en el código</caption>
@@ -245,15 +307,11 @@ repetir para cada EPISODIO:
   <li><strong>La máscara <code>one_hot</code></strong>: la red devuelve un valor por acción, pero la pérdida solo se calcula para la acción que de verdad se hizo. <code>tf.reduce_sum(q(s) * tf.one_hot(a, 2), axis=1)</code> se queda con ese valor.</li>
   <li><strong>Evita <code>model.predict</code> para decidir cada acción</strong>: tiene mucha sobrecarga por llamada. Es más rápido llamar a la red directamente, <code>q(estado[None, :])</code>, y compilar con <code>@tf.function</code>.</li>
 </ul>
-<p>Los fragmentos <a href="#frag-12">12</a> y <a href="leccion-8.html#frag-13">13</a> muestran cada pieza y el DQN entero.</p>
+<p>El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> monta cada pieza y el DQN entero.</p>
 
 <h3>Resultados reales, con honestidad</h3>
-<p>Un agente que juega al azar consigue unos 22 pasos (<a href="leccion-2.html#frag-3">fragmento 3</a>). El DQN del <a href="leccion-8.html#frag-13">fragmento 13</a>, con solo 300 episodios (23 591 pasos, un minuto de CPU), sube hasta un retorno medio de 197,5 en los últimos 30 episodios y, sin explorar, 192 de media en 10 episodios (entre 171 y 212). <strong>No ha resuelto CartPole</strong> (se considera resuelto con una media de 475 de máximo 500): aprendió bastante, pero tiene altibajos. Y eso con la semilla 0. Con las semillas 1 y 2, la media de los últimos 30 episodios fue de solo 105,8 y 110,2; solo la semilla 0 llegó al máximo de 500 pasos (en tres episodios). Es un comportamiento normal del DQN: aprende, pero es inestable, y la variación entre semillas es grande. Los investigadores siempre muestran varias semillas por eso.</p>
+<p>Un agente que juega al azar consigue unos 22 pasos (<a href="laboratorio.html#paso-8">paso 8 del laboratorio</a>). Un DQN como el del <a href="laboratorio.html#paso-10">paso 10</a>, ejecutado con Gymnasium y la semilla 0, con solo 300 episodios (23 591 pasos, un minuto de CPU), sube hasta un retorno medio de 197,5 en los últimos 30 episodios y, sin explorar, 192 de media en 10 episodios (entre 171 y 212). <strong>No ha resuelto CartPole</strong> (se considera resuelto con una media de 475 de máximo 500): aprendió bastante, pero tiene altibajos. Y eso con la semilla 0. Con las semillas 1 y 2, la media de los últimos 30 episodios fue de solo 105,8 y 110,2; solo la semilla 0 llegó al máximo de 500 pasos (en tres episodios). Es un comportamiento normal del DQN: aprende, pero es inestable, y la variación entre semillas es grande. Los investigadores siempre muestran varias semillas por eso.</p>
 
-<figure class="demo" data-demo="curso3/c3m6-curva-dqn" data-titulo="Curva de aprendizaje real de un DQN en CartPole (3 semillas)">
-  <div class="haz">Deja la ventana en 20 y mira las tres semillas. Luego sube la ventana a 60 para suavizar. Desactiva dos semillas y quédate con una. Fíjate en la línea punteada gris de ε.</div>
-  <div class="observa">Mientras ε es grande (hasta ≈ episodio 150-180) el retorno ronda 15–25, como el azar: aún se está explorando y llenando el buffer. Después sube, pero con muchos altibajos: un episodio de 200 puede ir seguido de uno de 30. Cada semilla cuenta una historia distinta (la primera vez que superan 100: episodios 171, 135 y 165). Una sola curva no basta para juzgar un algoritmo de refuerzo. Estos datos no se calculan en el navegador: son los retornos reales del entrenamiento del fragmento 13 (y de otras dos semillas).</div>
-</figure>
 
 <div class="callout ojo">
   <span class="lbl">Ojo</span>
@@ -262,231 +320,11 @@ repetir para cada EPISODIO:
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-11">
-  <header>
-    <h3>11 · La red Q de Keras: entrada = estado, salida = un valor por acción, y la pérdida de Huber</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Construir la red que sustituye a la tabla Q, ver sus formas y su número de parámetros, elegir una acción con <code>argmax</code> y comprobar a mano la pérdida de Huber frente al error cuadrático medio.</p>
-  </header>
-  <pre class="code"><code>import numpy as np
-import keras
-from keras import layers
-
-keras.utils.set_random_seed(0)
-
-red_q = keras.Sequential([
-    keras.Input(shape=(4,)),
-    layers.Dense(32, activation="relu"),
-    layers.Dense(32, activation="relu"),
-    layers.Dense(2),
-], name="red_q")
-red_q.summary()
-
-estado = np.array([[0.02, -0.5, 0.05, 0.8]], dtype="float32")
-valores_q = red_q.predict(estado, verbose=0)
-print("forma de la entrada:", estado.shape, "| forma de la salida:", valores_q.shape)
-print("Q(s, izquierda), Q(s, derecha) =", valores_q.round(4)[0])
-print("acción greedy (argmax):", int(valores_q.argmax()))
-
-lote = np.random.default_rng(0).normal(size=(5, 4)).astype("float32")
-print("salida para un lote de 5 estados:", red_q.predict(lote, verbose=0).shape)
-
-y_objetivo = np.array([1.5, 0.2, 3.0])
-q_actual = np.array([1.0, 0.0, -1.0])
-error = y_objetivo - q_actual
-mse = np.mean(error ** 2)
-huber = np.mean(np.where(np.abs(error) &lt;= 1, 0.5 * error ** 2, np.abs(error) - 0.5))
-print("errores:", error, "| MSE =", round(mse, 4), "| Huber =", round(huber, 4))
-print("Huber de Keras:", round(float(keras.losses.Huber()(y_objetivo, q_actual)), 4))</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>import numpy as np</code></td><td>NumPy.</td></tr>
-        <tr data-lines="2"><td><code>import keras</code></td><td>Keras 3.</td></tr>
-        <tr data-lines="3"><td><code>from keras import layers</code></td><td>Las capas de Keras (<code>Dense</code>, etc.).</td></tr>
-        <tr data-lines="5"><td><code>keras.utils.set_random_seed(0)</code></td><td>Fija la semilla de Python, NumPy y del backend de una vez, para que los pesos iniciales sean siempre los mismos.</td></tr>
-        <tr data-lines="7-12"><td><code>red_q = keras.Sequential([ …</code></td><td>Una red de capas apiladas (<code>Sequential</code>) con nombre. <code>Input(shape=(4,))</code>: el estado de CartPole son 4 números. Dos capas ocultas <code>Dense(32, activation="relu")</code>. La capa final, <code>Dense(2)</code>, <strong>sin activación</strong>: da un número real por acción (los valores Q), que pueden ser negativos o enormes; una sigmoide o un softmax estropearían la escala.</td></tr>
-        <tr data-lines="13"><td><code>red_q.summary()</code></td><td>Imprime la tabla de capas, formas de salida y número de parámetros.</td></tr>
-        <tr data-lines="15"><td><code>estado = np.array([[0.02, -0.5, 0.05, 0.8]], dtype="float3 …</code></td><td>Un estado inventado, con la forma <code>(1, 4)</code>: una fila (un estado) y cuatro columnas. Las redes siempre esperan un <em>lote</em> de ejemplos, aunque sea de uno.</td></tr>
-        <tr data-lines="16"><td><code>valores_q = red_q.predict(estado, verbose=0)</code></td><td><code>predict</code> calcula la salida de la red. <code>verbose=0</code> silencia la barra de progreso.</td></tr>
-        <tr data-lines="17"><td><code>print("forma de la entrada:", estado.shape, "| forma de la …</code></td><td>Entrada <code>(1, 4)</code> y salida <code>(1, 2)</code>: dos valores Q.</td></tr>
-        <tr data-lines="18"><td><code>print("Q(s, izquierda), Q(s, derecha) =", valores_q.round( …</code></td><td>Los dos valores Q de ese estado (la red aún no ha aprendido nada: son casi 0).</td></tr>
-        <tr data-lines="19"><td><code>print("acción greedy (argmax):", int(valores_q.argmax()))</code></td><td><code>argmax</code> devuelve la posición del mayor: la acción que elegiría el agente.</td></tr>
-        <tr data-lines="21"><td><code>lote = np.random.default_rng(0).normal(size=(5, 4)).astype …</code></td><td>Cinco estados aleatorios, forma <code>(5, 4)</code>.</td></tr>
-        <tr data-lines="22"><td><code>print("salida para un lote de 5 estados:", red_q.predict(l …</code></td><td>Con 5 estados, la red devuelve <code>(5, 2)</code>: una pasada por la red da los valores Q de <em>todas</em> las acciones de <em>todos</em> los estados del lote.</td></tr>
-        <tr data-lines="24"><td><code>y_objetivo = np.array([1.5, 0.2, 3.0])</code></td><td>Tres objetivos \( y \) inventados.</td></tr>
-        <tr data-lines="25"><td><code>q_actual = np.array([1.0, 0.0, -1.0])</code></td><td>Las predicciones actuales \( Q(s,a) \) de la red para esas tres transiciones.</td></tr>
-        <tr data-lines="26"><td><code>error = y_objetivo - q_actual</code></td><td>Los errores: 0,5; 0,2 y 4,0 (el tercero es grande).</td></tr>
-        <tr data-lines="27"><td><code>mse = np.mean(error ** 2)</code></td><td>Error cuadrático medio: eleva al cuadrado y promedia.</td></tr>
-        <tr data-lines="28"><td><code>huber = np.mean(np.where(np.abs(error) &lt;= 1, 0.5 * error * …</code></td><td>Pérdida de Huber (con \( \delta = 1 \)) escrita a mano: <code>np.where(condición, a, b)</code> elige <code>a</code> donde el error es pequeño (≤ 1) y aplica \( \tfrac12 e^2 \); donde es grande aplica \( |e| - \tfrac12 \).</td></tr>
-        <tr data-lines="29"><td><code>print("errores:", error, "| MSE =", round(mse, 4), "| Hube …</code></td><td>Imprime los errores y las dos pérdidas.</td></tr>
-        <tr data-lines="30"><td><code>print("Huber de Keras:", round(float(keras.losses.Huber()( …</code></td><td>Comprueba que <code>keras.losses.Huber()</code> da el mismo número que nuestra fórmula.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>Model: "red_q"
-┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━┓
-┃ Layer (type)                    ┃ Output Shape           ┃       Param # ┃
-┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━┩
-│ dense (Dense)                   │ (None, 32)             │           160 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ dense_1 (Dense)                 │ (None, 32)             │         1,056 │
-├─────────────────────────────────┼────────────────────────┼───────────────┤
-│ dense_2 (Dense)                 │ (None, 2)              │            66 │
-└─────────────────────────────────┴────────────────────────┴───────────────┘
- Total params: 1,282 (5.01 KB)
- Trainable params: 1,282 (5.01 KB)
- Non-trainable params: 0 (0.00 B)
-forma de la entrada: (1, 4) | forma de la salida: (1, 2)
-Q(s, izquierda), Q(s, derecha) = [ 0.0697 -0.026 ]
-acción greedy (argmax): 0
-salida para un lote de 5 estados: (5, 2)
-errores: [0.5 0.2 4. ] | MSE = 5.43 | Huber = 1.215
-Huber de Keras: 1.215</pre>
-    <p>La tabla de parámetros: la primera capa tiene \( 4 \cdot 32 + 32 = 160 \), la segunda \( 32 \cdot 32 + 32 = 1056 \) y la de salida \( 32 \cdot 2 + 2 = 66 \); en total <strong>1282 parámetros</strong>, frente a los 16·4 = 64 números de la tabla de FrozenLake, pero ahora sirven para <em>cualquier</em> estado real, no solo para 16. Los valores Q iniciales son casi 0 (0,0697 y −0,026) porque la red no ha aprendido nada. La pérdida: con errores 0,5; 0,2 y 4,0, el MSE es 5,43 (dominado por el error de 4, al cuadrado: 16) y la Huber vale 1,215 (el error grande solo aporta 3,5, un crecimiento lineal). Por eso se usa Huber en DQN: un solo objetivo disparatado no arrastra todo el entrenamiento. Keras da exactamente el mismo valor que la fórmula a mano.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-12">
-  <header>
-    <h3>12 · Replay buffer, objetivo con red objetivo y un paso de entrenamiento</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Montar a pequeña escala las tres piezas de DQN que no son «la red»: guardar transiciones en un <code>deque</code>, muestrear un minilote, calcular el objetivo \( y = r + \gamma \max_{a'} Q_{obj}(s',a')\,(1-\text{fin}) \) con una <em>segunda</em> red, y entrenar con <code>GradientTape</code>. Se imprime cada cifra para poder seguirla.</p>
-  </header>
-  <pre class="code"><code>import random
-from collections import deque
-import numpy as np
-import tensorflow as tf
-import keras
-from keras import layers
-import gymnasium as gym
-
-keras.utils.set_random_seed(0)
-random.seed(0)
-gamma = 0.99
-
-def crear_red():
-    return keras.Sequential([keras.Input(shape=(4,)),
-                             layers.Dense(16, activation="relu"),
-                             layers.Dense(2)])
-
-q, q_obj = crear_red(), crear_red()
-print("¿pesos iguales al crearlas?", np.allclose(q.get_weights()[0], q_obj.get_weights()[0]))
-q_obj.set_weights(q.get_weights())
-print("¿pesos iguales tras set_weights?", np.allclose(q.get_weights()[0], q_obj.get_weights()[0]))
-copia_objetivo = [w.copy() for w in q_obj.get_weights()]
-
-env = gym.make("CartPole-v1")
-env.action_space.seed(0)
-buffer = deque(maxlen=12)
-obs, _ = env.reset(seed=3)
-fin = False
-while not fin:
-    a = env.action_space.sample()
-    obs2, r, terminated, truncated, _ = env.step(a)
-    buffer.append((obs, a, r, obs2, float(terminated)))
-    obs, fin = obs2, terminated or truncated
-print("transiciones guardadas (capacidad 12):", len(buffer), "| la última es final:", buffer[-1][4])
-
-lote = random.sample(list(buffer)[:-1], 3) + [buffer[-1]]
-s, a, r, s2, f = [np.array(x, dtype="float32") for x in zip(*lote)]
-a = a.astype("int32")
-
-q_sig = q_obj.predict(s2, verbose=0)
-y = r + gamma * q_sig.max(axis=1) * (1 - f)
-for i in range(4):
-    print(f"transición {i}: r={r[i]:.0f} fin={f[i]:.0f} max Q_obj(s')={q_sig[i].max():7.4f} -&gt; y={y[i]:.4f}")
-
-optimizador = keras.optimizers.Adam(1e-2)
-huber = keras.losses.Huber()
-for paso in range(51):
-    with tf.GradientTape() as cinta:
-        q_sa = tf.reduce_sum(q(s) * tf.one_hot(a, 2), axis=1)
-        perdida = huber(y, q_sa)
-    grads = cinta.gradient(perdida, q.trainable_variables)
-    optimizador.apply_gradients(zip(grads, q.trainable_variables))
-    if paso in (0, 10, 50):
-        print(f"paso {paso:2d}: pérdida Huber = {float(perdida):.4f}")
-
-objetivo_quieta = all(np.allclose(a, b) for a, b in zip(copia_objetivo, q_obj.get_weights()))
-print("¿la red objetivo sigue sin moverse tras 51 pasos?", objetivo_quieta)
-print("¿la red principal sí ha cambiado?", not np.allclose(q.get_weights()[0], q_obj.get_weights()[0]))</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>import random</code></td><td>Módulo estándar para elegir elementos al azar (<code>random.sample</code>).</td></tr>
-        <tr data-lines="2"><td><code>from collections import deque</code></td><td><code>deque</code> es una lista de longitud máxima: al llenarse, cada elemento nuevo expulsa al más antiguo. Es el replay buffer.</td></tr>
-        <tr data-lines="3"><td><code>import numpy as np</code></td><td>NumPy.</td></tr>
-        <tr data-lines="4"><td><code>import tensorflow as tf</code></td><td>TensorFlow: lo usamos para <code>GradientTape</code> y <code>one_hot</code>.</td></tr>
-        <tr data-lines="5"><td><code>import keras</code></td><td>Keras.</td></tr>
-        <tr data-lines="6"><td><code>from keras import layers</code></td><td>Capas.</td></tr>
-        <tr data-lines="7"><td><code>import gymnasium as gym</code></td><td>Entornos.</td></tr>
-        <tr data-lines="9"><td><code>keras.utils.set_random_seed(0)</code></td><td>Semilla de Keras/NumPy/TensorFlow.</td></tr>
-        <tr data-lines="10"><td><code>random.seed(0)</code></td><td>Semilla del módulo <code>random</code> (el de <code>random.sample</code>), que Keras no controla.</td></tr>
-        <tr data-lines="11"><td><code>gamma = 0.99</code></td><td>Factor de descuento.</td></tr>
-        <tr data-lines="13-16"><td><code>def crear_red(): …</code></td><td>Función que construye una red pequeña (4 → 16 → 2). Se usa para crear las dos redes con la misma arquitectura.</td></tr>
-        <tr data-lines="18"><td><code>q, q_obj = crear_red(), crear_red()</code></td><td>Dos redes: <code>q</code> (la que se entrena) y <code>q_obj</code> (la <strong>red objetivo</strong>, que solo se usa para calcular objetivos).</td></tr>
-        <tr data-lines="19"><td><code>print("¿pesos iguales al crearlas?", np.allclose(q.get_wei …</code></td><td><code>get_weights()</code> devuelve la lista de arrays de pesos; <code>[0]</code> es la matriz de la primera capa. Al crearlas, cada red tiene pesos distintos: <code>False</code>.</td></tr>
-        <tr data-lines="20"><td><code>q_obj.set_weights(q.get_weights())</code></td><td><strong>Copia los pesos</strong> de <code>q</code> a <code>q_obj</code>. Esto es lo que se repite cada cierto número de pasos en un DQN.</td></tr>
-        <tr data-lines="21"><td><code>print("¿pesos iguales tras set_weights?", np.allclose(q.ge …</code></td><td>Ahora son iguales: <code>True</code>.</td></tr>
-        <tr data-lines="22"><td><code>copia_objetivo = [w.copy() for w in q_obj.get_weights()]</code></td><td>Guarda una copia de los pesos de la red objetivo para comprobar al final que no se ha movido.</td></tr>
-        <tr data-lines="24"><td><code>env = gym.make("CartPole-v1")</code></td><td>Entorno CartPole.</td></tr>
-        <tr data-lines="25"><td><code>env.action_space.seed(0)</code></td><td>Semilla del muestreo de acciones (si no, <code>sample()</code> daría resultados distintos cada vez).</td></tr>
-        <tr data-lines="26"><td><code>buffer = deque(maxlen=12)</code></td><td>Buffer con capacidad para 12 transiciones (en un DQN real serían decenas de miles).</td></tr>
-        <tr data-lines="27"><td><code>obs, _ = env.reset(seed=3)</code></td><td>Empieza un episodio.</td></tr>
-        <tr data-lines="28"><td><code>fin = False</code></td><td>Indicador de fin.</td></tr>
-        <tr data-lines="29"><td><code>while not fin:</code></td><td>Juega con acciones al azar hasta que el palo caiga.</td></tr>
-        <tr data-lines="30"><td><code>a = env.action_space.sample()</code></td><td>Acción aleatoria.</td></tr>
-        <tr data-lines="31"><td><code>obs2, r, terminated, truncated, _ = env.step(a)</code></td><td>Ejecuta la acción.</td></tr>
-        <tr data-lines="32"><td><code>buffer.append((obs, a, r, obs2, float(terminated)))</code></td><td>Guarda la <strong>transición</strong> completa: (estado, acción, recompensa, estado siguiente, ¿fin?). Se guarda <code>terminated</code> (caída real) y no <code>truncated</code>: la distinción importa para el objetivo.</td></tr>
-        <tr data-lines="33"><td><code>obs, fin = obs2, terminated or truncated</code></td><td>El estado siguiente pasa a ser el actual; el bucle se para en cualquiera de los dos fines.</td></tr>
-        <tr data-lines="34"><td><code>print("transiciones guardadas (capacidad 12):", len(buffer …</code></td><td>Cuántas transiciones hay (12, el máximo: las más antiguas se han expulsado) y si la última es final.</td></tr>
-        <tr data-lines="36"><td><code>lote = random.sample(list(buffer)[:-1], 3) + [buffer[-1]]</code></td><td>Minilote de 4 transiciones: 3 al azar entre las no finales y, a propósito, la última (que es final) para ver el efecto de ese indicador. En un DQN real se muestrean todas al azar.</td></tr>
-        <tr data-lines="37"><td><code>s, a, r, s2, f = [np.array(x, dtype="float32") for x in zi …</code></td><td><code>zip(*lote)</code> «transpone» la lista de tuplas: agrupa todos los estados, todas las acciones, etc. Cada grupo se convierte en un array <code>float32</code>.</td></tr>
-        <tr data-lines="38"><td><code>a = a.astype("int32")</code></td><td>Las acciones deben ser enteros, para usarlas como índice en <code>one_hot</code>.</td></tr>
-        <tr data-lines="40"><td><code>q_sig = q_obj.predict(s2, verbose=0)</code></td><td>Valores Q de los estados siguientes, calculados con la <strong>red objetivo</strong>: forma <code>(4, 2)</code>.</td></tr>
-        <tr data-lines="41"><td><code>y = r + gamma * q_sig.max(axis=1) * (1 - f)</code></td><td><strong>El objetivo de DQN</strong>: <code>q_sig.max(axis=1)</code> es el mejor valor de cada fila (<code>axis=1</code> recorre las acciones); <code>(1 - f)</code> lo anula en las transiciones finales.</td></tr>
-        <tr data-lines="42"><td><code>for i in range(4):</code></td><td>Recorre las 4 transiciones del lote...</td></tr>
-        <tr data-lines="43"><td><code>print(f"transición {i}: r={r[i]:.0f} fin={f[i]:.0f} max Q_ …</code></td><td>...e imprime su recompensa, su indicador de fin, el valor futuro y el objetivo \( y \).</td></tr>
-        <tr data-lines="45"><td><code>optimizador = keras.optimizers.Adam(1e-2)</code></td><td>Optimizador Adam con un learning rate algo alto (0,01) para ver bajar la pérdida rápido.</td></tr>
-        <tr data-lines="46"><td><code>huber = keras.losses.Huber()</code></td><td>Pérdida de Huber.</td></tr>
-        <tr data-lines="47"><td><code>for paso in range(51):</code></td><td>51 pasos de descenso sobre este mismo lote.</td></tr>
-        <tr data-lines="48-50"><td><code>with tf.GradientTape() as cinta: …</code></td><td>La <strong>cinta</strong> graba el cálculo hacia delante. <code>q(s)</code> da los Q de todas las acciones, <code>tf.one_hot(a, 2)</code> crea una máscara (1 en la acción realmente hecha, 0 en la otra) y <code>reduce_sum(..., axis=1)</code> se queda con \( Q(s,a) \). La pérdida compara el objetivo <code>y</code> con ese valor.</td></tr>
-        <tr data-lines="51"><td><code>grads = cinta.gradient(perdida, q.trainable_variables)</code></td><td>Derivadas de la pérdida respecto a cada peso de <code>q</code> (solo de <code>q</code>: la red objetivo no está en la cuenta).</td></tr>
-        <tr data-lines="52"><td><code>optimizador.apply_gradients(zip(grads, q.trainable_variabl …</code></td><td>Aplica el paso de Adam a cada peso.</td></tr>
-        <tr data-lines="53"><td><code>if paso in (0, 10, 50):</code></td><td>En tres momentos...</td></tr>
-        <tr data-lines="54"><td><code>print(f"paso {paso:2d}: pérdida Huber = {float(perdida):.4 …</code></td><td>...imprime la pérdida.</td></tr>
-        <tr data-lines="56"><td><code>objetivo_quieta = all(np.allclose(a, b) for a, b in zip(co …</code></td><td>Compara los pesos actuales de <code>q_obj</code> con la copia guardada: <code>all(...)</code> es verdadero si <em>todos</em> los arrays son iguales.</td></tr>
-        <tr data-lines="57"><td><code>print("¿la red objetivo sigue sin moverse tras 51 pasos?", …</code></td><td>La red objetivo no se ha movido: <code>True</code>.</td></tr>
-        <tr data-lines="58"><td><code>print("¿la red principal sí ha cambiado?", not np.allclose …</code></td><td>En cambio, la principal sí ha cambiado (sus pesos ya no coinciden con los de la objetivo).</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>¿pesos iguales al crearlas? False
-¿pesos iguales tras set_weights? True
-transiciones guardadas (capacidad 12): 12 | la última es final: 1.0
-transición 0: r=1 fin=0 max Q_obj(s')= 0.0840 -&gt; y=1.0831
-transición 1: r=1 fin=0 max Q_obj(s')=-0.0196 -&gt; y=0.9806
-transición 2: r=1 fin=0 max Q_obj(s')= 0.0482 -&gt; y=1.0477
-transición 3: r=1 fin=1 max Q_obj(s')= 0.1586 -&gt; y=1.0000
-paso  0: pérdida Huber = 0.5026
-paso 10: pérdida Huber = 0.1260
-paso 50: pérdida Huber = 0.0061
-¿la red objetivo sigue sin moverse tras 51 pasos? True
-¿la red principal sí ha cambiado? True</pre>
-    <p>Primero, dos redes recién creadas tienen pesos distintos (<code>False</code>) y <code>set_weights</code> las deja idénticas (<code>True</code>). El buffer guardó 12 transiciones (las 12 más recientes del episodio). En el lote, las tres primeras transiciones tienen \( r = 1 \) y un valor futuro pequeño (entre −0,02 y 0,08), de modo que \( y \) es algo mayor o menor que 1 (1,0831; 0,9806; 1,0477). La cuarta, la <strong>final</strong>, tiene un valor futuro de 0,1586 según la red objetivo, pero el objetivo es exactamente <strong>1,0000</strong>: el indicador <code>fin = 1</code> lo ha apagado. Después, 51 pasos sobre el mismo lote bajan la pérdida de Huber de 0,5026 a 0,1260 y a 0,0061: la red principal aprende a reproducir los objetivos. Mientras tanto, la red objetivo ha estado quieta (<code>True</code>): ese es precisamente su trabajo.</p>
-  </div>
-</article>
+<a class="lab-card" href="laboratorio.html#paso-8"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 8 · De la tabla a la red: CartPole, una red Q y la pérdida de Huber con NumPy, y paso 10 · El DQN con Keras. El paso 8 se ejecuta en tu navegador; el 10, ábrelo en Colab.</span></span></a>
 </section>
 
 </div>

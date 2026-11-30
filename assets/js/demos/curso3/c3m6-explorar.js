@@ -61,9 +61,9 @@ Lab.register("curso3/c3m6-explorar", function (root, api) {
       var x = m + i * cw, fill = C.surface, lab = "";
       if (i === 0) { fill = C.markerWash; lab = "+1"; } else if (i === NC - 1) { fill = C.olivaWash; lab = "+10"; } else if (i === START) { lab = "inicio"; }
       D.rect(ctx, x + 1, m, cw - 2, ch, fill, C.ink, 1.2);
-      if (lab) D.text(ctx, lab, x + cw / 2, m + ch / 2 + 4, { align: "center", size: Math.min(12, cw / 3.2), weight: 700, color: C.ink });
+      if (lab) D.text(ctx, lab, x + cw / 2, m + ch / 2 + 4, { align: "center", size: Math.max(11, Math.min(12, cw / 3.2)), weight: 700, color: C.ink });
     }
-    D.text(ctx, "pasillo: la peli de siempre a 2 pasos, el estreno a 6", w / 2, h - 3, { align: "center", size: 10.5, color: C.muted });
+    D.text(ctx, "pasillo: la peli de siempre a 2 pasos, el estreno a 6", w / 2, h - 3, { align: "center", size: 11, color: C.muted });
   }
   function drawCurve(ctx, w, h, C) {
     p.axes(ctx);

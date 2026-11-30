@@ -39,7 +39,7 @@ Lab.register("curso3/c3m6-bandido", function (root, api) {
   function drawBars(ctx, w, h, C) {
     var m = { l: 34, r: 8, t: 20, b: 44 }, bw = (w - m.l - m.r) / K, hi = Math.max(2.6, Math.ceil(Math.max.apply(null, S.Q.concat(S.mu)) + 0.4)), tot = hi + 2, y0 = m.t + (h - m.t - m.b) * (hi / tot), sc = (h - m.t - m.b) / tot;
     function Y(v) { return y0 - v * sc; }
-    for (var g = -2; g <= Math.floor(hi); g++) { D.line(ctx, m.l, Y(g), w - m.r, Y(g), g === 0 ? C.ink : C.line, g === 0 ? 1.5 : 1); D.text(ctx, String(g).replace("-", "−"), m.l - 6, Y(g) + 4, { align: "right", size: 10.5, color: C.muted, mono: true }); }
+    for (var g = -2; g <= Math.floor(hi); g++) { D.line(ctx, m.l, Y(g), w - m.r, Y(g), g === 0 ? C.ink : C.line, g === 0 ? 1.5 : 1); D.text(ctx, String(g).replace("-", "−"), m.l - 6, Y(g) + 4, { align: "right", size: 11, color: C.muted, mono: true }); }
     var b = best();
     for (var i = 0; i < K; i++) {
       var x = m.l + i * bw + bw * 0.2, ww = bw * 0.6, q = S.Q[i];
@@ -48,9 +48,9 @@ Lab.register("curso3/c3m6-bandido", function (root, api) {
       if (S.show) { D.line(ctx, x - 4, Y(S.mu[i]), x + ww + 4, Y(S.mu[i]), C.olivaInk, 3); }
       D.text(ctx, "peli " + NAMES[i] + (S.show && i === b ? " ★" : ""), x + ww / 2, h - 28, { align: "center", size: 11.5, weight: 700, color: C.ink });
       D.text(ctx, "N=" + S.N[i], x + ww / 2, h - 13, { align: "center", size: 11, color: C.ink2, mono: true });
-      D.text(ctx, f(q, 2), x + ww / 2, q >= 0 ? Y(q) - 5 : Y(q) + 13, { align: "center", size: 10.5, color: C.ink, mono: true, weight: 600 });
+      D.text(ctx, f(q, 2), x + ww / 2, q >= 0 ? Y(q) - 5 : Y(q) + 13, { align: "center", size: 11, color: C.ink, mono: true, weight: 600 });
     }
-    D.text(ctx, "barra = valor estimado Q" + (S.show ? (w < 520 ? " · raya = media real" : " · raya verde = media real (oculta para el agente)") : ""), m.l, 10, { size: 10.5, color: C.muted });
+    D.text(ctx, "barra = valor estimado Q" + (S.show ? (w < 520 ? " · raya = media real" : " · raya verde = media real (oculta para el agente)") : ""), m.l, 10, { size: 11, color: C.muted });
   }
   function drawCurve(ctx, w, h, C) {
     var n = S.hist.length, mx = Math.max(100, Math.ceil(n / 100) * 100), need = Math.ceil(Math.max(S.mu[best()], Math.max.apply(null, S.hist.concat([0]))) + 0.2), top = need <= 2 ? 2 : (need <= 5 ? 5 : 8);
@@ -58,7 +58,7 @@ Lab.register("curso3/c3m6-bandido", function (root, api) {
     D.line(ctx, p2.x(0), p2.y(S.mu[best()]), p2.x(mx), p2.y(S.mu[best()]), C.olivaInk, 1.8, [6, 4]);
     var pts = S.hist.map(function (v, i) { return [p2.x(i + 1), p2.y(M.clamp(v, -1, top))]; });
     D.path(ctx, pts, C.terracota, 2.4); ctx.restore();
-    D.text(ctx, "mejor posible (" + f(S.mu[best()], 1) + ")", p2.box.x + p2.box.w - 4, p2.y(S.mu[best()]) - 5, { align: "right", size: 10.5, color: C.olivaInk, weight: 600 });
+    D.text(ctx, "mejor posible (" + f(S.mu[best()], 1) + ")", p2.box.x + p2.box.w - 4, p2.y(S.mu[best()]) - 5, { align: "right", size: 11, color: C.olivaInk, weight: 600 });
   }
   function update() {
     var s = "";

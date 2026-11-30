@@ -79,7 +79,7 @@ Lab.register("curso3/c3m6-cliff", function (root, api) {
     function pathPts(p, off) { return p.map(function (s) { return [m + (s % Cn) * cw + cw / 2 + off, m + Math.floor(s / Cn) * ch + ch / 2 + off]; }); }
     D.path(ctx, pathPts(S.res.sarsa.gp.path, -2), C.cobalto, 3.2);
     D.path(ctx, pathPts(S.res.qlearning.gp.path, 2), C.terracota, 3.2);
-    D.text(ctx, "camino greedy:  ■ Q-learning (naranja)   ■ SARSA (azul)", w / 2, h - 2, { align: "center", size: 10.5, color: C.ink2 });
+    D.text(ctx, "camino greedy:  ■ Q-learning (naranja)   ■ SARSA (azul)", w / 2, h - 2, { align: "center", size: 11, color: C.ink2 });
   }
   function drawCurve(ctx, w, h, C) {
     p.axes(ctx);

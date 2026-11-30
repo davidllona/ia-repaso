@@ -64,8 +64,8 @@ Lab.register("curso3/c3m6-cartpole", function (root, api) {
     // pista y límites
     D.line(ctx, cx - X_MAX * sc - 14, gy, cx + X_MAX * sc + 14, gy, C.ink, 2);
     [-1, 1].forEach(function (sg) { D.line(ctx, cx + sg * X_MAX * sc, gy - 22, cx + sg * X_MAX * sc, gy + 6, C.terracota, 3); });
-    D.text(ctx, "−2,4", cx - X_MAX * sc, gy + 20, { align: "center", size: 10.5, color: C.terracotaInk, mono: true });
-    D.text(ctx, "+2,4", cx + X_MAX * sc, gy + 20, { align: "center", size: 10.5, color: C.terracotaInk, mono: true });
+    D.text(ctx, "−2,4", cx - X_MAX * sc, gy + 20, { align: "center", size: 11, color: C.terracotaInk, mono: true });
+    D.text(ctx, "+2,4", cx + X_MAX * sc, gy + 20, { align: "center", size: 11, color: C.terracotaInk, mono: true });
     // cono de ±12°
     var pl = 1.0 * sc, bx = cx + x * sc, by = gy - 14;
     [-1, 1].forEach(function (sg) { D.line(ctx, bx, by, bx + Math.sin(sg * TH_MAX) * pl * 1.15, by - Math.cos(TH_MAX) * pl * 1.15, C.line, 1.5, [4, 4]); });

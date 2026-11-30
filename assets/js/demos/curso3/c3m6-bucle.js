@@ -53,8 +53,8 @@ Lab.register("curso3/c3m6-bucle", function (root, api) {
       else if (r === PIT[0] && c === PIT[1]) { fill = C.terracotaWash; lab = "SALIR −10"; col = C.terracotaInk; }
       else if (r === START[0] && c === START[1]) { lab = "inicio"; col = C.muted; }
       D.rect(ctx, x + 1, y + 1, g.cw - 2, g.ch - 2, fill, C.ink, 1.2);
-      if (lab) D.text(ctx, lab, x + g.cw / 2, y + 15, { align: "center", size: Math.min(12, g.cw / 7), weight: 600, color: col });
-      D.text(ctx, r + "," + c, x + 5, y + g.ch - 7, { size: 9.5, color: C.muted, mono: true });
+      if (lab) D.text(ctx, lab, x + g.cw / 2, y + 15, { align: "center", size: Math.max(11, Math.min(12, g.cw / 7)), weight: 600, color: col });
+      D.text(ctx, r + "," + c, x + 5, y + g.ch - 7, { size: 11, color: C.muted, mono: true });
     }
     // rastro
     var pts = S.path.map(function (p) { return [g.m + p[1] * g.cw + g.cw / 2, g.m + p[0] * g.ch + g.ch / 2]; });
@@ -62,7 +62,7 @@ Lab.register("curso3/c3m6-bucle", function (root, api) {
     pts.forEach(function (p, i) { if (i < pts.length - 1) D.circle(ctx, p[0], p[1], 3, C.cobalto); });
     var ap = pts[pts.length - 1], rad = Math.min(g.cw, g.ch) * 0.2;
     D.circle(ctx, ap[0], ap[1], rad, C.terracota, C.ink, 2);
-    D.text(ctx, "naranja = cursor · cada pulsación −1 · casilla (fila,col)", w / 2, h - 5, { align: "center", size: 10.5, color: C.muted });
+    D.text(ctx, "naranja = cursor · cada pulsación −1 · casilla (fila,col)", w / 2, h - 5, { align: "center", size: 11, color: C.muted });
   }
   function update() {
     var s = "";

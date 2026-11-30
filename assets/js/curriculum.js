@@ -329,7 +329,8 @@ window.CURRICULUM = {
             {"n": 5, "slug": "leccion-5", "title": "Q-learning corrige cada valor hacia «premio + γ por lo mejor de después»", "blurb": "La tabla Q y la regla TD: objetivo, error y nuevo valor (0,40 → 0,441); la recompensa viaja hacia atrás una pantalla por episodio.", "min": 3},
             {"n": 6, "slug": "leccion-6", "title": "SARSA cuenta con sus propios despistes; Q-learning supone que jugará perfecto", "blurb": "On-policy y off-policy: el mismo paso da 2 en Q-learning y 0,5 en SARSA; en el acantilado, uno bordea y el otro da un rodeo.", "min": 3},
             {"n": 7, "slug": "leccion-7", "title": "DQN: una red sustituye a la tabla, y dos trucos evitan que se descontrole", "blurb": "La red Q, el objetivo con (1 − terminated), Huber, replay buffer y red objetivo; CartPole real: 192 de media, inestable entre semillas.", "min": 3},
-            {"n": 8, "slug": "leccion-8", "title": "El máximo de estimaciones con ruido sale optimista: Double DQN lo corrige", "blurb": "Sobreestimación y Double DQN (3,79 → 3,16), Dueling, replay priorizado, policy gradient y la tabla de errores típicos del refuerzo.", "min": 3}
+            {"n": 8, "slug": "leccion-8", "title": "El máximo de estimaciones con ruido sale optimista: Double DQN lo corrige", "blurb": "Sobreestimación y Double DQN (3,79 → 3,16), Dueling, replay priorizado, policy gradient y la tabla de errores típicos del refuerzo.", "min": 3},
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿Cómo aprende el mando de StreamFlix a llegar a tu película solo con premios?", "blurb": "Un cuaderno que ejecutas celda a celda: un entorno con reset y step, el retorno, Bellman, el bandido con ε-greedy, Q-learning, SARSA en el acantilado, la red Q con Huber y Double DQN, en tu navegador; y un DQN con Keras para CartPole, en Colab.", "min": 60}
           ]
         },
         {

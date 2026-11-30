@@ -98,7 +98,7 @@ Lab.register("curso3/c3m6-dqn-mini", function (root, api) {
     ctx.restore();
     D.text(ctx, "Q(s, avanzar)", p1.box.x + 8, p1.box.y + 14, { size: 11, weight: 700, color: C.terracotaInk });
     D.text(ctx, "Q(s, retroceder)", p1.box.x + 8, p1.box.y + 28, { size: 11, weight: 700, color: C.cobaltoInk });
-    D.text(ctx, (p1.box.w < 330 ? "línea = red · guiones = verdadero" : "trazo continuo = red · discontinuo = valor verdadero"), p1.box.x + p1.box.w - 6, p1.box.y + p1.box.h - 8, { align: "right", size: 10, color: C.muted });
+    D.text(ctx, (p1.box.w < 330 ? "línea = red · guiones = verdadero" : "trazo continuo = red · discontinuo = valor verdadero"), p1.box.x + p1.box.w - 6, p1.box.y + p1.box.h - 8, { align: "right", size: 11, color: C.muted });
   }
   function drawCurve(ctx, w, h, C) {
     var mx = Math.max(1000, Math.ceil(S.steps / 1000) * 1000);

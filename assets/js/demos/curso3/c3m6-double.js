@@ -34,16 +34,16 @@ Lab.register("curso3/c3m6-double", function (root, api) {
     var n = S.n, m = { l: 36, r: 8, t: 16, b: 26 }, bw = (w - m.l - m.r) / n, rng = 3.5;
     var y0 = m.t + (h - m.t - m.b) / 2, sc = (h - m.t - m.b) / (2 * rng);
     function Y(v) { return y0 - M.clamp(v, -rng, rng) * sc; }
-    for (var g = -3; g <= 3; g += 1) { D.line(ctx, m.l, Y(g), w - m.r, Y(g), g === 0 ? C.olivaInk : C.line, g === 0 ? 2 : 1, g === 0 ? [6, 4] : null); D.text(ctx, String(g).replace("-", "−"), m.l - 6, Y(g) + 4, { align: "right", size: 10.5, color: C.muted, mono: true }); }
+    for (var g = -3; g <= 3; g += 1) { D.line(ctx, m.l, Y(g), w - m.r, Y(g), g === 0 ? C.olivaInk : C.line, g === 0 ? 2 : 1, g === 0 ? [6, 4] : null); D.text(ctx, String(g).replace("-", "−"), m.l - 6, Y(g) + 4, { align: "right", size: 11, color: C.muted, mono: true }); }
     var bi = 0; for (var i = 1; i < n; i++) if (S.a[i] > S.a[bi]) bi = i;
     for (i = 0; i < n; i++) {
       var x = m.l + i * bw + bw * 0.15, ww = bw * 0.7, hot = i === bi;
       ctx.save(); ctx.globalAlpha = hot ? 0.95 : 0.5; ctx.fillStyle = hot ? C.terracota : C.muted;
       ctx.fillRect(x, Math.min(Y(0), Y(S.a[i])), ww, Math.abs(Y(S.a[i]) - Y(0))); ctx.restore();
       if (hot) D.circle(ctx, x + ww / 2, Y(S.b[i]), Math.max(4, Math.min(7, bw * 0.22)), C.cobalto, C.paper, 2);
-      D.text(ctx, String(i + 1), x + ww / 2, h - 10, { align: "center", size: n > 12 ? 9 : 10.5, color: C.muted, mono: true });
+      D.text(ctx, String(i + 1), x + ww / 2, h - 10, { align: "center", size: 11, color: C.muted, mono: true });
     }
-    D.text(ctx, (w < 480 ? "barras: red principal · punto azul: estimación independiente" : "barras: estimaciones de la red principal · punto azul: estimación independiente de la película ganadora"), m.l, 11, { size: n > 12 || w < 480 ? 9 : 10.5, color: C.muted });
+    D.text(ctx, (w < 480 ? "barras: red principal · punto azul: estimación independiente" : "barras: estimaciones de la red principal · punto azul: estimación independiente de la película ganadora"), m.l, 11, { size: 11, color: C.muted });
   }
   function drawCurve(ctx, w, h, C) {
     p2.axes(ctx); if (!S.curve) return;
