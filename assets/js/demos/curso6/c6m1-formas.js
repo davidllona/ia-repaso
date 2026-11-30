@@ -45,7 +45,7 @@ Lab.register("curso6/c6m1-formas", function (root, api) {
     cols.forEach(function (cl, k) {
       var sz = s - 2 * off;
       D.rect(ctx, x + (2 - k) * off, y + k * off, sz, sz, cl[0], C.line, 1);
-      D.text(ctx, cl[1], x + (2 - k) * off + sz - 6, y + k * off + 12, { size: 10, color: C.ink2, align: "right", weight: 600 });
+      D.text(ctx, cl[1], x + (2 - k) * off + sz - 6, y + k * off + 12, { size: 11, color: C.ink2, align: "right", weight: 600 });
     });
     var sz2 = s - 2 * off, c = sz2 / 4;
     if (hl) { D.rect(ctx, x, y + 2 * off, c, c, C.terracota); D.rect(ctx, x, y + 2 * off, c, c, null, C.ink, 2); }
@@ -56,18 +56,24 @@ Lab.register("curso6/c6m1-formas", function (root, api) {
   }
 
   function draw(ctx, w, h, C) {
-    var r = info(), half = w / 2, lote = S.paso >= 3, s = Math.min(half * 0.55, h - 116 - (lote ? 12 : 0)), y = 50;
+    var r = info(), half = w / 2, estrecho = half < 190, lote = S.paso >= 3, s = Math.min(half * 0.55, h - (estrecho ? 134 : 116) - (lote ? 12 : 0)), y = 50;
     D.line(ctx, half, 8, half, h - 8, C.line, 1);
     [["Keras", gridLast, r.k, r.dk], ["PyTorch", S.paso === 1 ? gridLast : planes, r.t, r.dt]].forEach(function (col, i) {
       var cx = i * half + half / 2, x = cx - s / 2;
       D.text(ctx, col[0], cx, 20, { size: 14, weight: 700, align: "center", color: i ? C.terracotaInk : C.cobaltoInk });
-      var et = half < 190 ? col[3].replace("image_dataset_from_directory", "…from_directory").replace("DataLoader(batch_size=", "DataLoader(B=") : col[3];
-      D.text(ctx, et, cx, 36, { size: 10, align: "center", color: C.muted, mono: true });
+      var et = estrecho ? col[3].replace("image_dataset_from_directory", "…from_directory").replace("DataLoader(batch_size=", "DataLoader(B=") : col[3];
+      D.text(ctx, et, cx, 36, { size: 11, align: "center", color: C.muted, mono: true });
       pila(ctx, x, y + (lote ? 12 : 0), s, col[1], C, lote);
       var canalDelante = i === 1 && S.paso > 1;
-      D.text(ctx, canalDelante ? "3 planos: R, G, B" : "cada píxel: R G B juntos", cx, h - 50, { size: 10.5, align: "center", color: C.muted });
-      D.text(ctx, col[2][0], cx, h - 32, { size: 12.5, weight: 700, align: "center", mono: true, color: C.ink });
-      D.text(ctx, col[2][1] + " · " + col[2][2] + " · píxel " + col[2][3], cx, h - 13, { size: half < 190 ? 9.5 : 11, align: "center", mono: true, color: C.ink2 });
+      var d = estrecho ? 18 : 0;
+      D.text(ctx, canalDelante ? "3 planos: R, G, B" : (estrecho ? "R G B juntos" : "cada píxel: R G B juntos"), cx, h - 50 - d, { size: 11, align: "center", color: C.muted });
+      D.text(ctx, col[2][0], cx, h - 32 - d, { size: 12.5, weight: 700, align: "center", mono: true, color: C.ink });
+      if (estrecho) {
+        D.text(ctx, col[2][1] + " · " + col[2][2], cx, h - 31, { size: 11, align: "center", mono: true, color: C.ink2 });
+        D.text(ctx, "píxel " + col[2][3], cx, h - 13, { size: 11, align: "center", mono: true, color: C.ink2 });
+      } else {
+        D.text(ctx, col[2][1] + " · " + col[2][2] + " · píxel " + col[2][3], cx, h - 13, { size: 11, align: "center", mono: true, color: C.ink2 });
+      }
     });
   }
 

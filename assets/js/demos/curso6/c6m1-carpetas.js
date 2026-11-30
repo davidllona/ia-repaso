@@ -67,7 +67,7 @@ Lab.register("curso6/c6m1-carpetas", function (root, api) {
       var y = top + k * rowH + (rowH - s) / 2, mid = y + s / 2;
       D.line(ctx, 10, top - 4, 10, mid, C.line, 1.5); D.line(ctx, 10, mid, xName - 2, mid, C.line, 1.5);
       D.text(ctx, c + "/", xName + 2, mid - 2, { size: narrow ? 11.5 : 13, weight: 600, color: c === nueva ? C.terracotaInk : C.ink, mono: true });
-      D.text(ctx, S.n + " imágenes", xName + 2, mid + 13, { size: 10.5, color: C.muted });
+      D.text(ctx, S.n + " imágenes", xName + 2, mid + 13, { size: 11, color: C.muted });
       for (var j = 0; j < nThumb; j++) mini(ctx, c, xThumbs + j * (s + 5), y, s, 11 + j * 7 + c.length * 31, C);
       var x2 = xLab - 34;
       if (x2 - xArrow > 18) D.arrow(ctx, xArrow, mid, x2, mid, C.muted, 1.5);

@@ -62,7 +62,7 @@ Lab.register("curso6/c6m1-aumento-capas", function (root, api) {
     l.forEach(function (t, k) {
       var cx = xg + (k % cols) * (s + gap), cy = lab + 4 + Math.floor(k / cols) * (s + gap + 14);
       celda(ctx, cx, cy, s, t, C);
-      D.text(ctx, Math.round(t.ang) + "° " + (t.zoom >= 0 ? "+" : "") + Math.round(t.zoom * 100) + "%", cx + s / 2, cy + s + 11, { size: 10, color: C.ink2, align: "center", mono: true });
+      D.text(ctx, Math.round(t.ang) + "° " + (t.zoom >= 0 ? "+" : "") + Math.round(t.zoom * 100) + "%", cx + s / 2, cy + s + 11, { size: 11, color: C.ink2, align: "center", mono: true });
     });
   }
 

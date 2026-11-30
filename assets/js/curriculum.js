@@ -540,7 +540,8 @@ window.CURRICULUM = {
             {"n": 3, "slug": "leccion-3", "title": "image_dataset_from_directory: de carpetas a lotes, con la misma semilla en train y validación", "blurb": "image_dataset_from_directory: image_size, batch_size, validation_split, subset y la misma seed; píxeles en 0–255 y Rescaling.", "min": 2},
             {"n": 4, "slug": "leccion-4", "title": "Aumento de datos en Keras: capas que cambian el póster en cada época, y solo al entrenar", "blurb": "RandomFlip, RandomRotation(0.1) = ±36° y RandomZoom(0.2) = ±20 %; activas con training=True, dentro del modelo o con map.", "min": 2},
             {"n": 5, "slug": "leccion-5", "title": "En PyTorch la tubería son tres piezas: ImageFolder, transforms y DataLoader", "blurb": "ImageFolder, Compose (aumento, ToTensor, Normalize), random_split y DataLoader; lotes (B, 3, H, W) y una receta limpia para validación.", "min": 3},
-            {"n": 6, "slug": "leccion-6", "title": "Keras y PyTorch hacen lo mismo con los datos; cambian dónde va el canal y quién divide entre 255", "blurb": "Tabla lado a lado, (B, H, W, C) frente a (B, C, H, W), 0–255 frente a 0–1, grados frente a vueltas, y los fallos que no avisan.", "min": 3}
+            {"n": 6, "slug": "leccion-6", "title": "Keras y PyTorch hacen lo mismo con los datos; cambian dónde va el canal y quién divide entre 255", "blurb": "Tabla lado a lado, (B, H, W, C) frente a (B, C, H, W), 0–255 frente a 0–1, grados frente a vueltas, y los fallos que no avisan.", "min": 3},
+            {"n": 7, "slug": "laboratorio", "title": "Laboratorio: ¿cómo llegan 200 pósters del disco a la red? Carpetas, lotes y aumento, a mano y con Keras y PyTorch", "blurb": "Fabricas 200 pósters en dos carpetas y los llevas hasta la red: etiquetas, memoria, generador, validación con semilla, aumento y canal delante. Los pasos 1–8 se ejecutan en tu navegador; los de Keras y PyTorch, en Colab.", "min": 45}
           ]
         },
         {
