@@ -581,7 +581,8 @@ window.CURRICULUM = {
             {"n": 2, "slug": "leccion-2", "title": "Cada pregunta del evaluador se contesta con una gráfica distinta", "blurb": "La métrica que importa, curvas, matriz 93/7/12/88 y errores bonitos y feos; con matplotlib y sklearn.", "min": 3},
             {"n": 3, "slug": "leccion-3", "title": "La tabla comparativa elige con los pesos que tú pones", "blurb": "Accuracy, minutos, MB y despliegue en escala 0–1; con el perfil del móvil gana el híbrido por 0,037: empate técnico.", "min": 3},
             {"n": 4, "slug": "leccion-4", "title": "Contar lo que falta también puntúa: limitaciones medidas y próximos pasos", "blurb": "Limitación, prueba y remedio; de 800 a 1.600 pósters se gana 0,0 puntos. Y los cursos que siguen en el certificado.", "min": 3},
-            {"n": 5, "slug": "leccion-5", "title": "Antes de entregar, comprueba que tus números se pueden repetir", "blurb": "Quince comprobaciones, cinco críticas; repetidos, semilla y recarga del modelo con código. Fin del cuaderno.", "min": 3}
+            {"n": 5, "slug": "leccion-5", "title": "Antes de entregar, comprueba que tus números se pueden repetir", "blurb": "Quince comprobaciones, cinco críticas; repetidos, semilla y recarga del modelo con código. Fin del cuaderno.", "min": 3},
+            {"n": 6, "slug": "laboratorio", "title": "Laboratorio: ¿Qué modelo presento y puedo fiarme de mis números?", "blurb": "Formas y tokens, matriz y curvas, errores feos, tabla con pesos y su empate, curva de aprendizaje, margen del test y comprobaciones de entrega. Se ejecuta en tu navegador; Keras y PyTorch, en Colab.", "min": 50}
           ]
         }
       ]
