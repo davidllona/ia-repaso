@@ -21,7 +21,7 @@
       <p class="eyebrow">Curso 5 · Módulo 3 · Lección 8 de 8</p>
       <h1>Mueve el póster un píxel: la CNN es equivariante, no invariante</h1>
       <p class="lead">La lupa encuentra a Woody esté donde esté, pero eso no hace que la red entera ignore los desplazamientos. Un solo píxel hunde el acierto; enseñarle desplazamientos al entrenar lo recupera.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
@@ -35,10 +35,55 @@
 </details>
 
 <section>
-<h2 id="idea">Equivariante no es invariante</h2>
-<p>La convolución es <strong>equivariante</strong>: si Woody se mueve, su mapa de características se mueve igual. Eso no es ser <strong>invariante</strong> (que la salida final no cambie). Lo que da invariancia viene después: el pooling absorbe desplazamientos pequeños <em>si no cruzan el borde de su ventana</em>, y el pooling global los absorbe todos. Pero <code>Flatten</code> + <code>Linear</code> da a cada posición su propio peso y rompe buena parte de esa tolerancia.</p>
-<p>La solución práctica es <strong>data augmentation</strong>: mostrar desplazamientos al entrenar (aquí, −1, 0 o +1 píxel al azar en cada eje) y medir con imágenes transformadas.</p>
-<p>Para ver qué «ve» la red, los mismos <em>hooks</em> del resumen guardan la salida de cada capa: los primeros filtros acaban pareciéndose a detectores de bordes, y los siguientes combinan bordes en formas.</p>
+<h2 id="idea">1 · Moverse con la imagen no es ignorar el movimiento</h2>
+<table>
+  <thead><tr><th>Palabra</th><th>Qué significa</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Equivariante</strong></td><td>Si Woody se mueve, su mapa se mueve igual. Es lo que hace la convolución.</td></tr>
+    <tr><td><strong>Invariante</strong></td><td>Si Woody se mueve, la respuesta final no cambia. Es lo que querríamos.</td></tr>
+  </tbody>
+</table>
+<p>La lupa encuentra a Woody en cualquier sitio, pero dice <em>dónde</em> lo encontró. Que la red entera deje de notar el movimiento depende de lo que venga después.</p>
+</section>
+
+<section>
+<h2 id="estrella">2 · El pooling absorbe un poco</h2>
+<p>Un fotograma nocturno de 6×6, todo a 0, con una estrella (un 9). <code>MaxPool2d(2)</code> lo parte en ventanas de 2×2 y se queda con el máximo de cada una.</p>
+<div class="anim-pasos" data-titulo="La estrella y las ventanas del pooling">
+  <div class="paso"><p><strong>1.</strong> La estrella está en la fila 2, columna 2: en la ventana de las filas 2–3 y columnas 2–3.</p><span class="grande">esa ventana da 9</span></div>
+  <div class="paso"><p><strong>2.</strong> Se mueve abajo a la derecha, a (3, 3). Sigue en la misma ventana.</p><span class="grande">salida idéntica ✓</span></div>
+  <div class="paso"><p><strong>3.</strong> Se mueve arriba, a (1, 2). Cruza a la ventana de las filas 0–1.</p><span class="grande">salida distinta ✗</span></div>
+  <div class="paso"><p><strong>4.</strong> El pooling absorbe los movimientos pequeños solo si no cruzan el borde de su ventana.</p><span class="grande">a veces sí, a veces no</span></div>
+</div>
+</section>
+
+<figure class="demo" data-demo="curso5/c5m3-mueve-estrella" data-titulo="mueve la estrella: el mapa la sigue, el pooling a veces no se entera">
+  <div class="haz">Mueve la estrella con las flechas, una casilla cada vez. Mira si la salida del pooling cambia.</div>
+  <div class="observa">El mapa siempre se mueve con la estrella (equivariante). La salida del pooling solo se queda igual mientras la estrella no cambia de ventana.</div>
+</figure>
+
+<section>
+<h2 id="flatten-rompe">3 · Aplanar da a cada sitio su propio peso</h2>
+<p>Al final, <code>Flatten</code> + <code>Linear</code> dan un peso distinto a cada posición del mapa. Si el mapa se mueve una casilla, los números caen sobre otros pesos y la respuesta cambia. Ahí se rompe buena parte de la tolerancia.</p>
+<div class="callout regla">
+  <span class="lbl">Regla fácil</span>
+  <p>Un pooling <strong>global</strong> (<code>AdaptiveAvgPool2d(1)</code>, la media de cada mapa entero) casi no nota los desplazamientos: la media de un mapa movido es casi la misma.</p>
+</div>
+</section>
+
+<section>
+<h2 id="numeros">4 · Con números: un píxel lo cambia todo</h2>
+<p>Dígitos de 8×8 de prueba, movidos un píxel (rellenando con ceros). Medias de 3 semillas:</p>
+<table>
+  <thead><tr><th>Prueba</th><th>Densa</th><th>CNN</th><th>Aug.</th></tr></thead>
+  <tbody>
+    <tr><td>sin mover</td><td>0,976</td><td>0,978</td><td>0,950</td></tr>
+    <tr><td>1 px dcha.</td><td>0,476</td><td>0,630</td><td class="res">0,968</td></tr>
+    <tr><td>1 px abajo</td><td>0,410</td><td>0,516</td><td class="res">0,910</td></tr>
+    <tr><td>diagonal</td><td>0,156</td><td>0,336</td><td class="res">0,930</td></tr>
+  </tbody>
+</table>
+<p>Sin mover, densa y CNN empatan: una prueba normal no las distingue. «Aug.» es la CNN del paso siguiente.</p>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m3-entrena-cnn" data-titulo="una CNN y una red densa se entrenan a la vez y se prueban con el logo movido">
@@ -47,21 +92,24 @@
 </figure>
 
 <section>
-<h2 id="numeros">Con números: una estrella y una tabla</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · fotograma nocturno 6×6 y dígitos movidos</span>
-  <p>Una estrella (un 9) en (2, 2). <code>MaxPool2d(2)</code>: si pasa a (3, 3), sigue en la misma ventana y la salida no cambia; si pasa a (1, 2), cambia de ventana y la salida es otra.</p>
-  <table>
-    <thead><tr><th>Prueba</th><th>Densa</th><th>CNN</th><th>Aug.</th></tr></thead>
-    <tbody>
-      <tr><td>sin mover</td><td>0,976</td><td>0,978</td><td>0,950</td></tr>
-      <tr><td>1 px dcha.</td><td>0,476</td><td>0,630</td><td class="res">0,968</td></tr>
-      <tr><td>1 px abajo</td><td>0,410</td><td>0,516</td><td class="res">0,910</td></tr>
-      <tr><td>diagonal</td><td>0,156</td><td>0,336</td><td class="res">0,930</td></tr>
-    </tbody>
-  </table>
-  <p>«Aug.» es la CNN entrenada con desplazamientos al azar. Medias de 3 semillas. Sin mover, densa y CNN empatan: una prueba normal no las distingue.</p>
+<h2 id="aumento">5 · El arreglo: enseñarle pósters movidos</h2>
+<p><strong>Data augmentation</strong> (aumento de datos) es fabricar variantes de las imágenes de entrenamiento: movidas, giradas, con otro brillo. Así la red ve el movimiento al aprender.</p>
+<div class="anim-pasos" data-titulo="Entrenar con desplazamientos al azar">
+  <div class="paso"><p><strong>1.</strong> Llega un lote de dígitos centrados.</p><span class="grande">lote original</span></div>
+  <div class="paso"><p><strong>2.</strong> Se sortea un movimiento: −1, 0 o +1 píxel en horizontal y en vertical.</p><span class="grande">p. ej. (+1, 0)</span></div>
+  <div class="paso"><p><strong>3.</strong> La red entrena con el lote movido. En cada lote, otro sorteo.</p><span class="grande">ve de todo</span></div>
+  <div class="paso"><p><strong>4.</strong> Resultado con la prueba movida a la derecha:</p><span class="grande">0,630 → 0,968</span></div>
 </div>
+</section>
+
+<section>
+<h2 id="mirar-dentro">6 · Mirar dentro de la red</h2>
+<p>Los mismos <strong>hooks</strong> de la lección 5 (ganchos que se enganchan a una capa) pueden guardar el mapa que sale de cada capa. Al dibujarlos se ve lo que «mira» la red:</p>
+<ul class="flow">
+  <li class="a">PRIMERA CONV<small>bordes y trazos</small></li>
+  <li class="b">SEGUNDA CONV<small>formas: curvas, esquinas</small></li>
+  <li class="d">LINEAL<small>qué dígito es</small></li>
+</ul>
 </section>
 
 <details class="predice">
@@ -70,6 +118,22 @@
     <p>Menos. Si el mapa solo se desplaza, su media apenas cambia (salvo lo que entra o sale por los bordes), así que la capa lineal recibe casi lo mismo. Con <code>Flatten</code>, en cambio, cada posición tiene su propio peso.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Equivariante</dt><dd>La salida se mueve con la imagen. <em>El mapa de la convolución.</em></dd></div>
+  <div><dt>Invariante</dt><dd>La salida no cambia aunque la imagen se mueva.</dd></div>
+  <div><dt>MaxPool2d</dt><dd>Absorbe movimientos que no cruzan el borde de su ventana.</dd></div>
+  <div><dt>Pooling global</dt><dd>Media de todo el mapa: casi no nota los desplazamientos.</dd></div>
+  <div><dt>Flatten + Linear</dt><dd>Un peso por posición: rompe la tolerancia.</dd></div>
+  <div><dt>Desplazar 1 píxel</dt><dd>CNN 0,978 → 0,630; densa 0,976 → 0,476.</dd></div>
+  <div><dt>Data augmentation</dt><dd>Entrenar con variantes de las imágenes. <em>0,630 → 0,968.</em></dd></div>
+  <div><dt>Hook</dt><dd>Gancho que guarda lo que sale de una capa.</dd></div>
+  <div><dt>Mapa de características</dt><dd>La salida de un filtro: dónde ve lo suyo.</dd></div>
+  <div><dt>Primeros filtros</dt><dd>Detectores de bordes; los siguientes, formas.</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -86,7 +150,7 @@
  "titulo": "¿Lo tienes?",
  "preguntas": [
   {
-   "q": "Se entrenan una red densa y una CNN con dígitos sin mover (miniaturas con el «actor» siempre centrado), y se prueban con la imagen movida 1 píxel a la derecha (fragmento 13). ¿Qué ocurre?",
+   "q": "Se entrenan una red densa y una CNN con dígitos sin mover (miniaturas con el «actor» siempre centrado), y se prueban con la imagen movida 1 píxel a la derecha. ¿Qué ocurre?",
    "opciones": [
     "La CNN no cambia: es invariante a traslaciones",
     "Solo baja la red densa; la CNN sigue por encima de 0,95",
@@ -133,21 +197,18 @@
 <p>Hay que separar dos propiedades. La convolución es <strong>equivariante</strong>: si desplazas la entrada, el mapa de características se desplaza igual, el mismo patrón en otro sitio. Eso <em>no</em> es lo mismo que <strong>invariante</strong> (que la salida final no cambie). Lo que hace que el final sea más o menos invariante son las etapas posteriores: el pooling absorbe desplazamientos pequeños <em>si no cruzan el borde de la ventana</em>, y el pooling global (<code>AdaptiveAvgPool2d(1)</code> o un máximo global) absorbe todos. Pero el <code>Flatten</code> seguido de <code>Linear</code> da a cada posición su propio peso, y rompe buena parte de la invariancia.</p>
 
 <div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico: el pooling absorbe unos desplazamientos y otros no (fragmento 5)</span>
-  <p>Un fotograma nocturno de 6×6 (el cielo es todo ceros) con una estrella brillante, un 9, en la posición (2, 2). <code>MaxPool2d(2)</code> mira ventanas 2×2: la que cubre filas 2–3 y columnas 2–3 contiene el 9 y da 9. Si la estrella se mueve un píxel hacia abajo y a la derecha, pasa a (3, 3): <strong>sigue en la misma ventana</strong> y la salida es idéntica. Si se mueve un píxel hacia arriba, pasa a (1, 2): cae en la ventana de las filas 0–1, y la salida es <strong>distinta</strong>. El fragmento 5 lo comprueba con <code>torch.roll</code> (igual: <code>True</code> y <code>False</code>).</p>
+  <span class="lbl">Ejemplo numérico: el pooling absorbe unos desplazamientos y otros no (paso 9 del laboratorio)</span>
+  <p>Un fotograma nocturno de 6×6 (el cielo es todo ceros) con una estrella brillante, un 9, en la posición (2, 2). <code>MaxPool2d(2)</code> mira ventanas 2×2: la que cubre filas 2–3 y columnas 2–3 contiene el 9 y da 9. Si la estrella se mueve un píxel hacia abajo y a la derecha, pasa a (3, 3): <strong>sigue en la misma ventana</strong> y la salida es idéntica. Si se mueve un píxel hacia arriba, pasa a (1, 2): cae en la ventana de las filas 0–1, y la salida es <strong>distinta</strong>. El <a href="laboratorio.html#paso-9">paso 9 del laboratorio</a> lo comprueba con NumPy, y el <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> con <code>torch.roll</code> (igual: <code>True</code> y <code>False</code>).</p>
 </div>
 
-<p>El fragmento 13 lo mide en serio. Es como mover la cara del actor un píxel dentro del fotograma. Se compara una red densa (<code>Flatten → Linear(64,32) → ReLU → Linear(32,10)</code>, 2.410 parámetros) con la CNN pequeña de dígitos (1.898 parámetros), entrenadas con las imágenes originales de 8×8, y se prueban con las imágenes de prueba <em>desplazadas</em> un píxel (rellenando con ceros). Después se repite el entrenamiento con <strong>data augmentation</strong>: en cada lote se aplica un desplazamiento aleatorio de −1, 0 o +1 píxel en cada eje. Medias de 3 semillas, Adam (<code>lr=0.01</code>), 25 épocas:</p>
+<p>El <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> lo mide en serio. Es como mover la cara del actor un píxel dentro del fotograma. Se compara una red densa (<code>Flatten → Linear(64,32) → ReLU → Linear(32,10)</code>, 2.410 parámetros) con la CNN pequeña de dígitos (1.898 parámetros), entrenadas con las imágenes originales de 8×8, y se prueban con las imágenes de prueba <em>desplazadas</em> un píxel (rellenando con ceros). Después se repite el entrenamiento con <strong>data augmentation</strong>: en cada lote se aplica un desplazamiento aleatorio de −1, 0 o +1 píxel en cada eje. Medias de 3 semillas, Adam (<code>lr=0.01</code>), 25 épocas:</p>
 
-<table>
-  <thead><tr><th>Imagen de prueba</th><th>Densa</th><th>CNN</th><th>Densa + aug.</th><th>CNN + aug.</th></tr></thead>
-  <tbody>
-    <tr><td>sin mover</td><td>0,976</td><td>0,978</td><td>0,891</td><td>0,950</td></tr>
-    <tr><td>1 px a la derecha</td><td>0,476</td><td>0,630</td><td>0,881</td><td>0,968</td></tr>
-    <tr><td>1 px abajo</td><td>0,410</td><td>0,516</td><td>0,810</td><td>0,910</td></tr>
-    <tr><td>1 px izquierda y arriba</td><td>0,156</td><td>0,336</td><td>0,807</td><td>0,930</td></tr>
-  </tbody>
-</table>
+<ul class="lista-tabla">
+  <li><strong>sin mover</strong>: densa 0,976 · CNN 0,978 · densa + aug. 0,891 · CNN + aug. 0,950</li>
+  <li><strong>1 px a la derecha</strong>: densa 0,476 · CNN 0,630 · densa + aug. 0,881 · CNN + aug. 0,968</li>
+  <li><strong>1 px abajo</strong>: densa 0,410 · CNN 0,516 · densa + aug. 0,810 · CNN + aug. 0,910</li>
+  <li><strong>1 px izquierda y arriba</strong>: densa 0,156 · CNN 0,336 · densa + aug. 0,807 · CNN + aug. 0,930</li>
+</ul>
 
 <p>Qué dice y qué no dice la tabla: (1) <strong>Con las imágenes sin mover, las dos redes son iguales</strong> (0,976 y 0,978). Una prueba normal no distingue una de otra. (2) <strong>Un solo píxel hunde ambas</strong>: la densa cae a 0,41–0,48 (y a 0,156 en diagonal) y la CNN es mejor pero lejos de ser invariante (0,34–0,63). En una imagen de 8 píxeles, un píxel es el 12,5 % del lado: es un desplazamiento enorme. (3) <strong>La solución es mostrar desplazamientos al entrenar</strong>: con augmentation la CNN pasa a 0,91–0,97 en todos los casos, y la densa, que sigue peor, a 0,81–0,88. (4) El augmentation tiene un coste en las imágenes sin mover (la densa pierde 0,085, la CNN 0,028), porque en 8×8 los desplazamientos recortan parte del dígito. Hay más detalles que se simplifican: el desplazamiento es el mismo para todo el lote, no distinto en cada imagen, y solo se han probado tres semillas.</p>
 
@@ -166,14 +227,14 @@
 
 <p class="pregunta">Mi CNN acierta, pero ¿qué «ve» en realidad? ¿Cómo saco los mapas intermedios y los pesos de un filtro?</p>
 
-<p>Los <em>hooks</em> que ya usaste para el resumen sirven también para <strong>guardar la salida de una capa</strong>. En el fragmento 14 se entrena la CNN pequeña de dígitos (15 épocas) y se registra un hook en el ReLU de cada convolución (<code>modelo[1]</code> y <code>modelo[4]</code> en un <code>nn.Sequential</code>: se accede por posición). Se pasa una imagen de prueba (un dígito 2, que la red predice bien) y quedan guardados dos tensores:</p>
+<p>Los <em>hooks</em> que ya usaste para el resumen sirven también para <strong>guardar la salida de una capa</strong>. En el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> se entrena la CNN pequeña de dígitos (15 épocas) y se registra un hook en el ReLU de cada convolución (<code>modelo[1]</code> y <code>modelo[4]</code> en un <code>nn.Sequential</code>: se accede por posición). Se pasa una imagen de prueba (un dígito 2, que la red predice bien) y quedan guardados dos tensores:</p>
 
 <ul>
   <li>tras la primera convolución + ReLU: forma (1, 8, 8, 8), es decir, <strong>8 mapas</strong> de 8×8, uno por filtro; ningún canal está completamente apagado;</li>
   <li>tras la segunda: (1, 16, 4, 4), <strong>16 mapas</strong> de 4×4, de los que 2 valen cero en toda esta imagen (sus filtros no encontraron lo que buscan; para otra imagen sí podrían activarse).</li>
 </ul>
 
-<p>Para «ver» un mapa, el fragmento lo escala entre 0 y 1 y lo dibuja con caracteres de ` .:-=+*#%@` (de menos a más activación). El canal más activo es el 2. Sus pesos están en <code>modelo[0].weight[2, 0]</code> (la forma del peso es (8, 1, 3, 3): canal de salida, canal de entrada, alto, ancho) y valen: fila superior −0,83 −0,82 0,09; fila central 0,75 0,66 0,91; fila inferior 0,41 0,41 0,60, con sesgo 0,14. Lectura: el filtro <em>resta</em> la tinta de la fila superior (sobre todo a la izquierda) y <em>suma</em> la del centro y la de debajo: responde con fuerza donde empieza un trazo (hay vacío arriba y tinta debajo). Es un detector de borde superior de trazos, parecido a los filtros que viste a mano al principio (Sobel). Pero <strong>estos números son de esta ejecución</strong>: con otra semilla, el canal 2 será otra cosa; lo que se repite es que los primeros filtros de una CNN acaban pareciéndose a detectores de bordes y los siguientes combinan bordes en formas.</p>
+<p>Para «ver» un mapa, el laboratorio lo escala entre 0 y 1 y lo dibuja con caracteres de ` .:-=+*#%@` (de menos a más activación). El canal más activo es el 2. Sus pesos están en <code>modelo[0].weight[2, 0]</code> (la forma del peso es (8, 1, 3, 3): canal de salida, canal de entrada, alto, ancho) y valen: fila superior −0,83 −0,82 0,09; fila central 0,75 0,66 0,91; fila inferior 0,41 0,41 0,60, con sesgo 0,14. Lectura: el filtro <em>resta</em> la tinta de la fila superior (sobre todo a la izquierda) y <em>suma</em> la del centro y la de debajo: responde con fuerza donde empieza un trazo (hay vacío arriba y tinta debajo). Es un detector de borde superior de trazos, parecido a los filtros que viste a mano al principio (Sobel). Pero <strong>estos números son de esta ejecución</strong>: con otra semilla, el canal 2 será otra cosa; lo que se repite es que los primeros filtros de una CNN acaban pareciéndose a detectores de bordes y los siguientes combinan bordes en formas.</p>
 
 <div class="callout analogia">
   <span class="lbl">Analogía</span>
@@ -185,24 +246,21 @@
   <p>El hook devuelve la <em>misma</em> salida que sigue viajando por la red: si la modificas por error (<code>salida += 1</code>), cambias el resultado. Por eso se guarda <code>salida.detach()</code>. Y no te fíes de un solo filtro para «explicar» el modelo: con 8 + 16 filtros, lo que ves es una muestra, no la explicación.</p>
 </div>
 
-<h2 id="chuleta">Chuleta del módulo</h2>
+<h2 id="chuleta-modulo">Chuleta del módulo</h2>
 
-<table>
-  <thead><tr><th>Quiero…</th><th>Fórmula o código</th></tr></thead>
-  <tbody>
-    <tr><td>Formato de un lote de imágenes</td><td>(N, C, H, W). Desde NumPy/PIL (H, W, C): <code>x.permute(2, 0, 1)</code> o <code>ToTensor()</code>; lote NHWC: <code>permute(0, 3, 1, 2)</code></td></tr>
-    <tr><td>Parámetros de <code>Conv2d</code></td><td>\( C_{out}(C_{in}k_Hk_W/\text{groups}+1) \); pesos de forma \( (C_{out},C_{in}/\text{groups},k_H,k_W) \)</td></tr>
-    <tr><td>Tamaño de salida</td><td>\( \lfloor (n+2p-d(k-1)-1)/s\rfloor+1 \). Mismo tamaño con stride 1: <code>padding=(k-1)//2</code> (k impar) o <code>padding='same'</code></td></tr>
-    <tr><td>Pooling</td><td><code>nn.MaxPool2d(k)</code>: stride = k. <code>ceil_mode=True</code> conserva la última ventana. <code>nn.AdaptiveAvgPool2d(1)</code>: media global</td></tr>
-    <tr><td>Aplanar</td><td><code>nn.Flatten()</code> (conserva el lote). <code>in_features</code> = C·H·W del tensor aplanado. <code>nn.LazyLinear(n)</code> lo deduce</td></tr>
-    <tr><td>Multiplicaciones de una convolución</td><td>\( C_{out}H_{out}W_{out}k^2C_{in} \)</td></tr>
-    <tr><td><code>BatchNorm2d(C)</code></td><td>2C parámetros; una media y varianza por canal sobre N·H·W valores; <code>eval()</code> usa las acumuladas; momentum 0,1</td></tr>
-    <tr><td>Lotes por época</td><td>⌈N/B⌉ (o ⌊N/B⌋ con <code>drop_last=True</code>)</td></tr>
-    <tr><td>Bucle de entrenamiento</td><td><code>model.train()</code> · <code>zero_grad()</code> · pérdida · <code>backward()</code> · <code>step()</code> · <code>model.eval()</code> + <code>torch.no_grad()</code> para medir</td></tr>
-    <tr><td>Pérdida inicial razonable</td><td>\( \ln(\text{clases}) \): 2,30 con 10 clases</td></tr>
-    <tr><td>Resumen del modelo</td><td><code>register_forward_hook</code> en cada módulo hoja + un tensor de ceros (fragmento 7)</td></tr>
-  </tbody>
-</table>
+<ul class="lista-tabla">
+  <li><strong>Formato de un lote de imágenes</strong>: (N, C, H, W). Desde NumPy/PIL (H, W, C): <code>x.permute(2, 0, 1)</code> o <code>ToTensor()</code>; lote NHWC: <code>permute(0, 3, 1, 2)</code></li>
+  <li><strong>Parámetros de <code>Conv2d</code></strong>: \( C_{out}(C_{in}k_Hk_W/\text{groups}+1) \); pesos de forma \( (C_{out},C_{in}/\text{groups},k_H,k_W) \)</li>
+  <li><strong>Tamaño de salida</strong>: \( \lfloor (n+2p-d(k-1)-1)/s\rfloor+1 \). Mismo tamaño con stride 1: <code>padding=(k-1)//2</code> (k impar) o <code>padding='same'</code></li>
+  <li><strong>Pooling</strong>: <code>nn.MaxPool2d(k)</code>: stride = k. <code>ceil_mode=True</code> conserva la última ventana. <code>nn.AdaptiveAvgPool2d(1)</code>: media global</li>
+  <li><strong>Aplanar</strong>: <code>nn.Flatten()</code> (conserva el lote). <code>in_features</code> = C·H·W del tensor aplanado. <code>nn.LazyLinear(n)</code> lo deduce</li>
+  <li><strong>Multiplicaciones de una convolución</strong>: \( C_{out}H_{out}W_{out}k^2C_{in} \)</li>
+  <li><strong><code>BatchNorm2d(C)</code></strong>: 2C parámetros; una media y varianza por canal sobre N·H·W valores; <code>eval()</code> usa las acumuladas; momentum 0,1</li>
+  <li><strong>Lotes por época</strong>: ⌈N/B⌉ (o ⌊N/B⌋ con <code>drop_last=True</code>)</li>
+  <li><strong>Bucle de entrenamiento</strong>: <code>model.train()</code> · <code>zero_grad()</code> · pérdida · <code>backward()</code> · <code>step()</code> · <code>model.eval()</code> + <code>torch.no_grad()</code> para medir</li>
+  <li><strong>Pérdida inicial razonable</strong>: \( \ln(\text{clases}) \): 2,30 con 10 clases</li>
+  <li><strong>Resumen del modelo</strong>: <code>register_forward_hook</code> en cada módulo hoja + un tensor de ceros (<a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>)</li>
+</ul>
 
 <p>Y las diferencias de Keras que más tiempo hacen perder: <code>padding</code> por defecto 0 en PyTorch (<code>"valid"</code> en Keras), canal de entrada que tú escribes, activaciones como capas aparte, <code>MaxPool2d(k)</code> con stride \( k \) en ambos pero <code>Conv2d</code> con stride 1, BatchNorm con momentum opuesto, y lote en NCHW.</p>
 
@@ -224,308 +282,13 @@
 </details>
 
 
-<section>
+
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-13">
-  <header>
-    <h3>13 · ¿Y si el dígito se mueve? Red densa y CNN, con y sin data augmentation</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Entrenar una red densa y una CNN con dígitos de 8×8, probarlas con imágenes desplazadas un píxel y repetirlo entrenando con desplazamientos aleatorios (data augmentation). Tres semillas por casilla.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-import torch.nn.functional as F
-from sklearn.datasets import load_digits
-from sklearn.model_selection import train_test_split
-from torch.utils.data import TensorDataset, DataLoader
-
-torch.set_num_threads(1)
-
-digitos = load_digits()
-X = torch.tensor(digitos.images, dtype=torch.float32).unsqueeze(1) / 16.0
-y = torch.tensor(digitos.target, dtype=torch.long)
-idx_tr, idx_te = train_test_split(range(len(y)), test_size=0.25, stratify=y.numpy(), random_state=0)
-X_tr, y_tr, X_te, y_te = X[idx_tr], y[idx_tr], X[idx_te], y[idx_te]
-
-
-def densa():
-    return nn.Sequential(nn.Flatten(), nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 10))
-
-
-def conv():
-    return nn.Sequential(
-        nn.Conv2d(1, 8, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-        nn.Conv2d(8, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-        nn.Flatten(), nn.Linear(64, 10),
-    )
-
-
-def desplazar(x, dx=0, dy=0):
-    x = F.pad(x, (max(dx, 0), max(-dx, 0), max(dy, 0), max(-dy, 0)))
-    h, w = x.shape[-2:]
-    return x[..., max(-dy, 0):h - max(dy, 0), max(-dx, 0):w - max(dx, 0)]
-
-
-def acierto(modelo, X, y):
-    modelo.eval()
-    with torch.no_grad():
-        return (modelo(X).argmax(1) == y).float().mean().item()
-
-
-def entrenar(fabrica, semilla, aumentar=False):
-    torch.manual_seed(semilla)
-    modelo = fabrica()
-    cargador = DataLoader(TensorDataset(X_tr, y_tr), batch_size=64, shuffle=True)
-    optimizador = torch.optim.Adam(modelo.parameters(), lr=0.01)
-    criterio = nn.CrossEntropyLoss()
-    for _ in range(25):
-        modelo.train()
-        for lx, ly in cargador:
-            if aumentar:
-                dx, dy = torch.randint(-1, 2, (2,)).tolist()
-                lx = desplazar(lx, dx, dy)
-            optimizador.zero_grad()
-            criterio(modelo(lx), ly).backward()
-            optimizador.step()
-    return modelo
-
-
-print("parámetros  densa:", sum(p.numel() for p in densa().parameters()), "| CNN:", sum(p.numel() for p in conv().parameters()))
-pruebas = [("sin mover", 0, 0), ("1 px a la derecha", 1, 0), ("1 px abajo", 0, 1), ("1 px izquierda y arriba", -1, -1)]
-modelos = [("densa", densa, False), ("CNN", conv, False), ("densa + aug", densa, True), ("CNN + aug", conv, True)]
-res = {n: {p[0]: [] for p in pruebas} for n, _, _ in modelos}
-for semilla in (0, 1, 2):
-    for nombre, fabrica, aug in modelos:
-        m = entrenar(fabrica, semilla, aug)
-        for etiqueta, dx, dy in pruebas:
-            res[nombre][etiqueta].append(acierto(m, desplazar(X_te, dx, dy), y_te))
-print(f"{'imagen de prueba':&lt;26}" + "".join(f"{n:&gt;13}" for n, _, _ in modelos))
-for etiqueta, _, _ in pruebas:
-    print(f"{etiqueta:&lt;26}" + "".join(f"{sum(res[n][etiqueta]) / 3:13.3f}" for n, _, _ in modelos))</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-6"><td><code>import …</code></td><td>Además de lo habitual, <code>torch.nn.functional</code> como <code>F</code> (se usa <code>F.pad</code>).</td></tr>
-        <tr data-lines="8"><td><code>torch.set_num_threads(1)</code></td><td>Un solo hilo.</td></tr>
-        <tr data-lines="10-14"><td><code>digitos = load_digits() ; … X_tr …</code></td><td>Los dígitos originales de 8×8 (sin reducir ni ampliar), con canal y entre 0 y 1; misma división que antes.</td></tr>
-        <tr data-lines="17-18"><td><code>def densa(): return nn.Sequential(…)</code></td><td>Una red densa de 2.410 parámetros: aplanar 64 píxeles → 32 neuronas con ReLU → 10 salidas.</td></tr>
-        <tr data-lines="21-26"><td><code>def conv(): return nn.Sequential(…)</code></td><td>La CNN pequeña de 1.898 parámetros: dos bloques conv → ReLU → pooling, aplanado y una capa lineal.</td></tr>
-        <tr data-lines="29-32"><td><code>def desplazar(x, dx=0, dy=0): …</code></td><td>Desplaza las imágenes <code>dx</code> píxeles a la derecha y <code>dy</code> hacia abajo. <code>F.pad</code> añade ceros en los lados (el orden es izquierda, derecha, arriba, abajo) y luego se recorta al tamaño original.</td></tr>
-        <tr data-lines="35-38"><td><code>def acierto(modelo, X, y): …</code></td><td>Acierto del modelo con unas imágenes dadas, en modo evaluación y sin gradientes.</td></tr>
-        <tr data-lines="41-46"><td><code>def entrenar(fabrica, semilla, aumentar=False): …</code></td><td>Crea el modelo con la fábrica, fija la semilla y prepara lotes de 64, el optimizador Adam (<code>lr=0.01</code>) y la pérdida.</td></tr>
-        <tr data-lines="47-49"><td><code>for _ in range(25): modelo.train() ; for lx, ly in cargador:</code></td><td>25 épocas, recorriendo los lotes.</td></tr>
-        <tr data-lines="50-52"><td><code>if aumentar: dx, dy = torch.randint(-1, 2, (2,)).tolist() …</code></td><td>Si hay augmentation: elige al azar un desplazamiento de −1, 0 o +1 en cada eje (<code>randint(-1, 2, …)</code> da valores en {−1, 0, 1}) y desplaza <em>todo el lote</em> igual.</td></tr>
-        <tr data-lines="53-56"><td><code>optimizador.zero_grad() … return modelo</code></td><td>El paso de entrenamiento habitual en dos líneas, y la devolución del modelo entrenado.</td></tr>
-        <tr data-lines="59"><td><code>print("parámetros  densa:" …)</code></td><td>Parámetros de cada modelo.</td></tr>
-        <tr data-lines="60-61"><td><code>pruebas = […] ; modelos = […]</code></td><td>Las cuatro imágenes de prueba (sin mover, 1 px a la derecha, 1 px abajo, 1 px arriba-izquierda) y los cuatro modelos (densa y CNN, con y sin augmentation).</td></tr>
-        <tr data-lines="62-67"><td><code>res = {…} ; for semilla in (0, 1, 2): …</code></td><td>Para cada semilla y cada modelo: entrena y mide el acierto con las cuatro versiones de las imágenes de prueba, guardándolo en <code>res</code>.</td></tr>
-        <tr data-lines="68-70"><td><code>print(…) ; for etiqueta … print(…)</code></td><td>Imprime la tabla: una fila por imagen de prueba, una columna por modelo, con la media de las tres semillas.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>parámetros  densa: 2410 | CNN: 1898
-imagen de prueba                  densa          CNN  densa + aug    CNN + aug
-sin mover                         0.976        0.978        0.891        0.950
-1 px a la derecha                 0.476        0.630        0.881        0.968
-1 px abajo                        0.410        0.516        0.810        0.910
-1 px izquierda y arriba           0.156        0.336        0.807        0.930</pre>
-    <p>Sin mover, las dos redes son iguales (0,976 y 0,978). Con la imagen desplazada, ambas se hunden: 1 px a la derecha, densa 0,476 y CNN 0,630; en diagonal, 0,156 y 0,336. Con augmentation la CNN pasa a 0,968, 0,910 y 0,930, y la densa a 0,881, 0,810 y 0,807. Con las imágenes sin mover, el augmentation cuesta: la densa baja a 0,891 y la CNN a 0,950. Con tres semillas por casilla, las diferencias de unas décimas son claras; las de pocas centésimas, no.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-14">
-  <header>
-    <h3>14 · Mirar dentro de la CNN: <code>register_forward_hook</code>, mapas y un filtro</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Entrenar una CNN pequeña, guardar las salidas intermedias con hooks, dibujar un mapa de características con caracteres y leer los pesos de un filtro de la primera capa.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-from sklearn.datasets import load_digits
-from sklearn.model_selection import train_test_split
-from torch.utils.data import TensorDataset, DataLoader
-
-torch.set_num_threads(1)
-torch.manual_seed(0)
-
-digitos = load_digits()
-X = torch.tensor(digitos.images, dtype=torch.float32).unsqueeze(1) / 16.0
-y = torch.tensor(digitos.target, dtype=torch.long)
-idx_tr, idx_te = train_test_split(range(len(y)), test_size=0.25, stratify=y.numpy(), random_state=0)
-X_tr, y_tr, X_te, y_te = X[idx_tr], y[idx_tr], X[idx_te], y[idx_te]
-
-modelo = nn.Sequential(
-    nn.Conv2d(1, 8, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Conv2d(8, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Flatten(), nn.Linear(64, 10),
-)
-cargador = DataLoader(TensorDataset(X_tr, y_tr), batch_size=64, shuffle=True)
-optimizador = torch.optim.Adam(modelo.parameters(), lr=0.01)
-criterio = nn.CrossEntropyLoss()
-for _ in range(15):
-    for lx, ly in cargador:
-        optimizador.zero_grad()
-        criterio(modelo(lx), ly).backward()
-        optimizador.step()
-modelo.eval()
-
-guardadas = {}
-
-
-def guardar(nombre):
-    def gancho(modulo, entrada, salida):
-        guardadas[nombre] = salida.detach()
-    return gancho
-
-
-modelo[1].register_forward_hook(guardar("tras conv1+ReLU"))
-modelo[4].register_forward_hook(guardar("tras conv2+ReLU"))
-with torch.no_grad():
-    pred = modelo(X_te[:1]).argmax(1).item()
-print("dígito real:", y_te[0].item(), "| predicción:", pred)
-for nombre, a in guardadas.items():
-    print(f"{nombre}: forma {tuple(a.shape)}, canales sin ninguna activación: {(a[0].sum(dim=(1, 2)) == 0).sum().item()}")
-
-
-def dibujo(m):
-    m = m / (m.max() + 1e-9)
-    return ["".join(" .:-=+*#%@"[min(9, int(v * 10))] for v in fila) for fila in m]
-
-
-mapa1 = guardadas["tras conv1+ReLU"][0]
-mejor = mapa1.sum(dim=(1, 2)).argmax().item()
-print("\nimagen de entrada | canal", mejor, "tras conv1+ReLU (el más activo)")
-for a, b in zip(dibujo(X_te[0, 0]), dibujo(mapa1[mejor])):
-    print(a, "  |  ", b)
-print("\nfiltro 3x3 de ese canal:")
-for fila in modelo[0].weight[mejor, 0].detach():
-    print("  " + "  ".join(f"{v:6.2f}" for v in fila.tolist()))
-print("sesgo:", round(modelo[0].bias[mejor].item(), 3))</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-8"><td><code>import … torch.manual_seed(0)</code></td><td>Las importaciones habituales, un solo hilo y la semilla.</td></tr>
-        <tr data-lines="10-14"><td><code>digitos = load_digits() ; … X_tr …</code></td><td>Los dígitos de 8×8 con canal, entre 0 y 1 y la misma división de siempre.</td></tr>
-        <tr data-lines="16-20"><td><code>modelo = nn.Sequential(…)</code></td><td>La CNN pequeña (1.898 parámetros). En un <code>Sequential</code> las capas se numeran: 0 conv, 1 ReLU, 2 pooling, 3 conv, 4 ReLU, 5 pooling, 6 aplanado, 7 lineal.</td></tr>
-        <tr data-lines="21-23"><td><code>cargador = … ; optimizador = … ; criterio = …</code></td><td>Lotes de 64, Adam y la pérdida de clasificación.</td></tr>
-        <tr data-lines="24-28"><td><code>for _ in range(15): for lx, ly in cargador: …</code></td><td>15 épocas de entrenamiento con el bucle habitual.</td></tr>
-        <tr data-lines="29"><td><code>modelo.eval()</code></td><td>Pasa a modo evaluación.</td></tr>
-        <tr data-lines="31"><td><code>guardadas = {}</code></td><td>Un diccionario donde los hooks dejarán las salidas.</td></tr>
-        <tr data-lines="34-37"><td><code>def guardar(nombre): def gancho(…): …</code></td><td>Una función que fabrica hooks. Cada hook guarda en el diccionario la salida de su capa con <code>detach()</code> (sin el historial de gradientes).</td></tr>
-        <tr data-lines="40-41"><td><code>modelo[1].register_forward_hook(…) ; modelo[4].register_forward_hook(…)</code></td><td>Registra un hook en el primer y en el segundo ReLU (<code>modelo[1]</code> y <code>modelo[4]</code>).</td></tr>
-        <tr data-lines="42-44"><td><code>with torch.no_grad(): pred = …</code></td><td>Pasa la primera imagen de prueba (<code>X_te[:1]</code> mantiene la dimensión de lote). Al hacerlo se disparan los hooks. Imprime el dígito real y la predicción.</td></tr>
-        <tr data-lines="45-46"><td><code>for nombre, a in guardadas.items(): print(…)</code></td><td>Para cada mapa guardado imprime su forma y cuántos canales tienen suma cero (completamente apagados por el ReLU) para esta imagen.</td></tr>
-        <tr data-lines="49-51"><td><code>def dibujo(m): …</code></td><td>Convierte un mapa 2D en texto: lo divide por su máximo (pasa a [0, 1]) y cada valor se convierte en uno de los diez caracteres de <code>" .:-=+*#%@"</code> (de menos a más activación).</td></tr>
-        <tr data-lines="54-55"><td><code>mapa1 = … ; mejor = mapa1.sum(dim=(1, 2)).argmax().item()</code></td><td>Toma los 8 mapas de la primera capa y elige el canal con mayor suma, el más activo.</td></tr>
-        <tr data-lines="56-58"><td><code>print(…) ; for a, b in zip(…): print(a, "  |  ", b)</code></td><td>Dibuja la imagen de entrada y el mapa del canal elegido en dos columnas, fila a fila.</td></tr>
-        <tr data-lines="59-61"><td><code>print("\nfiltro 3x3 de ese canal:") ; for fila in …</code></td><td>Imprime los nueve pesos del filtro: <code>modelo[0].weight[mejor, 0]</code> (canal de salida <code>mejor</code>, canal de entrada 0).</td></tr>
-        <tr data-lines="62"><td><code>print("sesgo:" …)</code></td><td>El sesgo de ese filtro.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>dígito real: 2 | predicción: 2
-tras conv1+ReLU: forma (1, 8, 8, 8), canales sin ninguna activación: 0
-tras conv2+ReLU: forma (1, 16, 4, 4), canales sin ninguna activación: 2
-
-imagen de entrada | canal 2 tras conv1+ReLU (el más activo)
-  =@%.     |    :#@@+: 
-  +%*@     |    :=:=-= 
-   - @-    |       :.:.
-     @-    |       +-. 
-    .@:    |      :#-. 
-    #%     |    .:*@+:.
-  -#@@%    |    :*@@#==
-  +@%*%.   |    :==:.  
-
-filtro 3x3 de ese canal:
-   -0.83   -0.82    0.09
-    0.75    0.66    0.91
-    0.41    0.41    0.60
-sesgo: 0.14</pre>
-    <p>La red acierta el dígito (2). Tras la primera convolución + ReLU quedan 8 mapas de 8×8 (ninguno apagado) y tras la segunda, 16 de 4×4, de los cuales dos están a cero en esta imagen. En el dibujo, el mapa del canal 2 se enciende (<code>@</code>, <code>#</code>) en la parte superior (fila 0) y en la base del dígito (filas 5 y 6). El filtro de ese canal tiene pesos negativos en la fila superior (−0,83 y −0,82) y positivos en el centro y debajo (0,75; 0,66; 0,91; 0,41; 0,41; 0,60), con sesgo 0,14: detecta tinta que empieza debajo de un espacio vacío. Con otra semilla estos números serían otros.</p>
-  </div>
-</article>
+<a class="lab-card" href="laboratorio.html#paso-9"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 9 · Mover los dígitos un píxel, medir cuánto cae el acierto, arreglarlo con data augmentation y mirar los mapas, todo con NumPy. Pulsas ▶ y se ejecuta en tu navegador. El experimento con PyTorch y los hooks está en el paso 11: ábrelo en Colab para ejecutarlo.</span></span></a>
 </section>
-
-<section>
-<h2 class="sin-num" id="resto">Código: el resto del módulo</h2>
-<p class="codigo-intro">Un fragmento del módulo original que pertenece a la <a href="leccion-6.html">lección 6</a> (entrenar por lotes) y no cabía allí: la misma CNN con MNIST real, que necesita internet y no se ha ejecutado aquí.</p>
-
-<article class="snippet" data-lang="python" id="frag-10">
-  <header>
-    <h3>10 · La versión con MNIST real (necesita internet)</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Es el mismo entrenamiento con el conjunto MNIST del laboratorio original: descarga 60.000 imágenes de entrenamiento y 10.000 de validación, las reduce a 16×16 y entrena la red de 5 épocas. <strong>No se ha ejecutado aquí</strong>.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-import torchvision.datasets as dsets
-import torchvision.transforms as transforms
-from torch.utils.data import DataLoader
-
-IMAGE_SIZE = 16
-composed = transforms.Compose([transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)), transforms.ToTensor()])
-train_dataset = dsets.MNIST(root="./data", train=True, download=True, transform=composed)
-validation_dataset = dsets.MNIST(root="./data", train=False, download=True, transform=composed)
-train_loader = DataLoader(dataset=train_dataset, batch_size=100, shuffle=True)
-validation_loader = DataLoader(dataset=validation_dataset, batch_size=5000)
-print(len(train_dataset), len(validation_dataset), len(train_loader), len(validation_loader))
-
-model = CNN(out_1=16, out_2=32)
-criterion = nn.CrossEntropyLoss()
-optimizer = torch.optim.SGD(model.parameters(), lr=0.1)
-cost_list, accuracy_list = [], []
-for epoch in range(5):
-    cost = 0.0
-    model.train()
-    for x, y in train_loader:
-        optimizer.zero_grad()
-        loss = criterion(model(x), y)
-        loss.backward()
-        optimizer.step()
-        cost += loss.item()
-    correct = 0
-    model.eval()
-    with torch.no_grad():
-        for x_val, y_val in validation_loader:
-            correct += (model(x_val).argmax(dim=1) == y_val).sum().item()
-    cost_list.append(cost)
-    accuracy_list.append(correct / len(validation_dataset))
-    print(f"época {epoch + 1}: coste = {cost:.2f} | acierto en validación = {accuracy_list[-1]:.4f}")</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-5"><td><code>import …</code></td><td><code>torch</code>, <code>nn</code>, los datasets y las transformaciones de torchvision y <code>DataLoader</code>.</td></tr>
-        <tr data-lines="7-8"><td><code>IMAGE_SIZE = 16 ; composed = transforms.Compose([…])</code></td><td>Reduce las imágenes de 28×28 a 16×16 y las convierte en tensores (como en el fragmento 8).</td></tr>
-        <tr data-lines="9-10"><td><code>train_dataset = dsets.MNIST(…download=True…) ; validation_dataset = …</code></td><td>Descarga MNIST (si no está ya en <code>./data</code>) y crea el conjunto de entrenamiento (<code>train=True</code>) y el de validación (<code>train=False</code>). <strong>Esto es lo que necesita internet</strong>.</td></tr>
-        <tr data-lines="11-12"><td><code>train_loader = … ; validation_loader = …</code></td><td>Dos <code>DataLoader</code>: el de entrenamiento con lotes de 100 y desordenados, y el de validación con lotes grandes (5.000) porque no hay que entrenar.</td></tr>
-        <tr data-lines="13"><td><code>print(len(train_dataset), …)</code></td><td>Imprime cuántas imágenes y cuántos lotes hay en cada conjunto.</td></tr>
-        <tr data-lines="15-17"><td><code>model = CNN(out_1=16, out_2=32) ; criterion = … ; optimizer = …</code></td><td>Usa la clase <code>CNN</code> del fragmento 9 (hay que tenerla definida antes), la pérdida <code>CrossEntropyLoss</code> y un SGD con <code>lr=0.1</code>.</td></tr>
-        <tr data-lines="18"><td><code>cost_list, accuracy_list = [], []</code></td><td>Dos listas para guardar la pérdida y el acierto de cada época.</td></tr>
-        <tr data-lines="19-21"><td><code>for epoch in range(5): cost = 0.0 ; model.train()</code></td><td>Cinco épocas, con el coste acumulado a cero y la red en modo entrenamiento.</td></tr>
-        <tr data-lines="22-27"><td><code>for x, y in train_loader: …</code></td><td>El bucle de siempre sobre los lotes: <code>zero_grad</code>, <em>forward</em> y pérdida, <code>backward</code>, <code>step</code>; <code>cost</code> suma la pérdida de cada lote.</td></tr>
-        <tr data-lines="28-32"><td><code>correct = 0 ; model.eval() ; with torch.no_grad(): …</code></td><td>Pasa a modo evaluación y, sin gradientes, cuenta cuántas predicciones (<code>argmax(dim=1)</code>) coinciden con las etiquetas de validación.</td></tr>
-        <tr data-lines="33-35"><td><code>cost_list.append(cost) …</code></td><td>Guarda el coste y el acierto de la época (aciertos / total) y los imprime.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>No ejecutado</strong>
-    <p><strong>No ejecutado: necesita internet</strong> (<code>download=True</code> descarga MNIST) y esta máquina no tiene acceso. No hay, por tanto, cifras de coste ni de acierto que mostrar, y no las invento. Lo que sí se puede anticipar con las cuentas del módulo: la primera línea imprimiría <code>60000 10000 600 2</code> (60.000 imágenes de entrenamiento, 10.000 de validación, \( 60000/100=600 \) lotes de entrenamiento y \( 10000/5000=2 \) de validación) y después cinco líneas, una por época, con el coste acumulado y el acierto. Para ejecutarlo hay que pegar antes la clase <code>CNN</code> del fragmento 9. El fragmento 9 hace lo mismo con los dígitos de scikit-learn y sí se ha ejecutado.</p>
-  </div>
-</article>
-</section>
-
 
 </div>
 </main>

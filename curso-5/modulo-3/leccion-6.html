@@ -20,8 +20,8 @@
     <div>
       <p class="eyebrow">Curso 5 · Módulo 3 · Lección 6 de 8</p>
       <h1>Entrenar por lotes: 1.347 pósters son 14 lotes por época</h1>
-      <p class="lead"><code>Dataset</code> y <code>DataLoader</code> reparten las miniaturas en lotes, y el bucle es el de siempre: <code>zero_grad</code>, forward, pérdida, <code>backward</code>, <code>step</code>. La CNN del laboratorio pasa del azar a acertar el 98 %.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a></p>
+      <p class="lead"><code>Dataset</code> y <code>DataLoader</code> reparten las miniaturas en lotes, y el bucle es el de siempre: borrar, predecir, medir el error, calcular gradientes y dar el paso. La CNN del laboratorio pasa del azar a acertar el 98 %.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
@@ -30,15 +30,32 @@
 <details class="predice">
   <summary>Tu CNN de 10 géneros está recién creada. ¿Qué pérdida de entropía cruzada esperas en el primer lote: cerca de 0, cerca de 2,30 o cerca de 10?<span class="hint"></span></summary>
   <div>
-    <p><strong>Cerca de 2,30.</strong> Una red sin entrenar reparte más o menos 1/10 a cada clase, y \( -\ln(1/10)=\ln 10\approx2{,}30 \). Acierta un 10 % (en el fragmento 9, 0,093). Si la primera pérdida está muy lejos de 2,30, algo falla en los datos o en la última capa.</p>
+    <p><strong>Cerca de 2,30.</strong> Una red sin entrenar reparte más o menos 1/10 a cada clase, y \( -\ln(1/10)=\ln 10\approx2{,}30 \). Acierta un 10 % (en el laboratorio, 0,093). Si la primera pérdida está muy lejos de 2,30, algo falla en los datos o en la última capa.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Montones de pósters y el bucle de siempre</h2>
-<p>Un <code>Dataset</code> devuelve pares (imagen, etiqueta); el <code>DataLoader</code> los apila en lotes de forma (B, 1, 16, 16). Para que todo funcione sin internet se usan los dígitos de scikit-learn como pósters diminutos: entre 16 para dejarlos en [0, 1], <code>unsqueeze(1)</code> para el canal y <code>Resize((16, 16))</code>. Quedan 1.347 de entrenamiento y 450 de prueba.</p>
-<p>Es como revisar una estantería de pósters en montones de \( B \): salen \( \lceil N/B\rceil \) lotes, y el último lleva lo que sobra (o se tira con <code>drop_last=True</code>). Cada lote es <strong>una actualización de pesos</strong>.</p>
-<p>El bucle no cambia por ser una CNN: <code>model.train()</code>; por cada lote, <code>zero_grad()</code>, pérdida con <code>CrossEntropyLoss</code> (logits y etiquetas <code>long</code> de forma (N,)), <code>backward()</code> y <code>step()</code>; y al final, <code>model.eval()</code> con <code>torch.no_grad()</code> para medir con las imágenes de prueba.</p>
+<h2 id="idea">1 · Una estantería y un repartidor</h2>
+<p>Un <code>Dataset</code> es la estantería: le pides el número 0 y te da el par (imagen, etiqueta). Un <code>DataLoader</code> es el repartidor: coge los pares de B en B y los apila en un <strong>lote</strong>.</p>
+<ul class="flow">
+  <li class="a">DATASET<small>(imagen, etiqueta)</small></li>
+  <li class="b">DATALOADER<small>baraja y apila</small></li>
+  <li class="d">LOTE<small>(B, 1, 16, 16)</small></li>
+  <li class="c">RED<small>una actualización</small></li>
+</ul>
+<p>Los datos: los dígitos escritos a mano de scikit-learn hacen de pósters diminutos (sin internet). Se dividen entre 16, se les añade el canal y se agrandan a 16×16. Quedan <strong>1.347</strong> para entrenar y <strong>450</strong> para la prueba.</p>
+</section>
+
+<section>
+<h2 id="lotes">2 · Cuántos lotes salen por época</h2>
+<p>Una <strong>época</strong> es una pasada completa por las 1.347 miniaturas. Con lotes de B salen \( \lceil N/B\rceil \) lotes: ⌈ ⌉ es <strong>redondear hacia arriba</strong>.</p>
+<div class="anim-pasos" data-titulo="1.347 miniaturas en lotes de 100">
+  <div class="paso"><p><strong>1.</strong> Dividimos.</p><span class="grande">1347 / 100 = 13,47</span></div>
+  <div class="paso"><p><strong>2.</strong> 13 montones llenos de 100 y sobran 47.</p><span class="grande">13 × 100 + 47</span></div>
+  <div class="paso"><p><strong>3.</strong> Los 47 forman el último lote: hacia arriba.</p><span class="grande">14 lotes</span></div>
+  <div class="paso"><p><strong>4.</strong> Con <code>drop_last=True</code> el lote incompleto se tira.</p><span class="grande">13 lotes</span></div>
+  <div class="paso"><p><strong>5.</strong> Cada lote mueve los pesos una vez: 8 épocas son…</p><span class="grande">8 × 14 = 112 pasos</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m3-lotes" data-titulo="cómo reparte un DataLoader una estantería de miniaturas en lotes">
@@ -47,16 +64,31 @@
 </figure>
 
 <section>
-<h2 id="numeros">Con números: una época y ocho</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · 1.347 miniaturas, <code>batch_size=100</code></span>
-  <ol class="pasos">
-    <li>\( 1347/100=13{,}47 \to \lceil\cdot\rceil= \) <span class="res">14 lotes</span>: 13 de 100 y uno de 47.</li>
-    <li>8 épocas × 14 lotes = <span class="res">112</span> llamadas a <code>step()</code>.</li>
-    <li>Acierto en prueba: 0,093 sin entrenar → 0,364 → 0,776 → 0,940 en las tres primeras épocas → <span class="res">0,980</span> en la octava.</li>
-    <li>Pérdida media: 2,1184 en la primera época (empezó cerca de 2,30) y 0,0196 en la octava.</li>
-  </ol>
+<h2 id="bucle">3 · El bucle de siempre, en cinco pasos</h2>
+<p>Ser una CNN no cambia el bucle. El <strong>gradiente</strong> dice hacia dónde mover cada peso para que el error baje.</p>
+<div class="anim-pasos" data-titulo="Lo que pasa con cada lote">
+  <div class="paso"><p><strong>1.</strong> <code>model.train()</code>: modo entrenamiento, una vez por época.</p><span class="grande">a entrenar</span></div>
+  <div class="paso"><p><strong>2.</strong> <code>zero_grad()</code>: borra los gradientes del lote anterior.</p><span class="grande">pizarra limpia</span></div>
+  <div class="paso"><p><strong>3.</strong> La red predice y <code>CrossEntropyLoss</code> mide el error. Quiere las notas sin softmax y etiquetas enteras de forma (N,).</p><span class="grande">pérdida</span></div>
+  <div class="paso"><p><strong>4.</strong> <code>backward()</code>: calcula el gradiente de cada peso.</p><span class="grande">hacia dónde</span></div>
+  <div class="paso"><p><strong>5.</strong> <code>step()</code>: el optimizador mueve los pesos un poco.</p><span class="grande">un paso</span></div>
+  <div class="paso"><p><strong>6.</strong> Al acabar la época: <code>model.eval()</code> y <code>torch.no_grad()</code> para medir con las 450 de prueba sin apuntar gradientes.</p><span class="grande">examen</span></div>
 </div>
+</section>
+
+<section>
+<h2 id="numeros">4 · Con números: una época y ocho</h2>
+<table>
+  <thead><tr><th>Época</th><th>Pérdida media</th><th>Acierto en prueba</th></tr></thead>
+  <tbody>
+    <tr><td>sin entrenar</td><td>≈ 2,30</td><td>0,093</td></tr>
+    <tr><td>1</td><td>2,1184</td><td>0,364</td></tr>
+    <tr><td>2</td><td>0,9182</td><td>0,776</td></tr>
+    <tr><td>3</td><td>0,2981</td><td>0,940</td></tr>
+    <tr><td>8</td><td>0,0196</td><td class="res">0,980</td></tr>
+  </tbody>
+</table>
+<p>Sube deprisa al principio y luego se aplana. La pérdida empieza cerca de \( \ln 10 \): la del azar con 10 clases.</p>
 </section>
 
 <details class="predice">
@@ -65,6 +97,24 @@
     <p><strong>Más alto, y engañoso.</strong> Es como examinar a alguien con las películas que ya vio: la red las ha memorizado en parte. El acierto que importa es el de imágenes que no ha visto nunca.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Dataset</dt><dd>La estantería: da pares (imagen, etiqueta).</dd></div>
+  <div><dt>DataLoader</dt><dd>El repartidor: baraja y apila en lotes. <em>batch_size=100.</em></dd></div>
+  <div><dt>Lote</dt><dd>Grupo que entra de una vez. <em>(100, 1, 16, 16).</em></dd></div>
+  <div><dt>Época</dt><dd>Una pasada por todos los datos de entrenamiento.</dd></div>
+  <div><dt>Lotes por época</dt><dd>⌈N/B⌉, hacia arriba. <em>1.347/100 → 14.</em></dd></div>
+  <div><dt>drop_last=True</dt><dd>Tira el último lote incompleto. <em>13.</em></dd></div>
+  <div><dt>Gradiente</dt><dd>Hacia dónde mover cada peso para bajar el error.</dd></div>
+  <div><dt>zero_grad</dt><dd>Borra los gradientes del lote anterior.</dd></div>
+  <div><dt>backward</dt><dd>Calcula los gradientes.</dd></div>
+  <div><dt>step</dt><dd>Mueve los pesos un poco.</dd></div>
+  <div><dt>CrossEntropyLoss</dt><dd>El error para clases: notas sin softmax y etiquetas enteras (N,).</dd></div>
+  <div><dt>eval y no_grad</dt><dd>Modo examen: medir sin apuntar gradientes.</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -132,15 +182,16 @@
 
 <h3>Preparar las imágenes</h3>
 
-<p>Los cursos originales usan MNIST (60.000 imágenes de 28×28 que se descargan de internet) reducida a 16×16 con <code>transforms.Resize((16, 16))</code> y <code>ToTensor()</code>. Aquí, para que todo se pueda ejecutar sin conexión, se usan los dígitos de <code>load_digits</code> de scikit-learn (1.797 imágenes de 8×8, valores de 0 a 16), con los mismos pasos: dividir entre 16 para dejarlos en [0, 1], <code>unsqueeze(1)</code> para añadir el canal (NCHW) y <code>Resize((16, 16))</code> para llegar al tamaño de la red del laboratorio (fragmento 9: tensor de forma (1797, 1, 16, 16)). Se reservan 450 para prueba (25 %, <code>stratify</code> para que haya los mismos dígitos en ambas partes) y quedan <strong>1.347</strong> de entrenamiento. La versión con MNIST real es el fragmento 10; <strong>no se ha podido ejecutar aquí</strong> porque necesita internet (<code>download=True</code>).</p>
+<p>Los cursos originales usan MNIST (60.000 imágenes de 28×28 que se descargan de internet) reducida a 16×16 con <code>transforms.Resize((16, 16))</code> y <code>ToTensor()</code>. Aquí, para que todo se pueda ejecutar sin conexión, se usan los dígitos de <code>load_digits</code> de scikit-learn (1.797 imágenes de 8×8, valores de 0 a 16), con los mismos pasos: dividir entre 16 para dejarlos en [0, 1], <code>unsqueeze(1)</code> para añadir el canal (NCHW) y <code>Resize((16, 16))</code> para llegar al tamaño de la red del laboratorio (<a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>: tensor de forma (1797, 1, 16, 16)). Se reservan 450 para prueba (25 %, <code>stratify</code> para que haya los mismos dígitos en ambas partes) y quedan <strong>1.347</strong> de entrenamiento. Con MNIST real bastaría cambiar los datos por <code>torchvision.datasets.MNIST(..., download=True)</code>; aquí no se usa porque necesita internet.</p>
 
-<p>Para probar un <code>DataLoader</code> sin descargar nada existe <code>torchvision.datasets.FakeData</code>, que fabrica imágenes aleatorias con la misma interfaz que MNIST (fragmento 8). Las imágenes son ruido (no sirven para aprender), pero sí para comprobar formas y tipos: <code>dataset[0]</code> devuelve un tensor <code>float32</code> de forma (1, 16, 16) y una etiqueta entera.</p>
+<p>Para probar un <code>DataLoader</code> sin descargar nada existe <code>torchvision.datasets.FakeData</code>, que fabrica imágenes aleatorias con la misma interfaz que MNIST. Las imágenes son ruido (no sirven para aprender), pero sí para comprobar formas y tipos: <code>dataset[0]</code> devuelve un tensor <code>float32</code> de forma (1, 16, 16) y una etiqueta entera.</p>
 
 <h3>Cuántos lotes salen: el último es el que sobra</h3>
 
-<div class="formula">\[ \text{lotes por época}=\left\lceil \frac{N}{B}\right\rceil \qquad\text{o}\qquad \left\lfloor \frac{N}{B}\right\rfloor \ \text{con } \texttt{drop\_last=True} \]</div>
+<div class="formula">\[ \text{lotes}=\left\lceil \frac{N}{B}\right\rceil \]</div>
+<p>o \( \lfloor N/B\rfloor \) con <code>drop_last=True</code>.</p>
 
-<p>\( N \) es el número de muestras y \( B \) el <code>batch_size</code>. Con \( N=1347 \) y \( B=100 \): \( 1347/100=13{,}47 \), así que hay <strong>14 lotes</strong>: 13 de 100 y uno final de 47 (fragmento 9). Con \( N=1050 \) (el <code>FakeData</code>): 11 lotes, el último de 50, y con <code>drop_last=True</code> son 10 (fragmento 8). Es como revisar una estantería de 1.347 pósters en montones de 100: salen 13 montones llenos y uno con los 47 que sobran. Cada lote tiene forma (100, 1, 16, 16) y etiquetas (100,) de tipo <code>int64</code>. Cada lote es <em>una actualización de pesos</em>: 8 épocas × 14 lotes = 112 pasos de <code>step()</code>.</p>
+<p>\( N \) es el número de muestras y \( B \) el <code>batch_size</code>. Con \( N=1347 \) y \( B=100 \): \( 1347/100=13{,}47 \), así que hay <strong>14 lotes</strong>: 13 de 100 y uno final de 47 (<a href="laboratorio.html#paso-7">paso 7 del laboratorio</a>). Con \( N=1050 \) (el <code>FakeData</code>): 11 lotes, el último de 50, y con <code>drop_last=True</code> son 10 (<a href="laboratorio.html#paso-7">paso 7 del laboratorio</a>). Es como revisar una estantería de 1.347 pósters en montones de 100: salen 13 montones llenos y uno con los 47 que sobran. Cada lote tiene forma (100, 1, 16, 16) y etiquetas (100,) de tipo <code>int64</code>. Cada lote es <em>una actualización de pesos</em>: 8 épocas × 14 lotes = 112 pasos de <code>step()</code>.</p>
 
 <div class="callout recuerda">
   <span class="lbl">Experimento de arriba: «cómo reparte un DataLoader una estantería de miniaturas en lotes», con todo detalle</span>
@@ -150,195 +201,31 @@
 
 <h3>El bucle de entrenamiento, paso a paso</h3>
 
-<p>El fragmento 9 entrena la red del laboratorio con <code>SGD(lr=0.1, momentum=0.9)</code>. Dentro de cada época: (1) <code>modelo.train()</code> activa el modo de entrenamiento; (2) para cada lote, <code>zero_grad()</code> borra los gradientes del paso anterior, <code>criterio(modelo(lx), ly)</code> calcula la pérdida, <code>backward()</code> calcula los gradientes y <code>step()</code> mueve los pesos; (3) al terminar, <code>modelo.eval()</code> y <code>torch.no_grad()</code> para medir el acierto con las 450 imágenes de prueba sin guardar gradientes. La pérdida media de la época se pondera por el tamaño del lote (<code>perdida.item() * len(ly)</code>) para que el lote de 47 no pese igual que los de 100.</p>
+<p>El <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> entrena la red del laboratorio con <code>SGD(lr=0.1, momentum=0.9)</code>. Dentro de cada época: (1) <code>modelo.train()</code> activa el modo de entrenamiento; (2) para cada lote, <code>zero_grad()</code> borra los gradientes del paso anterior, <code>criterio(modelo(lx), ly)</code> calcula la pérdida, <code>backward()</code> calcula los gradientes y <code>step()</code> mueve los pesos; (3) al terminar, <code>modelo.eval()</code> y <code>torch.no_grad()</code> para medir el acierto con las 450 imágenes de prueba sin guardar gradientes. La pérdida media de la época se pondera por el tamaño del lote (<code>perdida.item() * len(ly)</code>) para que el lote de 47 no pese igual que los de 100.</p>
 
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico: qué esperar de una red sin entrenar</span>
-  <p>Con 10 clases (10 géneros), una red que adivina al azar, como quien elige el género tirando un dado de 10 caras, da a cada clase una probabilidad de 1/10, y su entropía cruzada es \( -\ln(1/10)=\ln 10\approx 2{,}30 \). Y acierta el 10 % de las veces. En el fragmento 9, la red recién creada acierta <strong>0,093</strong> en prueba (azar), la pérdida media de la primera época es 2,1184 (ya ha aprendido algo durante ella: empezó cerca de 2,30) y al final de la época 8 baja a 0,0196, con un acierto en prueba de <strong>0,980</strong>. La curva sube deprisa (0,364 → 0,776 → 0,940 en las tres primeras épocas) y luego se aplana.</p>
+  <p>Con 10 clases (10 géneros), una red que adivina al azar, como quien elige el género tirando un dado de 10 caras, da a cada clase una probabilidad de 1/10, y su entropía cruzada es \( -\ln(1/10)=\ln 10\approx 2{,}30 \). Y acierta el 10 % de las veces. En el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>, la red recién creada acierta <strong>0,093</strong> en prueba (azar), la pérdida media de la primera época es 2,1184 (ya ha aprendido algo durante ella: empezó cerca de 2,30) y al final de la época 8 baja a 0,0196, con un acierto en prueba de <strong>0,980</strong>. La curva sube deprisa (0,364 → 0,776 → 0,940 en las tres primeras épocas) y luego se aplana.</p>
 </div>
 
 <div class="callout ojo">
   <span class="lbl">Ojo</span>
-  <p>Tres cosas que se rompen sin avisar: (1) olvidar <code>model.eval()</code> al medir (no afecta a esta red porque no tiene dropout ni batchnorm, pero sí a la del siguiente apartado); (2) medir el acierto con las mismas imágenes con las que entrenas (como examinar a alguien con las mismas películas que ya vio): tu modelo parecerá mejor de lo que es; (3) pasar al <code>DataLoader</code> etiquetas de forma (N, 1) o <code>float</code>: <code>CrossEntropyLoss</code> pide (N,) y <code>long</code> (los errores exactos están en el fragmento 15). Y no compares el 0,980 con el de MNIST real: son datos distintos, y MNIST no se ha ejecutado aquí.</p>
+  <p>Tres cosas que se rompen sin avisar: (1) olvidar <code>model.eval()</code> al medir (no afecta a esta red porque no tiene dropout ni batchnorm, pero sí a la del siguiente apartado); (2) medir el acierto con las mismas imágenes con las que entrenas (como examinar a alguien con las mismas películas que ya vio): tu modelo parecerá mejor de lo que es; (3) pasar al <code>DataLoader</code> etiquetas de forma (N, 1) o <code>float</code>: <code>CrossEntropyLoss</code> pide (N,) y <code>long</code> (los errores exactos están en el <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>). Y no compares el 0,980 con el de MNIST real: son datos distintos.</p>
 </div>
 
-<p>Si ejecutas el fragmento 10 en tu máquina con internet, la primera línea imprime <code>60000 10000 600 2</code>: 60.000 imágenes de entrenamiento, 10.000 de validación, \( 60000/100=600 \) lotes y \( 10000/5000=2 \) lotes de validación. El acierto que obtengas no lo anticipo: no se ha medido aquí y depende del orden aleatorio de los lotes y de la inicialización.</p>
+<p>Si cambias los datos por MNIST real (en Colab o en tu máquina, con internet) y lo cargas con lotes de 100 para entrenar y de 5.000 para validar, al contar imprime <code>60000 10000 600 2</code>: 60.000 imágenes de entrenamiento, 10.000 de validación, \( 60000/100=600 \) lotes y \( 10000/5000=2 \) lotes de validación. El acierto que obtengas no lo anticipo: no se ha medido aquí y depende del orden aleatorio de los lotes y de la inicialización.</p>
   </div>
 </details>
 
 
-<section>
+
+
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-8">
-  <header>
-    <h3>8 · <code>Dataset</code> y <code>DataLoader</code> con <code>FakeData</code> (imágenes de relleno, sin internet)</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Ver la interfaz de un dataset de imágenes de torchvision y cómo el <code>DataLoader</code> las agrupa en lotes, sin descargar MNIST.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torchvision.datasets as dsets
-import torchvision.transforms as transforms
-from torch.utils.data import DataLoader
-
-IMAGE_SIZE = 16
-composed = transforms.Compose([transforms.Resize((IMAGE_SIZE, IMAGE_SIZE)), transforms.ToTensor()])
-
-dataset = dsets.FakeData(size=1050, image_size=(1, 28, 28), num_classes=10, transform=composed, random_offset=0)
-print("imágenes en el dataset:", len(dataset))
-imagen, etiqueta = dataset[0]
-print("dataset[0] -&gt;", type(imagen).__name__, tuple(imagen.shape), imagen.dtype, "| etiqueta", etiqueta, type(etiqueta).__name__)
-print("rango de la imagen:", round(imagen.min().item(), 3), "a", round(imagen.max().item(), 3))
-
-cargador = DataLoader(dataset=dataset, batch_size=100, shuffle=True)
-print("lotes por época:", len(cargador))
-formas = [tuple(lx.shape) for lx, ly in cargador]
-print("primer lote:", formas[0], "| último lote:", formas[-1])
-lx, ly = next(iter(cargador))
-print("etiquetas del lote:", tuple(ly.shape), ly.dtype)
-sin_resto = DataLoader(dataset, batch_size=100, drop_last=True)
-print("con drop_last=True:", len(sin_resto), "lotes")</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-4"><td><code>import …</code></td><td><code>torch</code>, los datasets de torchvision (alias <code>dsets</code>), las transformaciones y <code>DataLoader</code>.</td></tr>
-        <tr data-lines="6-7"><td><code>IMAGE_SIZE = 16 ; composed = transforms.Compose([…])</code></td><td>Una cadena de transformaciones: primero <code>Resize((16, 16))</code> (cambia el tamaño) y después <code>ToTensor()</code> (a tensor <code>float32</code> en [0, 1], con el canal delante). <code>Compose</code> las aplica en orden a cada imagen.</td></tr>
-        <tr data-lines="9"><td><code>dataset = dsets.FakeData(size=1050, image_size=(1, 28, 28), …)</code></td><td><code>FakeData</code> fabrica 1.050 imágenes aleatorias de 1 canal y 28×28, con 10 clases y la transformación anterior. Es una imitación del interfaz de MNIST (ruido, no dígitos); <code>random_offset=0</code> las hace siempre iguales.</td></tr>
-        <tr data-lines="10"><td><code>print("imágenes en el dataset:", len(dataset))</code></td><td><code>len(dataset)</code> llama a <code>__len__</code>.</td></tr>
-        <tr data-lines="11-12"><td><code>imagen, etiqueta = dataset[0] …</code></td><td><code>dataset[0]</code> llama a <code>__getitem__(0)</code> y devuelve el par (imagen, etiqueta). Se imprime el tipo, la forma, el <code>dtype</code> de la imagen y el tipo de la etiqueta.</td></tr>
-        <tr data-lines="13"><td><code>print("rango de la imagen:" …)</code></td><td>El mínimo y el máximo de los píxeles, redondeados a 3 decimales.</td></tr>
-        <tr data-lines="15-16"><td><code>cargador = DataLoader(dataset=dataset, batch_size=100, shuffle=True) …</code></td><td>El <code>DataLoader</code> reparte el dataset en lotes de 100, desordenando en cada época. <code>len(cargador)</code> es el número de lotes.</td></tr>
-        <tr data-lines="17-18"><td><code>formas = [tuple(lx.shape) for lx, ly in cargador] …</code></td><td>Recorre una época entera y apunta la forma de cada lote de imágenes; se imprimen el primero y el último.</td></tr>
-        <tr data-lines="19-20"><td><code>lx, ly = next(iter(cargador)) …</code></td><td><code>next(iter(…))</code> saca un único lote. Las etiquetas vienen como un tensor (100,) de enteros de 64 bits.</td></tr>
-        <tr data-lines="21-22"><td><code>sin_resto = DataLoader(dataset, batch_size=100, drop_last=True) …</code></td><td>Con <code>drop_last=True</code> se descarta el último lote si no está completo.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>imágenes en el dataset: 1050
-dataset[0] -&gt; Tensor (1, 16, 16) torch.float32 | etiqueta 2 int
-rango de la imagen: 0.212 a 0.835
-lotes por época: 11
-primer lote: (100, 1, 16, 16) | último lote: (50, 1, 16, 16)
-etiquetas del lote: (100,) torch.int64
-con drop_last=True: 10 lotes</pre>
-    <p>Cada elemento es un tensor <code>float32</code> de forma (1, 16, 16) (<code>Resize</code> ya redujo las de 28×28) y una etiqueta Python <code>int</code>. Con 1.050 imágenes y lotes de 100 hay \( \lceil1050/100\rceil=11 \) lotes: diez de (100, 1, 16, 16) y uno final de (50, 1, 16, 16). Con <code>drop_last=True</code> quedan 10. El <code>DataLoader</code> añadió la dimensión de lote y convirtió las etiquetas en un tensor <code>int64</code>, que es lo que pide <code>CrossEntropyLoss</code>.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-9">
-  <header>
-    <h3>9 · Entrenar la CNN del laboratorio con dígitos de 16×16</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Preparar los datos (NCHW, <code>Resize</code>, división entrenamiento/prueba), definir la CNN, entrenarla 8 épocas con <code>DataLoader</code> y medir pérdida y acierto en cada época.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-from sklearn.datasets import load_digits
-from sklearn.model_selection import train_test_split
-from torch.utils.data import TensorDataset, DataLoader
-from torchvision import transforms
-
-torch.set_num_threads(1)
-torch.manual_seed(0)
-
-digitos = load_digits()
-X = torch.tensor(digitos.images, dtype=torch.float32).unsqueeze(1) / 16.0
-y = torch.tensor(digitos.target, dtype=torch.long)
-X = transforms.Resize((16, 16))(X)
-print("imágenes:", tuple(X.shape), "| etiquetas:", tuple(y.shape), y.dtype)
-
-idx_tr, idx_te = train_test_split(range(len(y)), test_size=0.25, stratify=y.numpy(), random_state=0)
-X_tr, y_tr, X_te, y_te = X[idx_tr], y[idx_tr], X[idx_te], y[idx_te]
-print("entrenamiento:", len(y_tr), "| prueba:", len(y_te))
-
-cargador = DataLoader(TensorDataset(X_tr, y_tr), batch_size=100, shuffle=True)
-print("lotes por época:", len(cargador))
-lote_x, lote_y = next(iter(cargador))
-print("un lote:", tuple(lote_x.shape), lote_x.dtype, "|", tuple(lote_y.shape), lote_y.dtype)
-
-
-class CNN(nn.Module):
-    def __init__(self, out_1=16, out_2=32):
-        super().__init__()
-        self.cnn1 = nn.Conv2d(in_channels=1, out_channels=out_1, kernel_size=5, padding=2)
-        self.maxpool1 = nn.MaxPool2d(kernel_size=2)
-        self.cnn2 = nn.Conv2d(in_channels=out_1, out_channels=out_2, kernel_size=5, stride=1, padding=2)
-        self.maxpool2 = nn.MaxPool2d(kernel_size=2)
-        self.fc1 = nn.Linear(out_2 * 4 * 4, 10)
-
-    def forward(self, x):
-        x = self.maxpool1(torch.relu(self.cnn1(x)))
-        x = self.maxpool2(torch.relu(self.cnn2(x)))
-        x = x.view(x.size(0), -1)
-        return self.fc1(x)
-
-
-def precision(modelo, X, y):
-    modelo.eval()
-    with torch.no_grad():
-        return (modelo(X).argmax(dim=1) == y).float().mean().item()
-
-
-modelo = CNN()
-criterio = nn.CrossEntropyLoss()
-optimizador = torch.optim.SGD(modelo.parameters(), lr=0.1, momentum=0.9)
-print(f"antes de entrenar: acierto en prueba = {precision(modelo, X_te, y_te):.3f}")
-for epoca in range(1, 9):
-    modelo.train()
-    perdida_total = 0.0
-    for lx, ly in cargador:
-        optimizador.zero_grad()
-        perdida = criterio(modelo(lx), ly)
-        perdida.backward()
-        optimizador.step()
-        perdida_total += perdida.item() * len(ly)
-    print(f"época {epoca}: pérdida media = {perdida_total / len(y_tr):.4f} | acierto en prueba = {precision(modelo, X_te, y_te):.3f}")</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-6"><td><code>import …</code></td><td><code>torch</code>, <code>nn</code>, los dígitos y <code>train_test_split</code> de scikit-learn, <code>TensorDataset</code> y <code>DataLoader</code> y <code>transforms</code>.</td></tr>
-        <tr data-lines="8-9"><td><code>torch.set_num_threads(1) ; torch.manual_seed(0)</code></td><td>Un solo hilo de CPU (para que el resultado sea repetible y no sature la máquina) y la semilla de PyTorch para pesos iniciales y orden de los lotes.</td></tr>
-        <tr data-lines="11-13"><td><code>digitos = load_digits() ; X = … ; y = …</code></td><td>Imágenes como <code>float32</code> en [0, 1], con <code>unsqueeze(1)</code> para el canal; etiquetas como enteros <code>long</code>.</td></tr>
-        <tr data-lines="14-15"><td><code>X = transforms.Resize((16, 16))(X) …</code></td><td><code>Resize</code> también funciona sobre tensores y cambia de 8×8 a 16×16 (interpolación). Se imprime (1797, 1, 16, 16).</td></tr>
-        <tr data-lines="17-19"><td><code>idx_tr, idx_te = train_test_split(…) …</code></td><td>Divide los índices en 75 % entrenamiento y 25 % prueba; <code>stratify</code> mantiene la misma proporción de cada dígito; <code>random_state=0</code> lo hace repetible. Luego se seleccionan las imágenes con esos índices.</td></tr>
-        <tr data-lines="21-24"><td><code>cargador = DataLoader(TensorDataset(X_tr, y_tr), …)</code></td><td><code>TensorDataset</code> junta imágenes y etiquetas; el <code>DataLoader</code> las entrega en lotes de 100, desordenadas. Se imprime el número de lotes y la forma y el tipo de uno.</td></tr>
-        <tr data-lines="27-34"><td><code>class CNN(nn.Module): __init__ …</code></td><td>La CNN del laboratorio: <code>cnn1</code> (1 → 16 canales, kernel 5, padding 2), <code>maxpool1</code>, <code>cnn2</code> (16 → 32), <code>maxpool2</code> y <code>fc1</code> con \( 32\cdot4\cdot4 \) entradas y 10 salidas.</td></tr>
-        <tr data-lines="36-40"><td><code>def forward(self, x): …</code></td><td>Conv → ReLU → pooling, dos veces; aplanado con <code>view</code>; capa lineal final que devuelve <em>logits</em> (sin softmax).</td></tr>
-        <tr data-lines="43-46"><td><code>def precision(modelo, X, y): …</code></td><td>Función para medir el acierto: <code>eval()</code>, sin gradientes, <code>argmax(dim=1)</code> elige la clase con mayor puntuación, se compara con las etiquetas y se saca la media.</td></tr>
-        <tr data-lines="49-51"><td><code>modelo = CNN() ; criterio = … ; optimizador = …</code></td><td>Se crea la red, la pérdida <code>CrossEntropyLoss</code> y el optimizador SGD con <code>lr=0.1</code> y <code>momentum=0.9</code>.</td></tr>
-        <tr data-lines="52"><td><code>print(f"antes de entrenar: …")</code></td><td>Acierto de la red sin entrenar, con las 450 imágenes de prueba.</td></tr>
-        <tr data-lines="53-55"><td><code>for epoca in range(1, 9): modelo.train() …</code></td><td>Ocho épocas. <code>train()</code> pone el modelo en modo entrenamiento y <code>perdida_total</code> acumula la pérdida.</td></tr>
-        <tr data-lines="56-60"><td><code>for lx, ly in cargador: …</code></td><td>Los cinco pasos de siempre por cada lote: <code>zero_grad()</code>, <em>forward</em> y pérdida, <code>backward()</code> y <code>step()</code>.</td></tr>
-        <tr data-lines="61"><td><code>perdida_total += perdida.item() * len(ly)</code></td><td>Suma la pérdida del lote ponderada por su tamaño (el último lote tiene 47 imágenes, no 100).</td></tr>
-        <tr data-lines="62"><td><code>print(f"época {epoca}: …")</code></td><td>Al acabar la época, imprime la pérdida media del entrenamiento y el acierto en prueba.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>imágenes: (1797, 1, 16, 16) | etiquetas: (1797,) torch.int64
-entrenamiento: 1347 | prueba: 450
-lotes por época: 14
-un lote: (100, 1, 16, 16) torch.float32 | (100,) torch.int64
-antes de entrenar: acierto en prueba = 0.093
-época 1: pérdida media = 2.1184 | acierto en prueba = 0.364
-época 2: pérdida media = 0.9182 | acierto en prueba = 0.776
-época 3: pérdida media = 0.2981 | acierto en prueba = 0.940
-época 4: pérdida media = 0.1585 | acierto en prueba = 0.947
-época 5: pérdida media = 0.0770 | acierto en prueba = 0.958
-época 6: pérdida media = 0.0583 | acierto en prueba = 0.969
-época 7: pérdida media = 0.0342 | acierto en prueba = 0.978
-época 8: pérdida media = 0.0196 | acierto en prueba = 0.980</pre>
-    <p>1.797 imágenes de 1×16×16; 1.347 de entrenamiento y 450 de prueba; 14 lotes por época (13 de 100 y uno de 47). La red sin entrenar acierta 0,093 (azar con 10 clases es 0,10). La pérdida baja de 2,1184 en la época 1 (el azar puro sería \( \ln10=2{,}30 \)) a 0,0196 en la 8, y el acierto en prueba sube de 0,364 a 0,980. La mayor mejora ocurre en las épocas 2 y 3 (0,776 y 0,940).</p>
-  </div>
-</article>
+<a class="lab-card" href="laboratorio.html#paso-7"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 7 · Repartir las miniaturas en lotes y entrenar época a época con NumPy, con su curva de pérdida y acierto. Pulsas ▶ y se ejecuta en tu navegador. La CNN entera con <code>DataLoader</code> y el bucle de PyTorch está en el paso 11: ábrelo en Colab para ejecutarlo.</span></span></a>
 </section>
-
 
 </div>
 </main>

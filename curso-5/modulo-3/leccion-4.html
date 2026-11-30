@@ -20,68 +20,126 @@
     <div>
       <p class="eyebrow">Curso 5 · Módulo 3 · Lección 4 de 8</p>
       <h1>Una sola fórmula da el tamaño de salida, también del pooling</h1>
-      <p class="lead">Kernel, stride, padding y dilatación deciden de qué tamaño sale el mapa. Una fórmula con un redondeo hacia abajo lo calcula para <code>Conv2d</code> y para <code>MaxPool2d</code>, cuyo stride por defecto no es 1.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a></p>
+      <p class="lead">El lado de la lupa, el salto, el marco y la separación deciden de qué tamaño sale el mapa. Una fórmula con un redondeo hacia abajo lo calcula para <code>Conv2d</code> y para <code>MaxPool2d</code>, cuyo salto por defecto no es 1.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Miniatura de 28×28, lupa de 5×5, sin padding y stride 1. ¿El mapa sale de 28, de 24 o de 23?<span class="hint"></span></summary>
+  <summary>Miniatura de 28×28, lupa de 5×5, sin marco y avanzando de uno en uno. ¿El mapa sale de 28, de 24 o de 23?<span class="hint"></span></summary>
   <div>
-    <p><strong>24.</strong> La ventana de 5 cabe en 28 − 5 + 1 = 24 posiciones por dirección: sin padding, un filtro de \( k \) píxeles quita \( k-1 \) en total. Con <code>padding=2</code> (un marco de 2 casillas, como bandas negras de cine) volvería a salir 28.</p>
+    <p><strong>24.</strong> La ventana de 5 cabe en 28 − 5 + 1 = 24 posiciones por dirección: sin marco, una lupa de \( k \) píxeles quita \( k-1 \). Con <code>padding=2</code> (un marco de 2 casillas, como las bandas negras del cine) volvería a salir 28.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Contar ventanas</h2>
-<p>El tamaño de salida es <strong>cuántas veces cabe la ventana</strong>. Con el marco, la fila mide \( n+2p \); la lupa ocupa \( d(k-1)+1 \) casillas (la dilatación \( d \) separa sus puntos); avanza de \( s \) en \( s \); y se suma 1 por la primera posición:</p>
+<h2 id="perillas">1 · Las cuatro perillas de la lupa</h2>
+<p><code>nn.Conv2d</code> tiene cuatro argumentos que cambian el tamaño del mapa de salida:</p>
+<table>
+  <thead><tr><th>Argumento</th><th>Qué es</th></tr></thead>
+  <tbody>
+    <tr><td><code>kernel_size</code> · k</td><td>Lado de la lupa.</td></tr>
+    <tr><td><code>stride</code> · s</td><td>Salto: cuántas casillas avanza cada vez. Por defecto, 1.</td></tr>
+    <tr><td><code>padding</code> · p</td><td>Marco de ceros alrededor, como bandas negras. Por defecto, 0.</td></tr>
+    <tr><td><code>dilation</code> · d</td><td>Separa los puntos de la lupa: mira más lejos con los mismos pesos. Por defecto, 1.</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section>
+<h2 id="idea">2 · Contar cuántas veces cabe la ventana</h2>
+<p>El tamaño de salida es <strong>cuántas posiciones caben</strong>. Con el marco, la fila mide \( n+2p \). La lupa ocupa \( d(k-1)+1 \) casillas. Avanza de \( s \) en \( s \). Y se suma 1 por la primera posición:</p>
 <div class="formula">\[ n'=\left\lfloor \frac{n+2p-d(k-1)-1}{s}\right\rfloor+1 \]</div>
-<p>El redondeo es <strong>hacia abajo</strong>: si la última ventana no cabe entera, esas casillas no las mira nadie. <code>padding='same'</code> mantiene el tamaño, pero en PyTorch solo con stride 1 (con stride 2 da <code>ValueError</code>; en Keras no).</p>
-<p>El <strong>pooling</strong> (la miniatura del póster: el máximo o la media de cada ventana) usa la misma fórmula, con una trampa: <code>nn.MaxPool2d(2)</code> tiene <strong>stride 2</strong>, porque su stride por defecto es el tamaño de la ventana, mientras que el de <code>Conv2d</code> es 1. <code>ceil_mode=True</code> redondea hacia arriba, y <code>nn.AdaptiveAvgPool2d(m)</code> recibe directamente el tamaño de salida.</p>
+<p>Los corchetes ⌊ ⌋ significan <strong>redondear hacia abajo</strong>. Si la última ventana no cabe entera, esas casillas no las mira nadie.</p>
+<div class="anim-pasos" data-titulo="Fila de 8 casillas, lupa de 3, salto 2">
+  <div class="paso"><p><strong>1.</strong> Sin marco. Primera ventana: casillas 0, 1 y 2.</p><span class="grande">posición 1</span></div>
+  <div class="paso"><p><strong>2.</strong> Salta 2: casillas 2, 3 y 4. Luego 4, 5 y 6.</p><span class="grande">posiciones 2 y 3</span></div>
+  <div class="paso"><p><strong>3.</strong> La siguiente sería 6, 7 y 8, pero la casilla 8 no existe. No cabe.</p><span class="grande">la casilla 7 se queda sin mirar</span></div>
+  <div class="paso"><p><strong>4.</strong> La fórmula dice lo mismo: (8 − 2 − 1) / 2 = 2,5, hacia abajo 2, más 1.</p><span class="grande">n' = 3</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m3-tamano-salida" data-titulo="el tamaño del mapa de salida con todos los argumentos de Conv2d, sobre un fotograma">
   <div class="haz">Pulsa «Caso n=8, k=3, stride 2» y mueve «Ventana a resaltar»: fíjate en las casillas con una ×.</div>
   <div class="observa">La última columna no cabe en ninguna ventana: la fórmula redondea hacia abajo y la descarta.</div>
 </figure>
+
+<section>
+<h2 id="numeros">3 · Cinco casos con números</h2>
+<table>
+  <thead><tr><th>Capa</th><th>Cuenta</th><th>Sale</th></tr></thead>
+  <tbody>
+    <tr><td>28, k5</td><td>⌊(28 − 5)/1⌋ + 1</td><td class="res">24</td></tr>
+    <tr><td>28, k5, p2</td><td>⌊(28 + 4 − 5)/1⌋ + 1</td><td class="res">28</td></tr>
+    <tr><td>28, k3, s2</td><td>⌊12,5⌋ + 1</td><td class="res">13</td></tr>
+    <tr><td>224, k7, s2, p3</td><td>⌊111,5⌋ + 1</td><td class="res">112</td></tr>
+    <tr><td>MaxPool2d(2), 7</td><td>⌊(7 − 2)/2⌋ + 1</td><td class="res">3</td></tr>
+  </tbody>
+</table>
+<p>La fila de 224 es la primera capa de ResNet, la red del módulo siguiente. Con 28 y salto 2 salen 13, no 14: se pierde una fila y una columna.</p>
+</section>
+
+<section>
+<h2 id="same">4 · Mantener el tamaño</h2>
+<div class="callout regla">
+  <span class="lbl">Regla fácil · salto 1 y lupa impar</span>
+  <p>Marco \( p=(k-1)/2 \): <code>padding=1</code> con k = 3, <code>padding=2</code> con k = 5. O escribe <code>padding='same'</code> y lo calcula solo.</p>
+</div>
+<div class="callout ojo">
+  <span class="lbl">Ojo · 'same' solo con salto 1</span>
+  <p>En PyTorch, <code>padding='same'</code> con <code>stride=2</code> da un <code>ValueError</code> (un error de valor no permitido). Keras sí lo admite.</p>
+</div>
+</section>
+
+<section>
+<h2 id="pooling-formula">5 · El pooling usa la misma fórmula</h2>
+<p>El <strong>pooling</strong> hace una miniatura del mapa: en cada ventana se queda con el máximo (<code>MaxPool2d</code>) o con la media (<code>AvgPool2d</code>). No tiene pesos. La trampa: su salto por defecto es <strong>el tamaño de la ventana</strong>, no 1.</p>
+<div class="anim-pasos" data-titulo="MaxPool2d(2) sobre un mapa de 7×7">
+  <div class="paso"><p><strong>1.</strong> <code>MaxPool2d(2)</code>: ventana 2×2 y, sin decir nada, salto 2.</p><span class="grande">k = 2, s = 2</span></div>
+  <div class="paso"><p><strong>2.</strong> Ventanas en filas 0–1, 2–3 y 4–5. La fila 6 se queda fuera.</p><span class="grande">⌊(7 − 2)/2⌋ + 1 = 3</span></div>
+  <div class="paso"><p><strong>3.</strong> Sale 3×3: la última fila y la última columna se pierden.</p><span class="grande">7×7 → 3×3</span></div>
+  <div class="paso"><p><strong>4.</strong> Con <code>ceil_mode=True</code> redondea hacia arriba y acepta la ventana a medias.</p><span class="grande">7×7 → 4×4</span></div>
+  <div class="paso"><p><strong>5.</strong> <code>AdaptiveAvgPool2d(m)</code> va al revés: le dices el tamaño de salida y él elige las ventanas.</p><span class="grande">(1) → 1×1</span></div>
+</div>
+</section>
+
 <figure class="demo" data-demo="curso5/c5m3-pooling-pytorch" data-titulo="los argumentos del pooling de PyTorch: la miniatura de un fotograma 7×7">
   <div class="haz">Con MaxPool2d y kernel 2, recorre las salidas; luego activa <code>ceil_mode=True</code>.</div>
   <div class="observa">El mapa 7×7 da 3×3 y pierde la última fila y columna; con <code>ceil_mode</code> sale 4×4.</div>
 </figure>
 
-<section>
-<h2 id="numeros">Con números: cinco casos</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · los casos que comprueba el fragmento 4</span>
-  <table>
-    <thead><tr><th>Capa</th><th>Cuenta</th><th>Sale</th></tr></thead>
-    <tbody>
-      <tr><td>28, k5</td><td>⌊(28 − 5)/1⌋ + 1</td><td class="res">24</td></tr>
-      <tr><td>28, k5, p2</td><td>⌊(28 + 4 − 5)/1⌋ + 1</td><td class="res">28</td></tr>
-      <tr><td>28, k3, s2</td><td>⌊12,5⌋ + 1</td><td class="res">13</td></tr>
-      <tr><td>224, k7, s2, p3</td><td>⌊111,5⌋ + 1</td><td class="res">112</td></tr>
-      <tr><td>MaxPool2d(2), 7</td><td>⌊(7 − 2)/2⌋ + 1</td><td class="res">3</td></tr>
-    </tbody>
-  </table>
-  <p>La fila de 224 es la primera capa de ResNet, la del módulo siguiente. En la de 28 con stride 2 salen 13, no 14: ya se perdió una fila y una columna.</p>
-</div>
-</section>
-
 <details class="predice">
-  <summary>Quieres mantener el tamaño con un filtro 5×5 y stride 1. ¿Basta con <code>padding=1</code>?<span class="hint"></span></summary>
+  <summary>Quieres mantener el tamaño con una lupa 5×5 y salto 1. ¿Basta con <code>padding=1</code>?<span class="hint"></span></summary>
   <div>
-    <p><strong>No:</strong> con k = 5 hace falta <code>padding=2</code>, \( (k-1)/2 \). <code>padding=1</code> solo mantiene el tamaño con k = 3; con k = 5 la miniatura de 28 saldría de 26. <code>padding='same'</code> lo calcula solo, pero recuerda: solo con stride 1.</p>
+    <p><strong>No:</strong> con k = 5 hace falta <code>padding=2</code>, \( (k-1)/2 \). Con <code>padding=1</code> la miniatura de 28 saldría de 26. <code>padding='same'</code> lo calcula solo, pero recuerda: solo con salto 1.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>kernel_size</dt><dd>Lado de la lupa, k. <em>3 o 5.</em></dd></div>
+  <div><dt>stride</dt><dd>Salto entre ventanas, s. <em>Conv: 1 por defecto.</em></dd></div>
+  <div><dt>padding</dt><dd>Marco de ceros, p. <em>0 por defecto.</em></dd></div>
+  <div><dt>dilation</dt><dd>Separación entre los puntos de la lupa, d.</dd></div>
+  <div><dt>Tamaño de salida</dt><dd>⌊(n + 2p − d(k − 1) − 1)/s⌋ + 1. <em>28, k5 → 24.</em></dd></div>
+  <div><dt>Redondeo hacia abajo</dt><dd>La ventana que no cabe entera se descarta.</dd></div>
+  <div><dt>padding='same'</dt><dd>Mantiene el tamaño; en PyTorch, solo con salto 1.</dd></div>
+  <div><dt>Pooling</dt><dd>Miniatura del mapa: máximo o media por ventana. Sin pesos.</dd></div>
+  <div><dt>MaxPool2d(2)</dt><dd>Ventana 2 y salto 2. <em>7×7 → 3×3.</em></dd></div>
+  <div><dt>ceil_mode=True</dt><dd>Redondea hacia arriba. <em>7×7 → 4×4.</em></dd></div>
+  <div><dt>AdaptiveAvgPool2d</dt><dd>Le dices el tamaño de salida. <em>(1): una media por canal.</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
     <li>Tamaño de salida: ⌊(n + 2p − d(k − 1) − 1)/s⌋ + 1, redondeando hacia abajo.</li>
-    <li>Mismo tamaño con stride 1: \( p=(k-1)/2 \) o <code>padding='same'</code> (solo con stride 1).</li>
-    <li><code>MaxPool2d(k)</code> tiene stride k: 7×7 → 3×3 (4×4 con <code>ceil_mode=True</code>).</li>
+    <li>Mismo tamaño con salto 1: \( p=(k-1)/2 \) o <code>padding='same'</code> (solo con salto 1).</li>
+    <li><code>MaxPool2d(k)</code> tiene salto k: 7×7 → 3×3 (4×4 con <code>ceil_mode=True</code>).</li>
   </ul>
 </div>
 
@@ -96,32 +154,32 @@
     "13 (se olvida el «+1» final)",
     "15 (se redondea 13,5 hacia arriba y luego se suma 1)",
     "14",
-    "28 (el padding mantiene el tamaño)"
+    "28 (el marco mantiene el tamaño)"
    ],
    "correcta": 2,
-   "porque": "\\( \\lfloor(28+2\\cdot2-5)/2\\rfloor+1=\\lfloor13{,}5\\rfloor+1=14 \\). El redondeo es siempre hacia abajo y el «+1» es la primera ventana; el padding solo mantiene el tamaño si el stride es 1."
+   "porque": "\\( \\lfloor(28+2\\cdot2-5)/2\\rfloor+1=\\lfloor13{,}5\\rfloor+1=14 \\). El redondeo es siempre hacia abajo y el «+1» es la primera ventana; el marco solo mantiene el tamaño si el salto es 1."
   },
   {
    "q": "Aplicas <code>nn.MaxPool2d(2)</code> a un mapa de 7×7 con los argumentos por defecto. ¿Qué sale?",
    "opciones": [
     "Un mapa de 4×4 (se redondea hacia arriba)",
     "Un mapa de 7×7: el pooling no cambia el tamaño",
-    "Un mapa de 6×6 (stride 1)",
+    "Un mapa de 6×6 (salto 1)",
     "Un mapa de 3×3: la última fila y la última columna no entran en ninguna ventana"
    ],
    "correcta": 3,
-   "porque": "El stride por defecto del pooling es igual al kernel (2), así que \\( \\lfloor(7-2)/2\\rfloor+1=3 \\) y las ventanas llegan hasta la fila 5; la fila 6 se pierde. Con <code>ceil_mode=True</code> saldría 4×4, y con <code>stride=1</code>, 6×6."
+   "porque": "El salto por defecto del pooling es igual a la ventana (2), así que \\( \\lfloor(7-2)/2\\rfloor+1=3 \\) y las ventanas llegan hasta la fila 5; la fila 6 se pierde. Con <code>ceil_mode=True</code> saldría 4×4, y con <code>stride=1</code>, 6×6."
   },
   {
    "q": "¿Qué ocurre en PyTorch con <code>nn.Conv2d(3, 8, 3, stride=2, padding='same')</code>?",
    "opciones": [
     "Sale la mitad del tamaño, como en Keras",
-    "Da un <code>ValueError</code>: <code>padding='same'</code> no admite stride mayor que 1",
-    "Ignora el stride",
+    "Da un <code>ValueError</code>: <code>padding='same'</code> no admite salto mayor que 1",
+    "Ignora el salto",
     "Sale el mismo tamaño que la entrada"
    ],
    "correcta": 1,
-   "porque": "En PyTorch <code>'same'</code> solo vale con stride 1 (<em>padding='same' is not supported for strided convolutions</em>). Keras sí lo admite y deja \\( \\lceil n/2\\rceil \\)."
+   "porque": "En PyTorch <code>'same'</code> solo vale con salto 1 (<em>padding='same' is not supported for strided convolutions</em>). Keras sí lo admite y deja \\( \\lceil n/2\\rceil \\)."
   }
  ]
 }
@@ -144,24 +202,21 @@
 
 <p>La <strong>dilatación</strong> (<code>dilation</code>, que ya viste en el <a href="../../curso-3/modulo-2/leccion-1.html#repaso">Curso 3</a>) separa los puntos del filtro: con <code>dilation=2</code> un kernel 3×3 toca píxeles alternos y cubre una zona de 5×5 con los mismos 9 pesos. Su «tamaño efectivo» es \( d(k-1)+1 \). Con eso, la fórmula de la documentación de PyTorch (para cada dimensión) queda así:</p>
 
-<div class="formula">\[ n_{\text{out}}=\left\lfloor \frac{n_{\text{in}}+2p-d\,(k-1)-1}{s}\right\rfloor+1 \]</div>
+<div class="formula">\[ \footnotesize n'=\left\lfloor \frac{n+2p-d(k-1)-1}{s}\right\rfloor+1 \]</div>
 
 <p>\( n_{\text{in}} \) es el lado de entrada, \( p \) el padding por cada lado (de ahí el \( 2p \)), \( d \) la dilatación, \( k \) el kernel, \( s \) el stride, y los corchetes \( \lfloor\cdot\rfloor \) significan «redondear hacia abajo». Con \( d=1 \) es la fórmula de siempre, \( \lfloor (n+2p-k)/s\rfloor+1 \). Por qué sale: con el marco, la fila mide \( n+2p \); la primera ventana ocupa \( d(k-1)+1 \) casillas; quedan \( n+2p-d(k-1)-1 \) por recorrer, a saltos de \( s \); y se suma 1 por la ventana inicial.</p>
 
 <div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico (los mismos casos que ejecuta el fragmento 4 con <code>nn.Conv2d</code> de verdad)</span>
-  <table>
-    <thead><tr><th>n</th><th>k</th><th>s</th><th>p</th><th>d</th><th>Cuenta</th><th>Salida</th></tr></thead>
-    <tbody>
-      <tr><td>28</td><td>5</td><td>1</td><td>0</td><td>1</td><td>⌊(28 + 0 − 4 − 1)/1⌋ + 1 = 23 + 1</td><td class="res">24</td></tr>
-      <tr><td>28</td><td>5</td><td>1</td><td>2</td><td>1</td><td>⌊(28 + 4 − 4 − 1)/1⌋ + 1 = 27 + 1</td><td class="res">28</td></tr>
-      <tr><td>28</td><td>3</td><td>2</td><td>0</td><td>1</td><td>⌊(28 − 2 − 1)/2⌋ + 1 = ⌊12,5⌋ + 1</td><td class="res">13</td></tr>
-      <tr><td>8</td><td>3</td><td>2</td><td>0</td><td>1</td><td>⌊(8 − 2 − 1)/2⌋ + 1 = ⌊2,5⌋ + 1</td><td class="res">3</td></tr>
-      <tr><td>224</td><td>7</td><td>2</td><td>3</td><td>1</td><td>⌊(224 + 6 − 6 − 1)/2⌋ + 1 = ⌊111,5⌋ + 1</td><td class="res">112</td></tr>
-      <tr><td>15</td><td>3</td><td>1</td><td>0</td><td>2</td><td>⌊(15 − 4 − 1)/1⌋ + 1 = 10 + 1</td><td class="res">11</td></tr>
-      <tr><td>15</td><td>3</td><td>1</td><td>2</td><td>2</td><td>⌊(15 + 4 − 4 − 1)/1⌋ + 1 = 14 + 1</td><td class="res">15</td></tr>
-    </tbody>
-  </table>
+  <span class="lbl">Ejemplo numérico (los mismos casos que ejecuta el paso 10 del laboratorio con <code>nn.Conv2d</code> de verdad)</span>
+  <ul class="lista-tabla">
+  <li><strong>n = 28, k = 5, s = 1, p = 0, d = 1</strong>: ⌊(28 + 0 − 4 − 1)/1⌋ + 1 = 23 + 1 = <strong>24</strong></li>
+  <li><strong>n = 28, k = 5, s = 1, p = 2, d = 1</strong>: ⌊(28 + 4 − 4 − 1)/1⌋ + 1 = 27 + 1 = <strong>28</strong></li>
+  <li><strong>n = 28, k = 3, s = 2, p = 0, d = 1</strong>: ⌊(28 − 2 − 1)/2⌋ + 1 = ⌊12,5⌋ + 1 = <strong>13</strong></li>
+  <li><strong>n = 8, k = 3, s = 2, p = 0, d = 1</strong>: ⌊(8 − 2 − 1)/2⌋ + 1 = ⌊2,5⌋ + 1 = <strong>3</strong></li>
+  <li><strong>n = 224, k = 7, s = 2, p = 3, d = 1</strong>: ⌊(224 + 6 − 6 − 1)/2⌋ + 1 = ⌊111,5⌋ + 1 = <strong>112</strong></li>
+  <li><strong>n = 15, k = 3, s = 1, p = 0, d = 2</strong>: ⌊(15 − 4 − 1)/1⌋ + 1 = 10 + 1 = <strong>11</strong></li>
+  <li><strong>n = 15, k = 3, s = 1, p = 2, d = 2</strong>: ⌊(15 + 4 − 4 − 1)/1⌋ + 1 = 14 + 1 = <strong>15</strong></li>
+</ul>
   <p>La fila 224/7/2/3 es la primera capa de ResNet sobre un fotograma de 224×224 (la que usarás en el módulo siguiente). La fila 8/3/2 tiene un detalle: \( 8-3 \) no es múltiplo de 2, así que <strong>la última fila y la última columna no las mira ninguna ventana</strong> (las ventanas empiezan en 0, 2 y 4 y llegan hasta la columna 6; la 7 queda fuera). Es la tira de película del Curso 2: una ventana de 3 fotogramas que avanza de 2 en 2 sobre una tira de 8 fotogramas se queda sin mirar el último.</p>
 </div>
 
@@ -193,11 +248,11 @@
   </tbody>
 </table>
 
-<p>El fragmento 4 comprueba esas cuatro sumas con <code>nn.Conv2d</code> y pesos todos a 1. En la práctica casi siempre se deja <code>'zeros'</code>: es lo más simple y el resto solo importa cuando los bordes de la imagen tienen significado propio.</p>
+<p>El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> comprueba esas cuatro sumas con <code>nn.Conv2d</code> y pesos todos a 1. En la práctica casi siempre se deja <code>'zeros'</code>: es lo más simple y el resto solo importa cuando los bordes de la imagen tienen significado propio.</p>
 
 <div class="callout ojo">
   <span class="lbl">Ojo</span>
-  <p>Tres errores típicos: (1) olvidar el redondeo hacia abajo y escribir 12,5 en lugar de 12; (2) suponer que <code>padding=1</code> mantiene el tamaño con cualquier kernel (solo con k = 3; con k = 5 hace falta 2); (3) fiarse de <code>padding='same'</code> y luego cambiar a stride 2 (error). Además, en una imagen 28×28 con kernel 3, stride 2 y sin padding el resultado son 13 casillas, no 14: ya perdiste una fila y una columna. Para no discutirlo: <strong>el fragmento 4 y el experimento calculan la salida real</strong>.</p>
+  <p>Tres errores típicos: (1) olvidar el redondeo hacia abajo y escribir 12,5 en lugar de 12; (2) suponer que <code>padding=1</code> mantiene el tamaño con cualquier kernel (solo con k = 3; con k = 5 hace falta 2); (3) fiarse de <code>padding='same'</code> y luego cambiar a stride 2 (error). Además, en una imagen 28×28 con kernel 3, stride 2 y sin padding el resultado son 13 casillas, no 14: ya perdiste una fila y una columna. Para no discutirlo: <strong>el laboratorio y el experimento calculan la salida real</strong>.</p>
 </div>
 
 <div class="callout regla">
@@ -218,14 +273,16 @@
 
 <ul>
   <li><code>nn.ReLU()</code>: una <strong>capa</strong>. Aparece en <code>nn.Sequential</code> y en los resúmenes del modelo.</li>
-  <li><code>torch.relu(x)</code> o <code>F.relu(x)</code>: una <strong>función</strong> que se llama dentro de <code>forward</code>. Hace lo mismo, pero como no es un módulo, <strong>no aparece</strong> al listar las capas con <em>hooks</em> (lo verás con el «resumen» del fragmento 7).</li>
+  <li><code>torch.relu(x)</code> o <code>F.relu(x)</code>: una <strong>función</strong> que se llama dentro de <code>forward</code>. Hace lo mismo, pero como no es un módulo, <strong>no aparece</strong> al listar las capas con <em>hooks</em> (lo verás con el «resumen» del <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>).</li>
 </ul>
 
 <h3>MaxPool2d, AvgPool2d y AdaptiveAvgPool2d</h3>
 
-<pre class="ascii">nn.MaxPool2d(kernel_size, stride=None, padding=0, dilation=1, return_indices=False, ceil_mode=False)
-nn.AvgPool2d(kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True, divisor_override=None)
-nn.AdaptiveAvgPool2d(output_size)</pre>
+<ul>
+  <li><code>nn.MaxPool2d(kernel_size, stride=None, padding=0, dilation=1, return_indices=False, ceil_mode=False)</code></li>
+  <li><code>nn.AvgPool2d(kernel_size, stride=None, padding=0, ceil_mode=False, count_include_pad=True, divisor_override=None)</code></li>
+  <li><code>nn.AdaptiveAvgPool2d(output_size)</code></li>
+</ul>
 
 <ul>
   <li><code>stride=None</code> significa <strong>«igual que <code>kernel_size</code>»</strong>: <code>nn.MaxPool2d(2)</code> tiene stride 2 y las ventanas no se solapan. Cuidado: el stride por defecto de <code>nn.Conv2d</code> es 1; el del pooling es el tamaño de la ventana.</li>
@@ -236,7 +293,7 @@ nn.AdaptiveAvgPool2d(output_size)</pre>
 </ul>
 
 <div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico: el mapa 7×7 del experimento y del fragmento 5 (el brillo de un fotograma, cifras inventadas)</span>
+  <span class="lbl">Ejemplo numérico: el mapa 7×7 del experimento y del laboratorio (el brillo de un fotograma, cifras inventadas)</span>
   <p>Con <code>nn.MaxPool2d(2)</code> la primera ventana (filas 0–1, columnas 0–1) contiene <code>[[1,3],[4,2]]</code> y su máximo es <span class="res">4</span>; con <code>nn.AvgPool2d(2)</code> la media es (1+3+4+2)/4 = <span class="res">2,5</span> (el máximo responde «¿hubo algo muy brillante en este bloque?» y la media, «¿cómo de brillante fue en general?»). La salida completa del max pooling es <code>[[4,2,5],[3,8,6],[4,3,6]]</code> (3×3). Con <code>ceil_mode=True</code> son 4×4 y aparecen una fila y una columna nuevas (<code>5, 2, 2, 3</code> abajo y <code>2, 4, 5</code> a la derecha, que estaban descartadas). Con <code>stride=1</code> sale 6×6 (⌊(7 − 2)/1⌋ + 1 = 6). <code>AdaptiveAvgPool2d(1)</code> da 2,2245, la media de las 49 casillas, y <code>AdaptiveAvgPool2d(3)</code> sobre 7×7 hace 9 medias de ventanas 3×3 que se solapan en una fila o columna (la primera, filas y columnas 0–2: 21/9 = 2,33).</p>
 </div>
 
@@ -248,191 +305,19 @@ nn.AdaptiveAvgPool2d(output_size)</pre>
 
 <div class="callout ojo">
   <span class="lbl">Ojo</span>
-  <p>Si el mapa se queda más pequeño que la ventana, el pooling falla: <code>nn.MaxPool2d(2)</code> sobre un mapa de 1×1 da «Output size is too small» (fragmento 15). Con imágenes pequeñas (8×8) no puedes poner muchos pooling seguidos: 8 → 4 → 2 → 1 y se acabó.</p>
+  <p>Si el mapa se queda más pequeño que la ventana, el pooling falla: <code>nn.MaxPool2d(2)</code> sobre un mapa de 1×1 da «Output size is too small» (<a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>). Con imágenes pequeñas (8×8) no puedes poner muchos pooling seguidos: 8 → 4 → 2 → 1 y se acabó.</p>
 </div>
   </div>
 </details>
 
 
-<section>
+
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-4">
-  <header>
-    <h3>4 · Tamaño de la salida: fórmula frente a <code>nn.Conv2d</code> real, <code>padding</code> y <code>padding_mode</code></h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Comprobar la fórmula del tamaño con nueve combinaciones de kernel, stride, padding y dilation; ver <code>'valid'</code> y <code>'same'</code>; provocar los dos errores típicos; y comparar los cuatro <code>padding_mode</code>.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-
-
-def tam_formula(n, k, s=1, p=0, d=1):
-    return (n + 2 * p - d * (k - 1) - 1) // s + 1
-
-
-casos = [
-    (28, 5, 1, 0, 1),
-    (28, 5, 1, 2, 1),
-    (32, 3, 1, 1, 1),
-    (28, 3, 2, 0, 1),
-    (8, 3, 2, 0, 1),
-    (224, 7, 2, 3, 1),
-    (16, 5, 1, 2, 1),
-    (15, 3, 1, 0, 2),
-    (15, 3, 1, 2, 2),
-]
-print(f"{'n':&gt;4} {'k':&gt;2} {'s':&gt;2} {'p':&gt;2} {'d':&gt;2} | {'fórmula':&gt;7} {'real':&gt;5}")
-for n, k, s, p, d in casos:
-    conv = nn.Conv2d(1, 1, kernel_size=k, stride=s, padding=p, dilation=d)
-    real = conv(torch.zeros(1, 1, n, n)).shape[-1]
-    print(f"{n:4d} {k:2d} {s:2d} {p:2d} {d:2d} | {tam_formula(n, k, s, p, d):7d} {real:5d}")
-
-for pad in ["valid", "same"]:
-    conv = nn.Conv2d(1, 1, kernel_size=5, padding=pad)
-    print(f"padding='{pad}' con k=5, entrada 20 -&gt;", conv(torch.zeros(1, 1, 20, 20)).shape[-1])
-try:
-    nn.Conv2d(1, 1, kernel_size=3, stride=2, padding="same")
-except ValueError as e:
-    print("same con stride 2:", e)
-try:
-    nn.Conv2d(1, 1, kernel_size=7)(torch.zeros(1, 1, 6, 6))
-except RuntimeError as e:
-    print("filtro mayor que la imagen:", e)
-
-x = torch.arange(1.0, 10.0).reshape(1, 1, 3, 3)
-print("imagen:", x[0, 0].tolist())
-for modo in ["zeros", "reflect", "replicate", "circular"]:
-    conv = nn.Conv2d(1, 1, 3, padding=1, padding_mode=modo, bias=False)
-    with torch.no_grad():
-        conv.weight.fill_(1.0)
-    print(f"padding_mode={modo:9s} suma de la ventana en la esquina superior izquierda:", conv(x)[0, 0, 0, 0].item())</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import …</code></td><td><code>torch</code> y <code>torch.nn</code>.</td></tr>
-        <tr data-lines="5-6"><td><code>def tam_formula(n, k, s=1, p=0, d=1): …</code></td><td>La fórmula \( \lfloor (n+2p-d(k-1)-1)/s\rfloor+1 \). En Python, <code>//</code> es la división que redondea hacia abajo.</td></tr>
-        <tr data-lines="9-19"><td><code>casos = […]</code></td><td>Nueve combinaciones (n, k, s, p, d): las de la tabla del texto, incluidas la primera capa de ResNet (224, 7, 2, 3) y dos con dilatación 2.</td></tr>
-        <tr data-lines="20"><td><code>print(f"{'n':>4} …)</code></td><td>Imprime la cabecera de la tabla. <code>:&gt;4</code> alinea a la derecha en 4 espacios.</td></tr>
-        <tr data-lines="21-24"><td><code>for n, k, s, p, d in casos: …</code></td><td>Para cada caso crea una <code>nn.Conv2d</code> de verdad y le pasa una imagen de ceros (1, 1, n, n); <code>.shape[-1]</code> es el ancho de la salida, el valor «real». Se imprime junto al de la fórmula.</td></tr>
-        <tr data-lines="26-28"><td><code>for pad in ["valid", "same"]: …</code></td><td>Con kernel 5 y entrada 20: <code>'valid'</code> (sin relleno) da 16 y <code>'same'</code> da 20.</td></tr>
-        <tr data-lines="29-32"><td><code>try: nn.Conv2d(…stride=2, padding="same") …</code></td><td><code>'same'</code> con stride 2 no se admite; el <code>ValueError</code> salta ya al crear la capa y el <code>except</code> lo imprime.</td></tr>
-        <tr data-lines="33-36"><td><code>try: nn.Conv2d(1, 1, kernel_size=7)(…6, 6)) …</code></td><td>Aplica un kernel 7×7 a una imagen 6×6: no cabe ni una ventana. Se captura el <code>RuntimeError</code> y se imprime entero.</td></tr>
-        <tr data-lines="38-39"><td><code>x = torch.arange(1.0, 10.0).reshape(1, 1, 3, 3) …</code></td><td>La imagen [[1,2,3],[4,5,6],[7,8,9]] como un lote de una imagen de un canal.</td></tr>
-        <tr data-lines="40-41"><td><code>for modo in […]: conv = nn.Conv2d(…padding_mode=modo…)</code></td><td>Para cada modo de relleno crea una capa 3×3 con <code>padding=1</code> y sin sesgo.</td></tr>
-        <tr data-lines="42-43"><td><code>with torch.no_grad(): conv.weight.fill_(1.0)</code></td><td>Pone los nueve pesos a 1: así la salida es simplemente la <strong>suma de la ventana</strong>.</td></tr>
-        <tr data-lines="44"><td><code>print(f"padding_mode={modo:9s} …")</code></td><td>Imprime la salida en la esquina superior izquierda, <code>conv(x)[0, 0, 0, 0]</code>: la suma de la ventana que incluye el marco.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>   n  k  s  p  d | fórmula  real
-  28  5  1  0  1 |      24    24
-  28  5  1  2  1 |      28    28
-  32  3  1  1  1 |      32    32
-  28  3  2  0  1 |      13    13
-   8  3  2  0  1 |       3     3
- 224  7  2  3  1 |     112   112
-  16  5  1  2  1 |      16    16
-  15  3  1  0  2 |      11    11
-  15  3  1  2  2 |      15    15
-padding='valid' con k=5, entrada 20 -&gt; 16
-padding='same' con k=5, entrada 20 -&gt; 20
-same con stride 2: padding='same' is not supported for strided convolutions
-filtro mayor que la imagen: Calculated padded input size per channel: (6 x 6). Kernel size: (7 x 7). Kernel size can't be greater than actual input size
-imagen: [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]
-padding_mode=zeros     suma de la ventana en la esquina superior izquierda: 12.0
-padding_mode=reflect   suma de la ventana en la esquina superior izquierda: 33.0
-padding_mode=replicate suma de la ventana en la esquina superior izquierda: 21.0
-padding_mode=circular  suma de la ventana en la esquina superior izquierda: 45.0</pre>
-    <p>En las nueve filas la fórmula y la red real coinciden (por ejemplo 28 → 24 con kernel 5, 28 → 13 con kernel 3 y stride 2, 224 → 112 con la primera capa de ResNet). <code>'same'</code> mantiene 20, <code>'valid'</code> da 16 y con stride 2 es un error. El mensaje del kernel gigante es literal: el mapa con marco mide 6×6 y el kernel 7×7. Las cuatro sumas son las de la tabla del texto: con ceros la ventana es <code>[[0,0,0],[0,1,2],[0,4,5]]</code> (12); reflejada, <code>[[5,4,5],[2,1,2],[5,4,5]]</code> (33); replicada, <code>[[1,1,2],[1,1,2],[4,4,5]]</code> (21); circular, <code>[[9,7,8],[3,1,2],[6,4,5]]</code> (45).</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-5">
-  <header>
-    <h3>5 · Pooling en PyTorch: <code>MaxPool2d</code>, <code>ceil_mode</code>, <code>AvgPool2d</code> y <code>AdaptiveAvgPool2d</code></h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Aplicar los tres pooling a un mapa 7×7, ver qué se pierde cuando el tamaño es impar, comprobar que el pooling no tiene parámetros y medir cuánta tolerancia a desplazamientos da.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-
-mapa = torch.tensor([[1, 3, 2, 0, 5, 1, 2],
-                     [4, 2, 1, 1, 3, 2, 0],
-                     [0, 1, 7, 2, 1, 0, 4],
-                     [3, 2, 1, 8, 0, 6, 1],
-                     [2, 0, 3, 1, 2, 1, 5],
-                     [1, 4, 0, 2, 6, 3, 2],
-                     [5, 1, 2, 0, 1, 2, 3]], dtype=torch.float32).reshape(1, 1, 7, 7)
-
-pool = nn.MaxPool2d(kernel_size=2)
-print(pool)
-print("7x7 con MaxPool2d(2):", tuple(pool(mapa).shape))
-print(pool(mapa)[0, 0].int())
-print("con ceil_mode=True:", tuple(nn.MaxPool2d(2, ceil_mode=True)(mapa).shape))
-print(nn.MaxPool2d(2, ceil_mode=True)(mapa)[0, 0].int())
-print("con stride=1:", tuple(nn.MaxPool2d(2, stride=1)(mapa).shape))
-media = nn.AvgPool2d(2)(mapa)
-print("AvgPool2d(2), primera ventana (1,3,4,2) -&gt;", media[0, 0, 0, 0].item(), "| forma", tuple(media.shape))
-print("AdaptiveAvgPool2d(1):", tuple(nn.AdaptiveAvgPool2d(1)(mapa).shape), "= media de todo el mapa", round(mapa.mean().item(), 4))
-print("AdaptiveAvgPool2d(3) sobre 7x7:", tuple(nn.AdaptiveAvgPool2d(3)(mapa).shape))
-
-print("pooling no tiene parámetros:", sum(p.numel() for p in pool.parameters()))
-
-punto = torch.zeros(1, 1, 6, 6)
-punto[0, 0, 2, 2] = 9.0
-pool2 = nn.MaxPool2d(2)
-base = pool2(punto)
-for nombre, (df, dc) in {"abajo-derecha": (1, 1), "arriba": (-1, 0)}.items():
-    mov = torch.roll(punto, shifts=(df, dc), dims=(2, 3))
-    print(f"punto desplazado 1 px ({nombre}): salida igual = {torch.equal(pool2(mov), base)}")</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import …</code></td><td><code>torch</code> y <code>torch.nn</code>.</td></tr>
-        <tr data-lines="4-10"><td><code>mapa = torch.tensor([[…]]).reshape(1, 1, 7, 7)</code></td><td>Un mapa 7×7 con números del 0 al 8, puesto como un lote de una imagen con un canal. Se escribe con <code>dtype=torch.float32</code> porque el pooling necesita decimales.</td></tr>
-        <tr data-lines="12-13"><td><code>pool = nn.MaxPool2d(kernel_size=2) ; print(pool)</code></td><td>Una capa de max pooling con ventana 2×2. Al imprimirla se ve que <code>stride=2</code> (por defecto igual al kernel), <code>padding=0</code> y <code>ceil_mode=False</code>.</td></tr>
-        <tr data-lines="14-15"><td><code>print("7x7 con MaxPool2d(2):" …) ; print(pool(mapa)[0, 0].int())</code></td><td>La salida es 3×3. Se muestra como enteros: la última fila y columna del mapa se han descartado.</td></tr>
-        <tr data-lines="16-17"><td><code>print("con ceil_mode=True:" …)</code></td><td>Con <code>ceil_mode=True</code> el tamaño se redondea hacia arriba (4×4), y las ventanas del borde se quedan con lo que haya.</td></tr>
-        <tr data-lines="18"><td><code>print("con stride=1:" …)</code></td><td>Con stride 1 las ventanas se solapan y la salida es 6×6.</td></tr>
-        <tr data-lines="19-20"><td><code>media = nn.AvgPool2d(2)(mapa) …</code></td><td>Pooling por media. Se muestra el valor de la primera ventana, (1+3+4+2)/4 = 2,5, y la forma.</td></tr>
-        <tr data-lines="21"><td><code>print("AdaptiveAvgPool2d(1):" …)</code></td><td><code>AdaptiveAvgPool2d(1)</code> devuelve un solo número por canal: la media de todo el mapa, que se compara con <code>mapa.mean()</code>.</td></tr>
-        <tr data-lines="22"><td><code>print("AdaptiveAvgPool2d(3) sobre 7x7:" …)</code></td><td>Pide una salida de 3×3 sin decir kernel ni stride: PyTorch calcula ventanas que pueden solaparse.</td></tr>
-        <tr data-lines="24"><td><code>print("pooling no tiene parámetros:" …)</code></td><td>Suma los elementos de los parámetros de la capa: 0.</td></tr>
-        <tr data-lines="26-28"><td><code>punto = torch.zeros(1, 1, 6, 6) …</code></td><td>Una imagen 6×6 de ceros con un 9 en la posición (2, 2) y un max pooling 2×2.</td></tr>
-        <tr data-lines="29-32"><td><code>base = pool2(punto) ; for nombre, (df, dc) in {…}.items(): …</code></td><td><code>base</code> es la salida de referencia. Para dos desplazamientos (un píxel abajo-derecha y un píxel hacia arriba) mueve el punto con <code>torch.roll</code>, aplica el pooling y comprueba con <code>torch.equal</code> si la salida es idéntica a la de referencia.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>MaxPool2d(kernel_size=2, stride=2, padding=0, dilation=1, ceil_mode=False)
-7x7 con MaxPool2d(2): (1, 1, 3, 3)
-tensor([[4, 2, 5],
-        [3, 8, 6],
-        [4, 3, 6]], dtype=torch.int32)
-con ceil_mode=True: (1, 1, 4, 4)
-tensor([[4, 2, 5, 2],
-        [3, 8, 6, 4],
-        [4, 3, 6, 5],
-        [5, 2, 2, 3]], dtype=torch.int32)
-con stride=1: (1, 1, 6, 6)
-AvgPool2d(2), primera ventana (1,3,4,2) -&gt; 2.5 | forma (1, 1, 3, 3)
-AdaptiveAvgPool2d(1): (1, 1, 1, 1) = media de todo el mapa 2.2245
-AdaptiveAvgPool2d(3) sobre 7x7: (1, 1, 3, 3)
-pooling no tiene parámetros: 0
-punto desplazado 1 px (abajo-derecha): salida igual = True
-punto desplazado 1 px (arriba): salida igual = False</pre>
-    <p>La salida de <code>MaxPool2d(2)</code> es 3×3 (<code>[[4,2,5],[3,8,6],[4,3,6]]</code>) y con <code>ceil_mode=True</code> 4×4: la fila nueva <code>[5,2,2,3]</code> y la columna <code>[2,4,5]</code> son lo que antes se tiraba. <code>AvgPool2d(2)</code> da 2,5 en la primera ventana, <code>AdaptiveAvgPool2d(1)</code> da 2,2245 (la media de las 49 casillas) y el pooling no tiene parámetros. El desplazamiento abajo-derecha no cambia la salida (<code>True</code>) porque el 9 sigue en la misma ventana; el desplazamiento hacia arriba sí la cambia (<code>False</code>).</p>
-  </div>
-</article>
+<a class="lab-card" href="laboratorio.html#paso-5"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 5 · La fórmula del tamaño de salida, contada ventana a ventana con NumPy, y el pooling con su redondeo. Pulsas ▶ y se ejecuta en tu navegador. La comprobación con <code>nn.Conv2d</code> y <code>nn.MaxPool2d</code> reales está en el paso 10: ábrelo en Colab para ejecutarlo.</span></span></a>
 </section>
-
 
 </div>
 </main>

@@ -21,24 +21,73 @@
       <p class="eyebrow">Curso 5 · Módulo 3 · Lección 5 de 8</p>
       <h1>Del mapa al vector: in_features = C·H·W, capa a capa</h1>
       <p class="lead">Al final de una CNN hay que aplanar los mapas para la capa lineal. El número que va en <code>nn.Linear(?, 10)</code> sale de seguir las formas capa a capa, y casi todos los parámetros acaban justo ahí.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>La CNN del laboratorio recibe miniaturas de 1×16×16 y tiene dos bloques <code>Conv2d(k=5, padding=2) → ReLU → MaxPool2d(2)</code>, con 16 y 32 filtros. ¿Qué número va en <code>nn.Linear(?, 10)</code>: 32, 512 u 8.192?<span class="hint"></span></summary>
+  <summary>La CNN del laboratorio recibe miniaturas de 1×16×16 y tiene dos bloques «convolución → ReLU → pooling», con 16 y 32 filtros. Las convoluciones mantienen el tamaño. ¿Qué número va en <code>nn.Linear(?, 10)</code>: 32, 512 u 8.192?<span class="hint"></span></summary>
   <div>
-    <p><strong>512.</strong> Las convoluciones con padding 2 mantienen el tamaño y cada pooling lo divide entre 2: 16 → 8 → 4. Llegan 32 canales de 4×4, y \( 32\cdot4\cdot4=512 \).</p>
+    <p><strong>512.</strong> Cada pooling divide el tamaño entre 2: 16 → 8 → 4. Llegan 32 canales de 4×4, y \( 32\cdot4\cdot4=512 \).</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Seguir la forma hasta el final</h2>
-<p>Casi todas las CNN pequeñas repiten <strong>convolución → ReLU → pooling</strong> y luego <strong>aplanan</strong> para una o dos capas lineales. Por el camino los mapas se encogen y los canales crecen: el póster se convierte en «muchas características pequeñas».</p>
-<p><code>nn.Flatten()</code> aplana desde la dimensión 1 y <strong>conserva el lote</strong>: (N, 32, 4, 4) pasa a (N, 512), como cortar cada póster en filas y pegarlas en una tira, póster por póster. Por eso \( \text{in\_features}=C\cdot H\cdot W \). Se saca con la cuenta a mano, con un forward de prueba (<code>torch.zeros(1, C, H, W)</code>) o con <code>nn.LazyLinear</code>, que lo deduce en la primera llamada.</p>
-<p>Si te equivocas, PyTorch dice <code>mat1 and mat2 shapes cannot be multiplied (4x512 and 100x10)</code>: lo que llega frente a lo que esperabas. Y para ver la tabla completa, como el <code>summary()</code> de Keras, un <em>forward hook</em> anota la forma que sale de cada capa.</p>
+<h2 id="idea">1 · El esqueleto de una CNN pequeña</h2>
+<p>Casi todas repiten el mismo bloque y terminan igual:</p>
+<ul class="flow">
+  <li class="a">CONV<small>mapas de rasgos</small></li>
+  <li class="b">RELU<small>negativos a 0</small></li>
+  <li class="b">POOL<small>mitad de tamaño</small></li>
+  <li class="d">FLATTEN<small>todo en una tira</small></li>
+  <li class="c">LINEAR<small>una nota por género</small></li>
+</ul>
+<p><strong>ReLU</strong> deja pasar los positivos y pone a 0 los negativos. <strong>Flatten</strong> aplana. <strong>Linear</strong> es una capa densa: <code>nn.Linear(in_features, out_features)</code>, números que entran y que salen. Por el camino los mapas encogen y los canales crecen.</p>
+</section>
+
+<section>
+<h2 id="numeros">2 · Seguir la forma hasta el final</h2>
+<div class="anim-pasos" data-titulo="La CNN del laboratorio, capa a capa">
+  <div class="paso"><p><strong>1.</strong> Entra un lote de N miniaturas en gris de 16×16.</p><span class="grande">(N, 1, 16, 16)</span></div>
+  <div class="paso"><p><strong>2.</strong> Conv de 16 filtros 5×5 con marco 2: mismo tamaño, 16 canales.</p><span class="grande">(N, 16, 16, 16)</span></div>
+  <div class="paso"><p><strong>3.</strong> ReLU no cambia la forma. MaxPool2d(2) divide entre 2.</p><span class="grande">(N, 16, 8, 8)</span></div>
+  <div class="paso"><p><strong>4.</strong> Conv de 32 filtros y otro pooling.</p><span class="grande">(N, 32, 4, 4)</span></div>
+  <div class="paso"><p><strong>5.</strong> Flatten pone cada miniatura en una tira: 32·4·4.</p><span class="grande">(N, 512)</span></div>
+  <div class="paso"><p><strong>6.</strong> Así que la capa final es Linear(512, 10): una nota para cada uno de los 10 géneros.</p><span class="grande">(N, 10)</span></div>
+</div>
+</section>
+
+<section>
+<h2 id="flatten-lote">3 · Flatten conserva el lote</h2>
+<div class="callout analogia">
+  <span class="lbl">Analogía · cortar y pegar</span>
+  <p>Coges cada póster, lo cortas en filas y las pegas en una tira larga. Póster por póster: no se mezclan. Por eso (N, 32, 4, 4) pasa a (N, 512) y \( \text{in\_features}=C\cdot H\cdot W \).</p>
+</div>
+<table>
+  <thead><tr><th>Cómo sacar in_features</th><th>Qué haces</th></tr></thead>
+  <tbody>
+    <tr><td>A mano</td><td>Sigues las formas, como arriba.</td></tr>
+    <tr><td>Forward de prueba</td><td>Pasas un tensor de ceros y miras la forma.</td></tr>
+    <tr><td><code>nn.LazyLinear(10)</code></td><td>Lo deduce solo la primera vez.</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section>
+<h2 id="donde-parametros">4 · Dónde están los parámetros</h2>
+<table>
+  <thead><tr><th>Capa</th><th>Sale (sin N)</th><th>Parámetros</th></tr></thead>
+  <tbody>
+    <tr><td>conv 1 + pool</td><td>16×8×8</td><td>416</td></tr>
+    <tr><td>conv 2 + pool</td><td>32×4×4</td><td>12.832</td></tr>
+    <tr><td>aplanar</td><td>512</td><td>0</td></tr>
+    <tr><td>lineal</td><td>10</td><td>5.130</td></tr>
+    <tr><td><strong>Total</strong></td><td></td><td class="res">18.378</td></tr>
+  </tbody>
+</table>
+<p>Cuentas: 16·(25 + 1), 32·(16·25 + 1) y 512·10 + 10. Con pósters en color de 100×100 y una capa oculta de 100, la primera Linear se lleva 1.692.900 de 1.698.291 parámetros: <strong>el 99,7 %</strong>.</p>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m3-constructor-cnn" data-titulo="constructor de CNN: forma, parámetros y multiplicaciones capa a capa">
@@ -47,30 +96,39 @@
 </figure>
 
 <section>
-<h2 id="numeros">Con números: la CNN del laboratorio</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · miniatura 1×16×16, 10 géneros</span>
-  <table>
-    <thead><tr><th>Paso</th><th>Forma</th><th>Parámetros</th></tr></thead>
-    <tbody>
-      <tr><td>entrada</td><td>(N, 1, 16, 16)</td><td>0</td></tr>
-      <tr><td>cnn1 + pool</td><td>(N, 16, 8, 8)</td><td>16·(25 + 1) = 416</td></tr>
-      <tr><td>cnn2 + pool</td><td>(N, 32, 4, 4)</td><td>32·(400 + 1) = 12.832</td></tr>
-      <tr><td>aplanar</td><td>(N, 512)</td><td>0</td></tr>
-      <tr><td>fc1</td><td>(N, 10)</td><td>512·10 + 10 = 5.130</td></tr>
-      <tr><td><strong>Total</strong></td><td></td><td class="res">18.378</td></tr>
-    </tbody>
-  </table>
-  <p>Con pósters en color de 100×100 y una capa oculta de 100, el aplanado deja 16.928 valores y la primera <code>Linear</code> se lleva 1.692.900 de 1.698.291 parámetros: el 99,7 %.</p>
+<h2 id="atajo">5 · Si te equivocas, y un atajo</h2>
+<div class="anim-pasos" data-titulo="Quitas el marco de las convoluciones y no lo recalculas">
+  <div class="paso"><p><strong>1.</strong> Con <code>padding=0</code>, cada conv 5×5 quita 4 píxeles.</p><span class="grande">16 → 12 → 6</span></div>
+  <div class="paso"><p><strong>2.</strong> La segunda conv y su pooling.</p><span class="grande">6 → 2 → 1</span></div>
+  <div class="paso"><p><strong>3.</strong> Llegan 32·1·1 = 32 números, pero la Linear espera 512.</p><span class="grande">32 ≠ 512</span></div>
+  <div class="paso"><p><strong>4.</strong> PyTorch: <code>mat1 and mat2 shapes cannot be multiplied (Nx32 and 512x10)</code>. Lo que llega y lo que esperabas.</p><span class="grande">el error lo dice</span></div>
 </div>
+<p>El atajo: <code>nn.AdaptiveAvgPool2d(1)</code> antes de aplanar. Hace la media de cada mapa y deja C números, sea cual sea el tamaño. Y para ver la tabla de formas entera, un <strong>hook</strong> (un gancho que se engancha a cada capa) anota lo que sale de cada una.</p>
 </section>
 
 <details class="predice">
-  <summary>Cambias <code>padding=2</code> por <code>padding=0</code> en las dos convoluciones del laboratorio. ¿Sigue valiendo <code>nn.Linear(32 * 4 * 4, 10)</code>?<span class="hint"></span></summary>
+  <summary>Cambias <code>padding=2</code> por <code>padding=0</code> en las dos convoluciones. ¿Sigue valiendo <code>nn.Linear(32 * 4 * 4, 10)</code>?<span class="hint"></span></summary>
   <div>
-    <p><strong>No.</strong> Los tamaños bajan a 16 → 12 → 6 → 2 → 1, así que llegan \( 32\cdot1\cdot1=32 \) valores y PyTorch se queja: <code>mat1 and mat2 shapes cannot be multiplied (Nx32 and 512x10)</code>. Por eso conviene un forward de prueba, <code>LazyLinear</code> o <code>AdaptiveAvgPool2d(1)</code>.</p>
+    <p><strong>No.</strong> Es el caso de arriba: llegan 32 valores en vez de 512 y PyTorch se queja. Por eso conviene un forward de prueba, <code>LazyLinear</code> o <code>AdaptiveAvgPool2d(1)</code>.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Bloque de CNN</dt><dd>Conv → ReLU → Pool, repetido.</dd></div>
+  <div><dt>ReLU</dt><dd>Negativos a 0; positivos, igual.</dd></div>
+  <div><dt>Flatten</dt><dd>Aplana cada imagen en una tira; conserva el lote. <em>(N, 32, 4, 4) → (N, 512).</em></dd></div>
+  <div><dt>nn.Linear</dt><dd>Capa densa: Linear(entran, salen). <em>Linear(512, 10).</em></dd></div>
+  <div><dt>in_features</dt><dd>Lo que entra en la Linear: C·H·W. <em>512.</em></dd></div>
+  <div><dt>Forward de prueba</dt><dd>Pasar ceros y leer la forma.</dd></div>
+  <div><dt>LazyLinear</dt><dd>Linear que deduce in_features la primera vez.</dd></div>
+  <div><dt>AdaptiveAvgPool2d(1)</dt><dd>Media de cada mapa: C números, sea cual sea el tamaño.</dd></div>
+  <div><dt>Hook</dt><dd>Gancho en una capa que anota lo que sale. <em>Para el «resumen».</em></dd></div>
+  <div><dt>Parámetros de la CNN</dt><dd>18.378; la mayor parte en conv 2 y la Linear.</dd></div>
+  <div><dt>mat1 and mat2 shapes</dt><dd>Error de Linear mal dimensionada: lo que llega frente a lo esperado.</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -95,7 +153,7 @@
     "N·1.600 (se incluye el lote)"
    ],
    "correcta": 1,
-   "porque": "<code>Flatten</code> aplana desde la dimensión 1 y conserva el lote: cada imagen pasa a \\( 64\\cdot5\\cdot5=1600 \\) números. Si no estás seguro, pasa un tensor de ceros por el cuerpo de la red y lee <code>.shape[1]</code> (fragmento 6) o usa <code>nn.LazyLinear</code>."
+   "porque": "<code>Flatten</code> aplana desde la dimensión 1 y conserva el lote: cada imagen pasa a \\( 64\\cdot5\\cdot5=1600 \\) números. Si no estás seguro, pasa un tensor de ceros por el cuerpo de la red y lee <code>.shape[1]</code> o usa <code>nn.LazyLinear</code>."
   },
   {
    "q": "En la red de pósters de 100×100×3 (1.698.291 parámetros), ¿dónde está la mayoría?",
@@ -142,7 +200,7 @@
 
 <ol class="pasos">
   <li><strong>A mano</strong>, con la fórmula del tamaño capa a capa (lo harás en el siguiente apartado).</li>
-  <li><strong>Con un forward de prueba</strong>: pasas un tensor de ceros <code>torch.zeros(1, C, H, W)</code> por el «cuerpo» de la red (hasta el <code>Flatten</code>, dentro de <code>torch.no_grad()</code>) y lees <code>.shape[1]</code>. Es lo más fiable (fragmento 6: 64).</li>
+  <li><strong>Con un forward de prueba</strong>: pasas un tensor de ceros <code>torch.zeros(1, C, H, W)</code> por el «cuerpo» de la red (hasta el <code>Flatten</code>, dentro de <code>torch.no_grad()</code>) y lees <code>.shape[1]</code>. Es lo más fiable (<a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>: 64).</li>
   <li><strong><code>nn.LazyLinear(out_features)</code></strong>: no pide <code>in_features</code>; lo deduce en la primera llamada y se convierte en una <code>nn.Linear</code> normal. Antes de esa primera llamada sus parámetros no existen (<code>UninitializedParameter</code>), así que hay que hacer un forward de prueba <em>antes</em> de crear el optimizador.</li>
 </ol>
 
@@ -150,7 +208,7 @@
 
 <h3>La alternativa que no depende del tamaño: <code>AdaptiveAvgPool2d(1)</code></h3>
 
-<p>Si antes del <code>Flatten</code> pones <code>nn.AdaptiveAvgPool2d(1)</code>, el mapa de cada canal se reduce a <strong>un solo número</strong> (su media): salen \( C \) valores sea cual sea el tamaño de la imagen, y <code>nn.Linear(C, 10)</code> sirve para 8×8, 12×12 o 20×20 (fragmento 6). Es lo que hacen ResNet y casi todas las redes modernas; la desventaja es que se pierde la información de <em>dónde</em> estaba cada característica.</p>
+<p>Si antes del <code>Flatten</code> pones <code>nn.AdaptiveAvgPool2d(1)</code>, el mapa de cada canal se reduce a <strong>un solo número</strong> (su media): salen \( C \) valores sea cual sea el tamaño de la imagen, y <code>nn.Linear(C, 10)</code> sirve para 8×8, 12×12 o 20×20 (<a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>). Es lo que hacen ResNet y casi todas las redes modernas; la desventaja es que se pierde la información de <em>dónde</em> estaba cada característica.</p>
 
 <div class="callout recuerda">
   <span class="lbl">Recuerda (<a href="../../curso-2/modulo-3/leccion-7.html#flatten-dense">Curso 2 · módulo 3</a>)</span>
@@ -163,38 +221,26 @@
 
 <p>El patrón de casi todas las CNN pequeñas es el mismo y se repite: <strong>convolución → ReLU → pooling</strong>, tantas veces como haga falta; después, <strong>aplanar</strong> y una o dos capas lineales. A medida que avanzas, el tamaño de los mapas <em>baja</em> (el pooling lo divide entre 2) y el número de canales <em>sube</em> (cada convolución crea más filtros): la imagen se va convirtiendo en «muchas características pequeñas».</p>
 
-<p>Así queda la red del laboratorio de IBM, escrita como <code>nn.Module</code> (está entera en el fragmento 7 y se entrena en el 9):</p>
-
-<pre class="ascii">class CNN(nn.Module):
-    def __init__(self, out_1=16, out_2=32):
-        super().__init__()
-        self.cnn1 = nn.Conv2d(in_channels=1, out_channels=out_1, kernel_size=5, padding=2)
-        self.maxpool1 = nn.MaxPool2d(kernel_size=2)
-        self.cnn2 = nn.Conv2d(in_channels=out_1, out_channels=out_2, kernel_size=5, stride=1, padding=2)
-        self.maxpool2 = nn.MaxPool2d(kernel_size=2)
-        self.fc1 = nn.Linear(out_2 * 4 * 4, 10)
-
-    def forward(self, x):
-        x = self.maxpool1(torch.relu(self.cnn1(x)))
-        x = self.maxpool2(torch.relu(self.cnn2(x)))
-        x = x.view(x.size(0), -1)
-        return self.fc1(x)</pre>
+<p>Así queda la red del laboratorio de IBM, escrita como <code>nn.Module</code> (el código entero está en el <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> y se entrena en el <a href="laboratorio.html#paso-11">paso 11</a>):</p>
+<ul>
+  <li><code>cnn1 = nn.Conv2d(1, 16, kernel_size=5, padding=2)</code> y <code>maxpool1 = nn.MaxPool2d(2)</code>;</li>
+  <li><code>cnn2 = nn.Conv2d(16, 32, kernel_size=5, padding=2)</code> y <code>maxpool2 = nn.MaxPool2d(2)</code>;</li>
+  <li><code>fc1 = nn.Linear(32 * 4 * 4, 10)</code>;</li>
+  <li>y en <code>forward</code>: convolución, <code>torch.relu</code> y pooling dos veces; aplanar con <code>x.view(x.size(0), -1)</code>; y <code>fc1</code>.</li>
+</ul>
 
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico: la red del laboratorio con una miniatura de 1×16×16 (N es el tamaño del lote)</span>
-  <table>
-    <thead><tr><th>Paso</th><th>Cuenta del tamaño</th><th>Forma de salida</th><th>Parámetros</th><th>Multiplicaciones por imagen</th></tr></thead>
-    <tbody>
-      <tr><td>entrada</td><td>—</td><td>(N, 1, 16, 16)</td><td>0</td><td>0</td></tr>
-      <tr><td><code>cnn1</code> k5, p2</td><td>⌊(16 + 4 − 5)/1⌋ + 1 = 16</td><td>(N, 16, 16, 16)</td><td>16·(1·25 + 1) = <span class="res">416</span></td><td>16·16·16·25·1 = 102.400</td></tr>
-      <tr><td>ReLU + <code>maxpool1</code></td><td>⌊(16 − 2)/2⌋ + 1 = 8</td><td>(N, 16, 8, 8)</td><td>0</td><td>0</td></tr>
-      <tr><td><code>cnn2</code> k5, p2</td><td>⌊(8 + 4 − 5)/1⌋ + 1 = 8</td><td>(N, 32, 8, 8)</td><td>32·(16·25 + 1) = <span class="res">12.832</span></td><td>32·8·8·25·16 = 819.200</td></tr>
-      <tr><td>ReLU + <code>maxpool2</code></td><td>⌊(8 − 2)/2⌋ + 1 = 4</td><td>(N, 32, 4, 4)</td><td>0</td><td>0</td></tr>
-      <tr><td><code>view</code> (aplanar)</td><td>32·4·4 = 512</td><td>(N, 512)</td><td>0</td><td>0</td></tr>
-      <tr><td><code>fc1</code></td><td>—</td><td>(N, 10)</td><td>512·10 + 10 = <span class="res">5.130</span></td><td>512·10 = 5.120</td></tr>
-      <tr><td><strong>Total</strong></td><td></td><td></td><td><strong>18.378</strong></td><td><strong>926.720</strong></td></tr>
-    </tbody>
-  </table>
+  <ul class="lista-tabla">
+  <li><strong>entrada</strong><br>Forma de salida: (N, 1, 16, 16)<br>Parámetros: 0<br>Multiplicaciones por imagen: 0</li>
+  <li><strong><code>cnn1</code> k5, p2</strong><br>Cuenta del tamaño: ⌊(16 + 4 − 5)/1⌋ + 1 = 16<br>Forma de salida: (N, 16, 16, 16)<br>Parámetros: 16·(1·25 + 1) = <span class="res">416</span><br>Multiplicaciones por imagen: 16·16·16·25·1 = 102.400</li>
+  <li><strong>ReLU + <code>maxpool1</code></strong><br>Cuenta del tamaño: ⌊(16 − 2)/2⌋ + 1 = 8<br>Forma de salida: (N, 16, 8, 8)<br>Parámetros: 0<br>Multiplicaciones por imagen: 0</li>
+  <li><strong><code>cnn2</code> k5, p2</strong><br>Cuenta del tamaño: ⌊(8 + 4 − 5)/1⌋ + 1 = 8<br>Forma de salida: (N, 32, 8, 8)<br>Parámetros: 32·(16·25 + 1) = <span class="res">12.832</span><br>Multiplicaciones por imagen: 32·8·8·25·16 = 819.200</li>
+  <li><strong>ReLU + <code>maxpool2</code></strong><br>Cuenta del tamaño: ⌊(8 − 2)/2⌋ + 1 = 4<br>Forma de salida: (N, 32, 4, 4)<br>Parámetros: 0<br>Multiplicaciones por imagen: 0</li>
+  <li><strong><code>view</code> (aplanar)</strong><br>Cuenta del tamaño: 32·4·4 = 512<br>Forma de salida: (N, 512)<br>Parámetros: 0<br>Multiplicaciones por imagen: 0</li>
+  <li><strong><code>fc1</code></strong><br>Forma de salida: (N, 10)<br>Parámetros: 512·10 + 10 = <span class="res">5.130</span><br>Multiplicaciones por imagen: 512·10 = 5.120</li>
+  <li><strong>Total</strong><br>Parámetros: <strong>18.378</strong><br>Multiplicaciones por imagen: <strong>926.720</strong></li>
+</ul>
   <p>Las «multiplicaciones» de una convolución son \( C_{out}\cdot H_{out}\cdot W_{out}\cdot k^2\cdot C_{in} \): cada uno de los \( C_{out}\cdot H_{out}\cdot W_{out} \) números de la salida cuesta \( k^2 C_{in} \) multiplicaciones. Fíjate en que <strong>casi todo el cálculo está en la segunda convolución</strong> (819.200 de 926.720, el 88 %) y no en la capa lineal.</p>
 </div>
 
@@ -206,7 +252,7 @@
 
 <h3>Un «resumen» de la red con hooks (sin instalar nada)</h3>
 
-<p>En Keras, <code>model.summary()</code> te daba esta tabla. En PyTorch hay paquetes (<code>torchinfo</code>, <code>torchsummary</code>) pero puedes construirla en diez líneas con <strong><em>hooks</em></strong>: un <em>hook</em> es una función que PyTorch llama automáticamente cada vez que un módulo termina su <code>forward</code>. Con <code>modulo.register_forward_hook(f)</code>, la función <code>f(modulo, entrada, salida)</code> recibe la forma de lo que sale de esa capa. El fragmento 7 registra un hook en cada módulo «hoja» (el que no contiene otros módulos), pasa un tensor de ceros <code>torch.zeros(1, *forma_entrada)</code> y escribe una fila por capa; su salida cuadra con la tabla de arriba (18.378 parámetros) y también da 1.898 para la CNN pequeña de dígitos 8×8 y 1.698.291 para la de los pósters. Como el modelo del laboratorio usa <code>torch.relu</code> y <code>view</code>, el resumen no muestra ni ReLU ni aplanado; las otras dos redes, escritas con <code>nn.Sequential</code>, sí.</p>
+<p>En Keras, <code>model.summary()</code> te daba esta tabla. En PyTorch hay paquetes (<code>torchinfo</code>, <code>torchsummary</code>) pero puedes construirla en diez líneas con <strong><em>hooks</em></strong>: un <em>hook</em> es una función que PyTorch llama automáticamente cada vez que un módulo termina su <code>forward</code>. Con <code>modulo.register_forward_hook(f)</code>, la función <code>f(modulo, entrada, salida)</code> recibe la forma de lo que sale de esa capa. El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> registra un hook en cada módulo «hoja» (el que no contiene otros módulos), pasa un tensor de ceros <code>torch.zeros(1, *forma_entrada)</code> y escribe una fila por capa; su salida cuadra con la tabla de arriba (18.378 parámetros) y también da 1.898 para la CNN pequeña de dígitos 8×8 y 1.698.291 para la de los pósters. Como el modelo del laboratorio usa <code>torch.relu</code> y <code>view</code>, el resumen no muestra ni ReLU ni aplanado; las otras dos redes, escritas con <code>nn.Sequential</code>, sí.</p>
 
 <div class="callout recuerda">
   <span class="lbl">Experimento de arriba: «constructor de CNN: forma, parámetros y multiplicaciones capa a capa», con todo detalle</span>
@@ -216,224 +262,20 @@
 
 <div class="callout ojo">
   <span class="lbl">Ojo</span>
-  <p>Un número en un <code>nn.Linear</code> que «sale de la nada» casi siempre es un descuido en la cuenta de las formas. Cámbiale a la red del laboratorio <code>padding=2</code> por <code>padding=0</code> y todos los tamaños bajan (12 → 6 → 2 → 1), de modo que <code>32 * 4 * 4</code> deja de valer. Por eso en la práctica se calcula <code>in_features</code> con un forward de prueba o con <code>LazyLinear</code> (fragmento 6), y se comprueba con el resumen.</p>
+  <p>Un número en un <code>nn.Linear</code> que «sale de la nada» casi siempre es un descuido en la cuenta de las formas. Cámbiale a la red del laboratorio <code>padding=2</code> por <code>padding=0</code> y todos los tamaños bajan (12 → 6 → 2 → 1), de modo que <code>32 * 4 * 4</code> deja de valer. Por eso en la práctica se calcula <code>in_features</code> con un forward de prueba o con <code>LazyLinear</code> (<a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>), y se comprueba con el resumen.</p>
 </div>
   </div>
 </details>
 
 
-<section>
+
+
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-6">
-  <header>
-    <h3>6 · De mapas a vector: <code>Flatten</code>, <code>in_features</code>, <code>LazyLinear</code> y <code>AdaptiveAvgPool2d(1)</code></h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Aplanar un lote de mapas, provocar el error de <code>in_features</code>, calcularlo con un forward de prueba, dejar que <code>LazyLinear</code> lo deduzca y usar el pooling global para que la red acepte imágenes de cualquier tamaño.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-
-torch.manual_seed(0)
-x = torch.randn(4, 32, 4, 4)
-plano = nn.Flatten()(x)
-print("Flatten():", tuple(x.shape), "-&gt;", tuple(plano.shape), "(el lote se conserva)")
-print("Flatten(start_dim=0):", tuple(nn.Flatten(start_dim=0)(x).shape), "&lt;- mezcla también el lote")
-print("x.view(x.size(0), -1) igual que Flatten:", torch.equal(x.view(x.size(0), -1), plano))
-
-fc = nn.Linear(32 * 4 * 4, 10)
-print("Linear(512, 10):", tuple(fc(plano).shape))
-try:
-    nn.Linear(100, 10)(plano)
-except RuntimeError as e:
-    print("Linear mal dimensionada:", e)
-
-cuerpo = nn.Sequential(
-    nn.Conv2d(1, 8, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Conv2d(8, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Flatten(),
-)
-with torch.no_grad():
-    n_feat = cuerpo(torch.zeros(1, 1, 8, 8)).shape[1]
-print("in_features descubierto con un forward de prueba:", n_feat)
-modelo = nn.Sequential(cuerpo, nn.Linear(n_feat, 10))
-print("salida del modelo:", tuple(modelo(torch.zeros(5, 1, 8, 8)).shape))
-
-perezoso = nn.Sequential(cuerpo, nn.LazyLinear(10))
-print("antes:", type(perezoso[1].weight).__name__)
-perezoso(torch.zeros(2, 1, 8, 8))
-print("después:", perezoso[1])
-
-gap = nn.Sequential(
-    nn.Conv2d(1, 16, 3, padding=1), nn.ReLU(),
-    nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(16, 10),
-)
-for lado in (8, 12, 20):
-    print(f"con AdaptiveAvgPool2d(1), imagen {lado}x{lado} -&gt;", tuple(gap(torch.zeros(3, 1, lado, lado)).shape))</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import …</code></td><td><code>torch</code> y <code>torch.nn</code>.</td></tr>
-        <tr data-lines="4-5"><td><code>torch.manual_seed(0) ; x = torch.randn(4, 32, 4, 4)</code></td><td>Un lote de 4 «imágenes» de 32 mapas de 4×4, como el que dejaría la segunda convolución de la CNN del laboratorio.</td></tr>
-        <tr data-lines="6-7"><td><code>plano = nn.Flatten()(x) …</code></td><td><code>nn.Flatten()</code> aplana desde la dimensión 1 hasta el final: (4, 32, 4, 4) pasa a (4, 512). El lote (dimensión 0) se conserva.</td></tr>
-        <tr data-lines="8"><td><code>print("Flatten(start_dim=0):" …)</code></td><td>Con <code>start_dim=0</code> se aplana todo, incluido el lote: un solo vector de 2.048 números. Casi nunca es lo que quieres.</td></tr>
-        <tr data-lines="9"><td><code>print("x.view(x.size(0), -1) …")</code></td><td>La forma antigua de aplanar (la del laboratorio de IBM): conserva <code>x.size(0)</code> filas y deja que PyTorch calcule las columnas (<code>-1</code>). <code>torch.equal</code> confirma que es lo mismo.</td></tr>
-        <tr data-lines="11-12"><td><code>fc = nn.Linear(32 * 4 * 4, 10) …</code></td><td>La capa lineal con el <code>in_features</code> correcto, 512. La salida es (4, 10): 10 puntuaciones por imagen.</td></tr>
-        <tr data-lines="13-16"><td><code>try: nn.Linear(100, 10)(plano) …</code></td><td>Una capa con <code>in_features=100</code> no puede multiplicar un tensor de 512 columnas. Se captura el <code>RuntimeError</code> y se imprime.</td></tr>
-        <tr data-lines="18-22"><td><code>cuerpo = nn.Sequential(…)</code></td><td>El «cuerpo» de la CNN de dígitos 8×8: dos bloques conv → ReLU → pooling y un <code>Flatten</code> al final. Aún no tiene capa lineal.</td></tr>
-        <tr data-lines="23-25"><td><code>with torch.no_grad(): n_feat = cuerpo(torch.zeros(1, 1, 8, 8)).shape[1]</code></td><td>Se pasa una imagen de ceros por el cuerpo (sin gradientes) y se lee el número de columnas, <code>.shape[1]</code>: ese es el <code>in_features</code> de la capa lineal.</td></tr>
-        <tr data-lines="26-27"><td><code>modelo = nn.Sequential(cuerpo, nn.Linear(n_feat, 10)) …</code></td><td>Se monta el modelo completo con el número descubierto y se prueba con un lote de 5 imágenes: la salida es (5, 10).</td></tr>
-        <tr data-lines="29-32"><td><code>perezoso = nn.Sequential(cuerpo, nn.LazyLinear(10)) …</code></td><td><code>LazyLinear(10)</code> solo pide las salidas. Antes del primer forward sus parámetros son del tipo <code>UninitializedParameter</code>; al pasar datos, deduce el <code>in_features</code> y se convierte en una <code>Linear</code> normal.</td></tr>
-        <tr data-lines="34-37"><td><code>gap = nn.Sequential(…AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(16, 10))</code></td><td>Otra red: una convolución con 16 filtros, el pooling global (un número por canal), el aplanado y una <code>Linear(16, 10)</code> cuyo tamaño no depende de la imagen.</td></tr>
-        <tr data-lines="38-39"><td><code>for lado in (8, 12, 20): …</code></td><td>Pasa imágenes de 8×8, 12×12 y 20×20 por la misma red: siempre sale (3, 10).</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>Flatten(): (4, 32, 4, 4) -&gt; (4, 512) (el lote se conserva)
-Flatten(start_dim=0): (2048,) &lt;- mezcla también el lote
-x.view(x.size(0), -1) igual que Flatten: True
-Linear(512, 10): (4, 10)
-Linear mal dimensionada: mat1 and mat2 shapes cannot be multiplied (4x512 and 100x10)
-in_features descubierto con un forward de prueba: 64
-salida del modelo: (5, 10)
-antes: UninitializedParameter
-después: Linear(in_features=64, out_features=10, bias=True)
-con AdaptiveAvgPool2d(1), imagen 8x8 -&gt; (3, 10)
-con AdaptiveAvgPool2d(1), imagen 12x12 -&gt; (3, 10)
-con AdaptiveAvgPool2d(1), imagen 20x20 -&gt; (3, 10)</pre>
-    <p>El aplanado respeta el lote: (4, 32, 4, 4) → (4, 512), y con <code>start_dim=0</code> se mezclan las imágenes en un único vector de 2.048. La capa mal dimensionada da el error clásico <code>mat1 and mat2 shapes cannot be multiplied (4x512 and 100x10)</code>: la primera pareja es lo que llega y la segunda lo que la capa esperaba. El forward de prueba descubre que el cuerpo deja 16·2·2 = 64 valores (8 → 4 → 2). <code>LazyLinear</code> pasa de <code>UninitializedParameter</code> a <code>Linear(in_features=64, out_features=10)</code>. Con el pooling global la misma red acepta imágenes de 8, 12 o 20 píxeles.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-7">
-  <header>
-    <h3>7 · Un «resumen» del modelo con hooks (formas y parámetros capa a capa)</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Escribir en diez líneas el equivalente de <code>model.summary()</code> de Keras con <code>register_forward_hook</code>, y comprobar con él las tres redes del módulo.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-
-
-def resumen(modelo, forma_entrada):
-    filas, ganchos = [], []
-
-    def anotar(modulo, entrada, salida):
-        n_par = sum(p.numel() for p in modulo.parameters(recurse=False))
-        filas.append((modulo.__class__.__name__, tuple(salida.shape), n_par))
-
-    for m in modelo.modules():
-        if len(list(m.children())) == 0:
-            ganchos.append(m.register_forward_hook(anotar))
-    modelo.eval()
-    with torch.no_grad():
-        modelo(torch.zeros(1, *forma_entrada))
-    for g in ganchos:
-        g.remove()
-    print(f"{'capa':&lt;12}{'forma de salida':&lt;22}{'parámetros':&gt;10}")
-    for nombre, forma, n in filas:
-        print(f"{nombre:&lt;12}{str(forma):&lt;22}{n:&gt;10d}")
-    print("total:", sum(p.numel() for p in modelo.parameters()), "\n")
-
-
-class CNN(nn.Module):
-    def __init__(self, out_1=16, out_2=32):
-        super().__init__()
-        self.cnn1 = nn.Conv2d(in_channels=1, out_channels=out_1, kernel_size=5, padding=2)
-        self.maxpool1 = nn.MaxPool2d(kernel_size=2)
-        self.cnn2 = nn.Conv2d(in_channels=out_1, out_channels=out_2, kernel_size=5, stride=1, padding=2)
-        self.maxpool2 = nn.MaxPool2d(kernel_size=2)
-        self.fc1 = nn.Linear(out_2 * 4 * 4, 10)
-
-    def forward(self, x):
-        x = self.maxpool1(torch.relu(self.cnn1(x)))
-        x = self.maxpool2(torch.relu(self.cnn2(x)))
-        x = x.view(x.size(0), -1)
-        return self.fc1(x)
-
-
-print("--- CNN del laboratorio (imágenes 16x16) ---")
-resumen(CNN(), (1, 16, 16))
-
-print("--- CNN pequeña para dígitos 8x8 ---")
-digitos = nn.Sequential(
-    nn.Conv2d(1, 8, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Conv2d(8, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Flatten(), nn.Linear(64, 10),
-)
-resumen(digitos, (1, 8, 8))
-
-print("--- Red de papel: póster RGB de 100x100, tres clases ---")
-papel = nn.Sequential(
-    nn.Conv2d(3, 16, 3), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Conv2d(16, 32, 3), nn.ReLU(), nn.MaxPool2d(2),
-    nn.Flatten(), nn.Linear(23 * 23 * 32, 100), nn.ReLU(), nn.Linear(100, 3),
-)
-resumen(papel, (3, 100, 100))</code></pre>
-  <details class="linea-a-linea">
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import …</code></td><td><code>torch</code> y <code>torch.nn</code>.</td></tr>
-        <tr data-lines="5-6"><td><code>def resumen(modelo, forma_entrada): filas, ganchos = [], []</code></td><td>Función que recibe el modelo y la forma de UNA imagen, sin lote, por ejemplo (1, 16, 16). <code>filas</code> guardará una fila por capa y <code>ganchos</code> los hooks registrados para poder quitarlos después.</td></tr>
-        <tr data-lines="8-10"><td><code>def anotar(modulo, entrada, salida): …</code></td><td>El hook. PyTorch lo llama con tres argumentos cada vez que un módulo termina su <code>forward</code>: el módulo, su entrada y su salida. Guarda el nombre de la clase, la forma de la salida y el número de parámetros <em>propios</em> del módulo (<code>recurse=False</code>).</td></tr>
-        <tr data-lines="12-14"><td><code>for m in modelo.modules(): if len(list(m.children())) == 0: …</code></td><td>Recorre todos los módulos; solo a los «hoja» (los que no contienen otros módulos) se les registra el hook con <code>register_forward_hook</code>, que devuelve un identificador para borrarlo.</td></tr>
-        <tr data-lines="15-17"><td><code>modelo.eval() ; with torch.no_grad(): modelo(torch.zeros(1, *forma_entrada))</code></td><td>Pasa una imagen de ceros por el modelo: al hacerlo, cada capa hoja dispara su hook. El <code>*</code> desempaqueta la forma: <code>(1, *(1, 16, 16))</code> es <code>(1, 1, 16, 16)</code>.</td></tr>
-        <tr data-lines="18-19"><td><code>for g in ganchos: g.remove()</code></td><td>Quita los hooks para no dejar basura en el modelo.</td></tr>
-        <tr data-lines="20-23"><td><code>print(…)</code></td><td>Imprime la cabecera con anchos fijos (<code>:&lt;12</code> alinea a la izquierda, <code>:&gt;10d</code> a la derecha), una fila por capa y el total de parámetros.</td></tr>
-        <tr data-lines="26-33"><td><code>class CNN(nn.Module): __init__ …</code></td><td>La CNN del laboratorio: dos convoluciones de 5×5 con padding 2, dos <code>MaxPool2d(2)</code> y una capa lineal de 32·4·4 entradas y 10 salidas.</td></tr>
-        <tr data-lines="35-39"><td><code>def forward(self, x): …</code></td><td>Conv → <code>torch.relu</code> → pooling, dos veces; <code>x.view(x.size(0), -1)</code> aplana; y <code>fc1</code> da los 10 logits. El ReLU es una función, no un módulo: por eso no aparecerá en el resumen.</td></tr>
-        <tr data-lines="42-43"><td><code>print(…) ; resumen(CNN(), (1, 16, 16))</code></td><td>Resumen de la CNN del laboratorio con imágenes 1×16×16.</td></tr>
-        <tr data-lines="45-51"><td><code>digitos = nn.Sequential(…) ; resumen(digitos, (1, 8, 8))</code></td><td>Una CNN pequeña para dígitos de 8×8, escrita con <code>nn.Sequential</code>: aquí los ReLU y el <code>Flatten</code> sí son módulos y salen en la tabla.</td></tr>
-        <tr data-lines="53-59"><td><code>papel = nn.Sequential(…) ; resumen(papel, (3, 100, 100))</code></td><td>La red de «papel» para pósters RGB de 100×100 y tres clases: <code>23 * 23 * 32</code> es la cuenta a mano del tamaño aplanado.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>--- CNN del laboratorio (imágenes 16x16) ---
-capa        forma de salida       parámetros
-Conv2d      (1, 16, 16, 16)              416
-MaxPool2d   (1, 16, 8, 8)                  0
-Conv2d      (1, 32, 8, 8)              12832
-MaxPool2d   (1, 32, 4, 4)                  0
-Linear      (1, 10)                     5130
-total: 18378 
-
---- CNN pequeña para dígitos 8x8 ---
-capa        forma de salida       parámetros
-Conv2d      (1, 8, 8, 8)                  80
-ReLU        (1, 8, 8, 8)                   0
-MaxPool2d   (1, 8, 4, 4)                   0
-Conv2d      (1, 16, 4, 4)               1168
-ReLU        (1, 16, 4, 4)                  0
-MaxPool2d   (1, 16, 2, 2)                  0
-Flatten     (1, 64)                        0
-Linear      (1, 10)                      650
-total: 1898 
-
---- Red de papel: póster RGB de 100x100, tres clases ---
-capa        forma de salida       parámetros
-Conv2d      (1, 16, 98, 98)              448
-ReLU        (1, 16, 98, 98)                0
-MaxPool2d   (1, 16, 49, 49)                0
-Conv2d      (1, 32, 47, 47)             4640
-ReLU        (1, 32, 47, 47)                0
-MaxPool2d   (1, 32, 23, 23)                0
-Flatten     (1, 16928)                     0
-Linear      (1, 100)                 1692900
-ReLU        (1, 100)                       0
-Linear      (1, 3)                       303
-total: 1698291 </pre>
-    <p>La tabla de la red del laboratorio reproduce la cuenta a mano: 416, 12.832 y 5.130 parámetros, total 18.378, con las formas (1, 16, 16, 16) → (1, 16, 8, 8) → (1, 32, 8, 8) → (1, 32, 4, 4) → (1, 10). No salen los ReLU ni el aplanado porque la clase usa <code>torch.relu</code> y <code>view</code>. En la CNN de dígitos sí aparecen y suman 1.898 (80 + 1.168 + 650). En la de papel, 448 + 4.640 + 1.692.900 + 303 = 1.698.291, y las formas (98, 49, 47, 23) coinciden con la fórmula: el aplanado es 16.928 = 32·23·23.</p>
-  </div>
-</article>
+<a class="lab-card" href="laboratorio.html#paso-6"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 6 · Una CNN de una capa hecha con NumPy: seguir la forma, aplanar y contar parámetros, también los de la red del laboratorio. Pulsas ▶ y se ejecuta en tu navegador. <code>nn.Flatten</code>, <code>LazyLinear</code>, <code>AdaptiveAvgPool2d</code> y el «resumen» con hooks están en el paso 10: ábrelo en Colab para ejecutarlo.</span></span></a>
 </section>
-
 
 </div>
 </main>
