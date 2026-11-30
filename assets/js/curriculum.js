@@ -517,7 +517,8 @@ window.CURRICULUM = {
             {"n": 5, "slug": "leccion-5", "title": "Candado al cuerpo, cabeza nueva y, si hace falta, afinar despacio", "blurb": "Congelar, sustituir fc y optimizar solo la cabeza, en ese orden; luego afinar layer4 con un learning rate 10 veces menor.", "min": 2},
             {"n": 6, "slug": "leccion-6", "title": "Congelar los pesos no congela la BatchNorm", "blurb": "running_mean pasa de 0 a 0,3, 0,57, 0,813… sin que cambie ningún parámetro. Ponerla en eval() o dejarla adaptarse.", "min": 2},
             {"n": 7, "slug": "leccion-7", "title": "Todo en la misma sala y guardado con su nombre: .to() y state_dict", "blurb": ".to() mueve el módulo pero copia el tensor; state_dict guarda los números con nombre y size mismatch falla aunque pongas strict=False.", "min": 3},
-            {"n": 8, "slug": "leccion-8", "title": "Mide antes de creértelo: con dígitos, el preentrenado no siempre gana", "blurb": "Seis métodos, cinco semillas y una regresión logística que gana con 1 o 2 imágenes por cifra. La receta y la chuleta de errores.", "min": 3}
+            {"n": 8, "slug": "leccion-8", "title": "Mide antes de creértelo: con dígitos, el preentrenado no siempre gana", "blurb": "Seis métodos, cinco semillas y una regresión logística que gana con 1 o 2 imágenes por cifra. La receta y la chuleta de errores.", "min": 3},
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿De qué género es esta carátula? Reutilizar una red ya entrenada, a mano y con TorchVision", "blurb": "Cuentas de la ResNet-18, preprocesado, BatchNorm, congelar y afinar una red y un experimento con semillas, con NumPy; al final, TorchVision y una mini-ResNet. Se ejecuta en tu navegador y, la parte de PyTorch, en Colab.", "min": 75}
           ]
         }
       ]

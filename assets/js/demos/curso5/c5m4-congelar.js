@@ -43,7 +43,9 @@ Lab.register("curso5/c5m4-congelar", function (root, api) {
     var ya = y0 + bh + 18, xe = 4 + cw * e + 3 + bw / 2;
     D.arrow(ctx, w - 10, ya, xe, ya, C.terracota, 2.2);
     D.line(ctx, 8, ya, xe, ya, C.line, 1, [3, 4]);
-    D.text(ctx, e === 0 ? "backward llega hasta el principio" : "backward se detiene aquí", Math.max(10, xe - 4), ya + 15, { size: fs, color: C.terracotaInk, align: e === 0 ? "left" : "center", weight: 600 });
+    // en pantallas estrechas, si la flecha acaba en la mitad derecha, el rótulo se alinea al borde para que no se corte
+    var derecha = e > 0 && xe > w * 0.55;
+    D.text(ctx, e === 0 ? "backward llega hasta el principio" : "backward se detiene aquí", e === 0 ? 10 : (derecha ? w - 6 : Math.max(10, xe - 4)), ya + 15, { size: fs, color: C.terracotaInk, align: e === 0 ? "left" : (derecha ? "right" : "center"), weight: 600 });
     if (e > 0) D.text(ctx, "sin gradiente", 10, ya - 6, { size: fs - 1, color: C.muted });
   }
   view.draw(draw);

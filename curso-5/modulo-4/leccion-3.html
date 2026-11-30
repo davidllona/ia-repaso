@@ -21,29 +21,42 @@
       <p class="eyebrow">Curso 5 · Módulo 4 · Lección 3 de 8</p>
       <h1>La red solo entiende carátulas preparadas como las de ImageNet</h1>
       <p class="lead">Un crítico que siempre vio películas en pantalla de cine desbarra con un vídeo vertical del móvil. La red igual: espera imágenes de 224×224 con los píxeles en una escala muy concreta.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-4.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-4.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Le pasas a una ResNet preentrenada los píxeles tal cual, de 0 a 255, sin normalizar. ¿Da error o da predicciones peores?<span class="hint"></span></summary>
+  <summary>Le pasas a una red preentrenada los píxeles tal cual, de 0 a 255, sin prepararlos. ¿Da error o da predicciones peores?<span class="hint"></span></summary>
   <div>
-    <p><strong>Predicciones peores, sin ningún error.</strong> La red recibe números en una escala que nunca vio y sus pesos dejan de funcionar bien. En el <a href="leccion-8.html#frag-17">fragmento 17</a> el acierto cae del 100 % al 50 % solo por olvidar el preprocesado.</p>
+    <p><strong>Predicciones peores, sin ningún error.</strong> La red recibe números en una escala que nunca vio y sus pesos dejan de funcionar bien. En el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> el acierto cae del 100 % al 50 % solo por olvidar este paso.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Cuatro pasos, siempre los mismos</h2>
+<h2 id="por-que">1 · La red aprendió con fotos preparadas</h2>
+<p>Una imagen es una tabla de <strong>píxeles</strong>. Cada píxel tiene 3 números de 0 a 255: rojo, verde y azul.</p>
+<p>La red se entrenó con todas las fotos del mismo tamaño y con esos números pasados a una escala concreta. Si le das otra cosa, sus pesos reciben números que nunca vieron. No hay error: solo acierta menos.</p>
+<p>El <strong>preprocesado</strong> es preparar tu carátula igual que se prepararon las fotos de ImageNet. Son cuatro pasos, siempre en este orden:</p>
 <ul class="flow">
   <li class="a">Resize(256)<small>lado corto a 256</small></li>
   <li class="b">CenterCrop(224)<small>cuadrado del centro</small></li>
-  <li class="c">ToTensor<small>(3, 224, 224), de 0–255 a 0–1</small></li>
-  <li class="d">Normalize<small>(x − μ) / σ por canal</small></li>
+  <li class="c">ToTensor<small>de 0–255 a 0–1</small></li>
+  <li class="d">Normalize<small>centrar en 0</small></li>
 </ul>
-<p>Los dos primeros pasos dejan la imagen al tamaño con que se entrenó la red, sin deformarla. <code>ToTensor</code> la convierte en números de 0 a 1 con los canales primero. <code>Normalize</code> resta a cada canal su media en ImageNet, \( \mu = (0{,}485;\ 0{,}456;\ 0{,}406) \), y divide entre su desviación, \( \sigma = (0{,}229;\ 0{,}224;\ 0{,}225) \). Así los valores quedan centrados en 0, la escala en la que los pesos aprendieron.</p>
-<p>No copies esos números de memoria: <code>ResNet18_Weights.DEFAULT.transforms()</code> devuelve el preprocesado exacto de esos pesos. Y para entrenar puedes añadir <strong>aumento de datos</strong> (recortes y reflejos al azar), pero solo al entrenar; el <code>Normalize</code> no cambia nunca.</p>
+</section>
+
+<section>
+<h2 id="idea">2 · El tamaño: encoger y recortar el centro</h2>
+<p><code>Resize(256)</code> encoge la imagen hasta que su lado corto mide 256, sin deformarla. <code>CenterCrop(224)</code> recorta un cuadrado de 224×224 del centro: el tamaño con el que se entrenó la red.</p>
+<div class="anim-pasos" data-titulo="Un fotograma de 400×300 hasta la red">
+  <div class="paso"><p><strong>1.</strong> El fotograma mide 400 de ancho y 300 de alto. Su lado corto es 300.</p><span class="grande">400 × 300</span></div>
+  <div class="paso"><p><strong>2.</strong> <code>Resize(256)</code>: el 300 pasa a 256 y el ancho se escala igual, 400 · 256/300.</p><span class="grande">≈ 341 × 256</span></div>
+  <div class="paso"><p><strong>3.</strong> <code>CenterCrop(224)</code>: se queda el centro. Los laterales se pierden.</p><span class="grande">224 × 224</span></div>
+  <div class="paso"><p><strong>4.</strong> <code>ToTensor</code> pone los canales primero: 3 tablas de 224×224.</p><span class="grande">forma (3, 224, 224)</span></div>
+  <div class="paso"><p><strong>5.</strong> Para la red se añade el tamaño del lote delante: aquí, 1 carátula.</p><span class="grande">(1, 3, 224, 224)</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m4-normalizar" data-titulo="Resize, CenterCrop y Normalize sobre tu fotograma y tu píxel">
@@ -52,25 +65,55 @@
 </figure>
 
 <section>
-<h2 id="con-numeros">Con números: un píxel de <em>El Rey León</em></h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico</span>
-  <p>Un píxel naranja del atardecer, con valores (200, 100, 50) sobre 255:</p>
-  <ol class="pasos">
-    <li><code>ToTensor</code>: 200/255 = 0,7843; 100/255 = 0,3922; 50/255 = 0,1961.</li>
-    <li>Rojo: (0,7843 − 0,485) / 0,229 = <strong>1,307</strong>.</li>
-    <li>Verde: (0,3922 − 0,456) / 0,224 = <strong>−0,285</strong>. Azul: (0,1961 − 0,406) / 0,225 = <strong>−0,933</strong>.</li>
-    <li>Un fotograma de 400×300: <code>Resize(256)</code> lo deja en ≈ 341×256 y <code>CenterCrop(224)</code> recorta el centro a 224×224.</li>
-  </ol>
+<h2 id="con-numeros">3 · Los valores: dividir y centrar en 0</h2>
+<p><code>ToTensor</code> divide cada número entre 255: quedan de 0 a 1. <code>Normalize</code> le resta a cada canal su <strong>media</strong> en ImageNet (μ) y lo divide entre su <strong>desviación</strong> (σ), cuánto suelen separarse los valores de la media. Las de ImageNet son μ = (0,485; 0,456; 0,406) y σ = (0,229; 0,224; 0,225).</p>
+<div class="anim-pasos" data-titulo="Un píxel naranja de El Rey León, paso a paso">
+  <div class="paso"><p><strong>1.</strong> El píxel del atardecer vale (200, 100, 50) sobre 255.</p><span class="grande">(200, 100, 50)</span></div>
+  <div class="paso"><p><strong>2.</strong> <code>ToTensor</code> divide entre 255.</p><span class="grande">(0,7843; 0,3922; 0,1961)</span></div>
+  <div class="paso"><p><strong>3.</strong> Rojo: resta su media y divide entre su desviación.</p><span class="grande">(0,7843 − 0,485) / 0,229 = 1,307</span></div>
+  <div class="paso"><p><strong>4.</strong> Verde y azul, igual.</p><span class="grande">−0,285 y −0,933</span></div>
+  <div class="paso"><p><strong>5.</strong> Centrado en 0: la escala en la que la red aprendió.</p><span class="grande">(1,307; −0,285; −0,933)</span></div>
+</div>
+<div class="callout regla">
+  <span class="lbl">Regla fácil</span>
+  <p>No copies esos números de memoria. <code>ResNet18_Weights.DEFAULT.transforms()</code> te da el preprocesado exacto de esos pesos. Y si la carátula es en gris o tiene transparencia, conviértela antes a RGB, 3 canales.</p>
 </div>
 </section>
 
+<section>
+<h2 id="aumento">4 · Aumento de datos: solo al entrenar</h2>
+<p>El <strong>aumento de datos</strong> crea variantes de cada carátula para que la red no se las aprenda de memoria. <code>RandomResizedCrop</code> recorta un trozo al azar; <code>RandomHorizontalFlip</code> la refleja como en un espejo, a veces.</p>
+<table>
+  <thead><tr><th>Al entrenar</th><th>Al validar y predecir</th></tr></thead>
+  <tbody>
+    <tr><td>Recorte y reflejo al azar</td><td><code>Resize</code> + <code>CenterCrop</code></td></tr>
+    <tr><td><code>ToTensor</code> + <code>Normalize</code></td><td><code>ToTensor</code> + <code>Normalize</code></td></tr>
+  </tbody>
+</table>
+<p>Lo que nunca cambia es el <code>Normalize</code>.</p>
+</section>
+
 <details class="predice">
-  <summary>Validas el modelo con <code>RandomResizedCrop</code> y <code>RandomHorizontalFlip</code> activados. ¿Qué vas a notar?<span class="hint"></span></summary>
+  <summary>Validas el modelo con el recorte y el reflejo al azar activados. ¿Qué vas a notar?<span class="hint"></span></summary>
   <div>
-    <p><strong>Que la métrica de validación oscila sin que el modelo haya cambiado:</strong> cada vez ve un recorte distinto de la misma carátula. El aumento aleatorio es solo para entrenar; en validación y en producción, <code>Resize</code> + <code>CenterCrop</code>.</p>
+    <p><strong>Que la nota de validación cambia sin que el modelo haya cambiado:</strong> cada vez ve un recorte distinto de la misma carátula. El aumento al azar es solo para entrenar; para validar y predecir, <code>Resize</code> + <code>CenterCrop</code>.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Píxel</dt><dd>Un punto de la imagen: 3 números de 0 a 255. <em>(200, 100, 50).</em></dd></div>
+  <div><dt>Preprocesado</dt><dd>Preparar la imagen como las del entrenamiento de la red.</dd></div>
+  <div><dt>Resize(256)</dt><dd>Lado corto a 256, sin deformar. <em>400×300 → 341×256.</em></dd></div>
+  <div><dt>CenterCrop(224)</dt><dd>Recorta el cuadrado central de 224×224.</dd></div>
+  <div><dt>ToTensor</dt><dd>Pasa a tensor (3, 224, 224) y divide entre 255.</dd></div>
+  <div><dt>Normalize</dt><dd>(valor − media) / desviación, por canal. <em>Rojo 200 → 1,307.</em></dd></div>
+  <div><dt>Media y desviación</dt><dd>Las de ImageNet: (0,485; 0,456; 0,406) y (0,229; 0,224; 0,225).</dd></div>
+  <div><dt>weights.transforms()</dt><dd>Te da el preprocesado exacto de esos pesos.</dd></div>
+  <div><dt>Aumento de datos</dt><dd>Variantes al azar (recortes, reflejos), solo al entrenar.</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -87,7 +130,7 @@
  "titulo": "¿Lo tienes?",
  "preguntas": [
   {
-   "q": "Un píxel naranja de un fotograma tiene el canal rojo en 200 (sobre 255). Con el preprocesado de ImageNet (media 0,485 y desviación 0,229 en rojo), ¿qué valor entra en la red?",
+   "q": "Un píxel naranja tiene el rojo en 200 (sobre 255). Con la media 0,485 y la desviación 0,229 del rojo en ImageNet, ¿qué valor entra en la red?",
    "opciones": [
     "Aproximadamente 1,307",
     "0,784, porque solo se divide entre 255",
@@ -95,17 +138,17 @@
     "200, porque la red recibe valores de 0 a 255"
    ],
    "correcta": 0,
-   "porque": "<code>ToTensor</code> da 200/255 = 0,7843 y <code>Normalize</code> calcula (0,7843 − 0,485)/0,229 ≈ 1,307. El 0,784 se quedaría a mitad de camino (sin normalizar); −0,285 es el valor del canal <em>verde</em> del mismo píxel de ejemplo; y 200 es la escala de la imagen original, que la red nunca vio al entrenarse."
+   "porque": "<code>ToTensor</code> da 200/255 = 0,7843 y <code>Normalize</code> calcula (0,7843 − 0,485)/0,229 ≈ 1,307. El 0,784 se queda a mitad de camino (sin normalizar); −0,285 es el <em>verde</em> del mismo píxel; y 200 es la escala de la imagen original, que la red nunca vio."
   },
   {
-   "q": "Tu carátula es un PNG con canal alfa (RGBA, 4 canales). ¿Qué haces antes de transformarla?",
+   "q": "Tu carátula es un PNG con transparencia (RGBA, 4 canales). ¿Qué haces antes de prepararla?",
    "opciones": [
     "Nada, <code>Normalize</code> acepta cualquier número de canales",
     "Quitar el <code>ToTensor</code>",
-    "Convertirla con <code>foto.convert(\"RGB\")</code>"
+    "Convertirla a 3 canales con <code>foto.convert(\"RGB\")</code>"
    ],
    "correcta": 2,
-   "porque": "<code>Normalize</code> trae media y desviación para 3 canales. Una imagen en gris o RGBA falla; se arregla convirtiéndola a RGB antes de aplicar el preprocesado."
+   "porque": "<code>Normalize</code> trae media y desviación para 3 canales. Una imagen en gris o con transparencia falla; se arregla convirtiéndola a RGB antes."
   },
   {
    "q": "Un fotograma de 400×300 (ancho × alto) pasa por <code>Resize(256)</code>. ¿Qué tamaño tiene?",
@@ -129,7 +172,7 @@
 
 <p class="pregunta">¿Por qué no puedo pasarle a la red una carátula o un fotograma tal cual, y qué hacen exactamente <code>Resize</code>, <code>CenterCrop</code> y <code>Normalize</code>?</p>
 
-<p>Una red preentrenada se entrenó viendo imágenes de una forma muy concreta: todas del mismo tamaño y con los valores de los píxeles en una escala determinada, como un crítico que solo ha visto películas en pantalla de cine, con el mismo formato y el mismo brillo. Si le das un vídeo vertical del móvil con otro brillo, desbarra. Si le das imágenes preparadas de otra forma, recibe números que nunca vio y rinde peor (lo mediremos en el <a href="leccion-8.html#frag-17">fragmento 17</a>: pasa del 100 % al 50 %). El preprocesado de ImageNet tiene cuatro pasos:</p>
+<p>Una red preentrenada se entrenó viendo imágenes de una forma muy concreta: todas del mismo tamaño y con los valores de los píxeles en una escala determinada, como un crítico que solo ha visto películas en pantalla de cine, con el mismo formato y el mismo brillo. Si le das un vídeo vertical del móvil con otro brillo, desbarra. Si le das imágenes preparadas de otra forma, recibe números que nunca vio y rinde peor (lo medimos en el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>: pasa del 100 % al 50 %). El preprocesado de ImageNet tiene cuatro pasos:</p>
 
 <ol class="pasos">
   <li><strong><code>Resize(256)</code></strong>: redimensiona de modo que el <em>lado corto</em> mida 256 píxeles, sin deformar (el lado largo se escala con la misma proporción).</li>
@@ -151,7 +194,7 @@
     <li>Verde: \( (0{,}3922-0{,}456)/0{,}224 = \) <strong>−0,285</strong>.</li>
     <li>Azul: \( (0{,}1961-0{,}406)/0{,}225 = \) <strong>−0,933</strong>.</li>
   </ol>
-  <p>Son exactamente los tres números que da el <a href="#frag-4">fragmento 4</a>. Y para la geometría: un fotograma de 400×300 (ancho×alto) tiene lado corto 300; <code>Resize(256)</code> la deja en \( 400\cdot256/300 \approx 341 \) de ancho por 256 de alto; <code>CenterCrop(224)</code> recorta el centro a 224×224.</p>
+  <p>Son exactamente los tres números que da el <a href="laboratorio.html#paso-3">paso 3 del laboratorio</a>. Y para la geometría: un fotograma de 400×300 (ancho×alto) tiene lado corto 300; <code>Resize(256)</code> la deja en \( 400\cdot256/300 \approx 341 \) de ancho por 256 de alto; <code>CenterCrop(224)</code> recorta el centro a 224×224.</p>
 </div>
 
 <div class="callout recuerda">
@@ -162,7 +205,7 @@
 
 <div class="callout regla">
   <span class="lbl">Regla fácil</span>
-  <p>No copies los números de memoria: usa <code>weights.transforms()</code> (por ejemplo <code>ResNet18_Weights.DEFAULT.transforms()</code>), que devuelve el preprocesado exacto de <em>esos</em> pesos. Se aplica a una imagen PIL (<code>preproceso(foto)</code>) y da el tensor listo. El <a href="#frag-4">fragmento 4</a> comprueba que el preprocesado hecho a mano coincide con el oficial.</p>
+  <p>No copies los números de memoria: usa <code>weights.transforms()</code> (por ejemplo <code>ResNet18_Weights.DEFAULT.transforms()</code>), que devuelve el preprocesado exacto de <em>esos</em> pesos. Se aplica a una imagen PIL (<code>preproceso(foto)</code>) y da el tensor listo. El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> comprueba que el preprocesado hecho a mano coincide con el oficial.</p>
 </div>
 
 <h3>Preprocesado de entrenamiento y de validación: no son el mismo</h3>
@@ -176,114 +219,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-4">
-      <header>
-        <h3>4 · El preprocesado de ImageNet paso a paso: Resize, CenterCrop, ToTensor y Normalize</h3>
-        <p class="para-que"><strong>Para qué sirve</strong> Construir con <code>torchvision.transforms</code> el mismo preprocesado que esperan las redes preentrenadas, verificar a mano el resultado de <code>Normalize</code> en un píxel y comprobar que coincide con <code>weights.transforms()</code>, que lo trae ya hecho.</p>
-      </header>
-      <pre class="code"><code>import numpy as np
-import torch
-from PIL import Image
-from torchvision import transforms as T
-from torchvision.models import ResNet18_Weights
-
-foto = Image.new("RGB", (400, 300), (200, 100, 50))
-print(foto.size, foto.mode)
-
-MEDIA = [0.485, 0.456, 0.406]
-STD = [0.229, 0.224, 0.225]
-preproceso = T.Compose([
-    T.Resize(256),
-    T.CenterCrop(224),
-    T.ToTensor(),
-    T.Normalize(mean=MEDIA, std=STD),
-])
-x = preproceso(foto)
-print(x.shape, x.dtype)
-print("píxel (0,0) por canal:", [round(v, 4) for v in x[:, 0, 0].tolist()])
-
-for canal, v in enumerate([200, 100, 50]):
-    print(canal, round((v / 255 - MEDIA[canal]) / STD[canal], 4))
-
-rng = np.random.default_rng(0)
-ruido = Image.fromarray(rng.integers(0, 256, size=(300, 400, 3), dtype=np.uint8))
-oficial = ResNet18_Weights.DEFAULT.transforms()
-print("igual que weights.transforms():", torch.allclose(preproceso(ruido), oficial(ruido), atol=1e-5))
-
-print(ruido.size, T.Resize(256)(ruido).size, T.CenterCrop(224)(T.Resize(256)(ruido)).size)
-lote = x.unsqueeze(0)
-print(lote.shape)
-
-entrenamiento = T.Compose([
-    T.RandomResizedCrop(224),
-    T.RandomHorizontalFlip(),
-    T.ToTensor(),
-    T.Normalize(mean=MEDIA, std=STD),
-])
-torch.manual_seed(0)
-print(entrenamiento(ruido).shape, entrenamiento(ruido).std().item() &gt; 0.5)</code></pre>
-      <details class="linea-a-linea" open>
-        <summary>Línea por línea</summary>
-        <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-        <table class="lineas">
-          <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-          <tbody>
-        <tr data-lines="1"><td><code>import numpy as np</code></td><td>NumPy, para fabricar una imagen aleatoria.</td></tr>
-        <tr data-lines="2"><td><code>import torch</code></td><td>PyTorch.</td></tr>
-        <tr data-lines="3"><td><code>from PIL import Image</code></td><td>Pillow, la librería de imágenes que usa TorchVision para abrir fotos (<code>Image.open</code>).</td></tr>
-        <tr data-lines="4"><td><code>from torchvision import transforms as T</code></td><td>El módulo de transformaciones, con el alias habitual <code>T</code>.</td></tr>
-        <tr data-lines="5"><td><code>from torchvision.models import ResNet18_Weights</code></td><td>Los pesos, para leer su preprocesado oficial.</td></tr>
-        <tr data-lines="7"><td><code>foto = Image.new("RGB", (400, 300), (200, 100, 50))</code></td><td>Una «foto» de color uniforme (rojo 200, verde 100, azul 50), de <strong>400 de ancho por 300 de alto</strong>. Con un color uniforme el resultado se puede comprobar a mano.</td></tr>
-        <tr data-lines="8"><td><code>print(foto.size, foto.mode)</code></td><td>Pillow da el tamaño como (ancho, alto) y el modo de color <code>RGB</code>.</td></tr>
-        <tr data-lines="10"><td><code>MEDIA = [0.485, 0.456, 0.406]</code></td><td>La media de cada canal (rojo, verde, azul) calculada sobre todo ImageNet, con los píxeles escalados a 0–1.</td></tr>
-        <tr data-lines="11"><td><code>STD = [0.229, 0.224, 0.225]</code></td><td>La desviación típica de cada canal en ImageNet.</td></tr>
-        <tr data-lines="12"><td><code>preproceso = T.Compose([</code></td><td><code>Compose</code> encadena transformaciones: la salida de cada una es la entrada de la siguiente.</td></tr>
-        <tr data-lines="13"><td><code>T.Resize(256),</code></td><td>Cambia el tamaño para que el lado <strong>más corto</strong> mida 256 píxeles, conservando la proporción.</td></tr>
-        <tr data-lines="14"><td><code>T.CenterCrop(224),</code></td><td>Recorta un cuadrado de 224×224 del centro. La red espera exactamente ese tamaño.</td></tr>
-        <tr data-lines="15"><td><code>T.ToTensor(),</code></td><td>Convierte la imagen de Pillow (alto×ancho×canales, enteros 0–255) en un tensor <code>float32</code> de forma (canales, alto, ancho) con valores de 0 a 1 (divide entre 255).</td></tr>
-        <tr data-lines="16"><td><code>T.Normalize(mean=MEDIA, std=STD),</code></td><td>A cada canal le resta su media y lo divide por su desviación: \( (v - \text{media})/\text{std} \).</td></tr>
-        <tr data-lines="17"><td><code>])</code></td><td>Cierra la lista de transformaciones.</td></tr>
-        <tr data-lines="18"><td><code>x = preproceso(foto)</code></td><td>Aplica toda la cadena a la foto.</td></tr>
-        <tr data-lines="19"><td><code>print(x.shape, x.dtype)</code></td><td>Un tensor de 3 canales de 224×224 en <code>float32</code>.</td></tr>
-        <tr data-lines="20"><td><code>print("píxel (0,0) por canal:", [round(v, 4) for v in x[:, 0, 0].tolist()])</code></td><td>Valor del píxel de la esquina superior izquierda en los tres canales, redondeado.</td></tr>
-        <tr data-lines="22"><td><code>for canal, v in enumerate([200, 100, 50]):</code></td><td>Recorre los tres valores originales con su número de canal.</td></tr>
-        <tr data-lines="23"><td><code>print(canal, round((v / 255 - MEDIA[canal]) / STD[canal], 4))</code></td><td>La cuenta a mano: dividir entre 255, restar la media del canal y dividir por su desviación.</td></tr>
-        <tr data-lines="25"><td><code>rng = np.random.default_rng(0)</code></td><td>Generador aleatorio con semilla.</td></tr>
-        <tr data-lines="26"><td><code>ruido = Image.fromarray(rng.integers(0, 256, size=(300, 400, 3), dtype=np.uint8))</code></td><td>Una imagen de ruido de 300 de alto por 400 de ancho (matriz de enteros de 0 a 255 de 8 bits) convertida en imagen de Pillow.</td></tr>
-        <tr data-lines="27"><td><code>oficial = ResNet18_Weights.DEFAULT.transforms()</code></td><td>El preprocesado oficial de esos pesos, ya construido por TorchVision.</td></tr>
-        <tr data-lines="28"><td><code>print("igual que weights.transforms():", torch.allclose(preproceso(ruido), oficial(ruido), atol=1e-5))</code></td><td>Aplica los dos preprocesados a la misma imagen y comprueba que dan el mismo tensor.</td></tr>
-        <tr data-lines="30"><td><code>print(ruido.size, T.Resize(256)(ruido).size, T.CenterCrop(224)(T.Resize(256)(ruido)).size)</code></td><td>Cómo cambia el tamaño en cada paso: original, tras <code>Resize</code> y tras <code>CenterCrop</code>.</td></tr>
-        <tr data-lines="31"><td><code>lote = x.unsqueeze(0)</code></td><td>Añade un eje delante: la red espera un <em>lote</em> de imágenes, aunque sea de una sola.</td></tr>
-        <tr data-lines="32"><td><code>print(lote.shape)</code></td><td>Forma final (lote, canales, alto, ancho).</td></tr>
-        <tr data-lines="34"><td><code>entrenamiento = T.Compose([</code></td><td>Preprocesado <em>de entrenamiento</em>, que añade aumento de datos antes de la misma conversión y normalización.</td></tr>
-        <tr data-lines="35"><td><code>T.RandomResizedCrop(224),</code></td><td>Recorta una región al azar (de tamaño y proporción variables) y la reescala a 224×224: la red nunca ve dos veces exactamente la misma imagen.</td></tr>
-        <tr data-lines="36"><td><code>T.RandomHorizontalFlip(),</code></td><td>Con probabilidad 0,5 refleja la imagen como en un espejo (válido para fotos de objetos; no para dígitos ni texto).</td></tr>
-        <tr data-lines="37"><td><code>T.ToTensor(),</code></td><td>Igual que antes.</td></tr>
-        <tr data-lines="38"><td><code>T.Normalize(mean=MEDIA, std=STD),</code></td><td>Igual que antes: el mismo Normalize en entrenamiento y en validación.</td></tr>
-        <tr data-lines="39"><td><code>])</code></td><td>Cierra la lista.</td></tr>
-        <tr data-lines="40"><td><code>torch.manual_seed(0)</code></td><td>Semilla, para que el azar del recorte sea reproducible.</td></tr>
-        <tr data-lines="41"><td><code>print(entrenamiento(ruido).shape, entrenamiento(ruido).std().item() &gt; 0.5)</code></td><td>Aplica el preprocesado aleatorio a la imagen de ruido: sale de 3×224×224 igual que el otro, aunque cada llamada daría una versión distinta. La segunda cifra solo comprueba que el tensor no es constante.</td></tr>
-          </tbody>
-        </table>
-      </details>
-      <div class="salida">
-        <strong>Salida esperada</strong>
-    <pre>(400, 300) RGB
-torch.Size([3, 224, 224]) torch.float32
-píxel (0,0) por canal: [1.307, -0.285, -0.933]
-0 1.307
-1 -0.285
-2 -0.933
-igual que weights.transforms(): True
-(400, 300) (341, 256) (224, 224)
-torch.Size([1, 3, 224, 224])
-torch.Size([3, 224, 224]) True</pre>
-        <p>La foto de 400×300 pasa a 341×256 con <code>Resize(256)</code> (el lado corto, 300, se reduce a 256 y el largo se escala con la misma proporción: \( 400\cdot256/300 \approx 341 \)) y a 224×224 con <code>CenterCrop</code>. El píxel (0,0) vale <strong>1,307, −0,285 y −0,933</strong> y las cuentas a mano dan exactamente los mismos tres números: por ejemplo, para el rojo, \( (200/255 - 0{,}485)/0{,}229 = (0{,}7843 - 0{,}485)/0{,}229 \approx 1{,}307 \). El preprocesado hecho a mano y <code>weights.transforms()</code> coinciden (<code>True</code>). Por último, el lote tiene forma <code>(1, 3, 224, 224)</code>: ya es lo que acepta <code>modelo(lote)</code>.</p>
-      </div>
-    </article>
-
+<a class="lab-card" href="laboratorio.html#paso-3"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 3 · Preparar una carátula con NumPy: encoger, recortar el centro, dividir entre 255 y normalizar, y ver el píxel 1,307. Pulsas ▶ y se ejecuta en tu navegador. Con <code>torchvision.transforms</code>, en el paso 10: ábrelo en Colab para ejecutarlo.</span></span></a>
 </section>
 
 </div>

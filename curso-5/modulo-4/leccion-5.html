@@ -21,28 +21,52 @@
       <p class="eyebrow">Curso 5 · Módulo 4 · Lección 5 de 8</p>
       <h1>Candado al cuerpo, cabeza nueva y, si hace falta, afinar despacio</h1>
       <p class="lead">Primero pones un candado a todo lo que el crítico ya sabe y fichas un becario nuevo para tus géneros. Si no basta, dejas que el crítico retoque sus últimas etapas, con pasos diez veces más pequeños.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-4.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-4.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Sustituyes primero <code>modelo.fc</code> por tu capa nueva y después haces <code>modelo.requires_grad_(False)</code>. ¿Qué aprende la red al entrenar?<span class="hint"></span></summary>
+  <summary>Cambias primero la última capa por la tuya y después pones el candado a toda la red. ¿Qué aprende al entrenar?<span class="hint"></span></summary>
   <div>
-    <p><strong>Nada:</strong> también has congelado la cabeza nueva. Una capa recién creada nace con <code>requires_grad=True</code>, así que el orden correcto es congelar primero y sustituir después. Si no, la pérdida no baja o PyTorch se queja de que nada requiere gradiente.</p>
+    <p><strong>Nada:</strong> también has encerrado la cabeza nueva. Una capa recién creada nace sin candado, así que el orden correcto es congelar primero y cambiar la cabeza después. Si no, la pérdida no baja o PyTorch se queja de que no hay nada que entrenar.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">El orden importa: congelar, sustituir, optimizar</h2>
-<ol class="pasos">
-  <li><strong>Cargar:</strong> <code>modelo = models.resnet18(weights=ResNet18_Weights.DEFAULT)</code>.</li>
-  <li><strong>Congelar todo:</strong> <code>modelo.requires_grad_(False)</code> (el <code>trainable=False</code> de Keras).</li>
-  <li><strong>Sustituir la cabeza:</strong> <code>modelo.fc = nn.Linear(modelo.fc.in_features, K)</code>. Llega sin candado.</li>
-  <li><strong>Optimizar solo la cabeza:</strong> <code>torch.optim.Adam(modelo.fc.parameters(), lr=1e-3)</code>.</li>
-</ol>
-<p>Si con eso no llegas, viene el <strong>ajuste fino</strong>: <code>modelo.layer4.requires_grad_(True)</code> y un optimizador <em>nuevo</em> (el «recompilar» de Keras) con dos grupos: <code>layer4</code> con <code>lr=1e-4</code> y <code>fc</code> con <code>1e-3</code>. El cuerpo va entre 10 y 100 veces más despacio que la cabeza, para que el crítico matice su criterio sin olvidarlo.</p>
+<h2 id="candado">1 · El candado: requires_grad</h2>
+<p>Cada número que aprende la red lleva un interruptor, <code>requires_grad</code>. Con <code>True</code>, PyTorch calcula su gradiente y lo corrige al entrenar. Con <code>False</code>, nadie lo toca: tiene candado.</p>
+<p><code>modelo.requires_grad_(False)</code> pone el candado a todos de golpe. Es el <code>trainable=False</code> de Keras.</p>
+<div class="callout analogia">
+  <span class="lbl">Analogía</span>
+  <p>El cuerpo es el crítico veterano; la cabeza, un becario que traduce lo que ve el crítico a tus géneros. El candado protege al crítico. El becario llega nuevo, sin candado.</p>
+</div>
+</section>
+
+<section>
+<h2 id="idea">2 · El orden importa: congelar, cambiar, optimizar</h2>
+<p>El <strong>optimizador</strong> (por ejemplo, Adam) es la pieza que mueve los números en cada paso de entrenamiento. Solo hay que darle los que deben moverse.</p>
+<div class="anim-pasos" data-titulo="La receta, contando lo que se entrena">
+  <div class="paso"><p><strong>1.</strong> Cargas la ResNet-18. Todo se puede entrenar.</p><span class="grande">11.689.512 entrenables</span></div>
+  <div class="paso"><p><strong>2.</strong> <code>modelo.requires_grad_(False)</code>: candado a todo.</p><span class="grande">0 entrenables</span></div>
+  <div class="paso"><p><strong>3.</strong> Cambias <code>modelo.fc</code> por una <code>nn.Linear</code> de 512 entradas y 10 géneros. Nace sin candado.</p><span class="grande">5.130 entrenables</span></div>
+  <div class="paso"><p><strong>4.</strong> Creas Adam solo con los números de <code>fc</code>.</p><span class="grande">1 grupo, 5.130 números</span></div>
+</div>
+<p>El 512 no se escribe de memoria: <code>modelo.fc.in_features</code> te dice cuántas entradas tenía la cabeza vieja.</p>
+</section>
+
+<section>
+<h2 id="donde">3 · Cada red esconde su cabeza en un sitio</h2>
+<table>
+  <thead><tr><th>Red</th><th>Su última capa</th></tr></thead>
+  <tbody>
+    <tr><td>ResNet</td><td><code>.fc</code></td></tr>
+    <tr><td>VGG16</td><td><code>.classifier[6]</code></td></tr>
+    <tr><td>MobileNet, EfficientNet</td><td><code>.classifier[1]</code></td></tr>
+  </tbody>
+</table>
+<p>Antes de cambiarla, <code>print(modelo)</code> y mira cómo se llama.</p>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m4-transfer-vivo" data-titulo="transfer learning entrenado en vivo en tu navegador">
@@ -51,24 +75,48 @@
 </figure>
 
 <section>
-<h2 id="con-numeros">Con números: por qué el cuerpo va despacio</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico</span>
-  <p>Adam mueve cada peso del orden de <em>lr</em> por paso. Un peso preentrenado vale 0,20 y, en el peor caso, todos los pasos empujan hacia el mismo lado:</p>
-  <ol class="pasos">
-    <li>Con <em>lr</em> = 10⁻²: 0,01 por paso (un 5 % de su valor); en 100 pasos, hasta 1,0, <strong>cinco veces</strong> el original. El crítico ha cambiado de criterio.</li>
-    <li>Con <em>lr</em> = 10⁻⁴: 0,0001 por paso; en 100 pasos, como mucho 0,01, <strong>un 5 %</strong>. Matiza, no olvida.</li>
-  </ol>
-  <p>Borrar lo aprendido con un <em>lr</em> alto se llama <strong>olvido catastrófico</strong>.</p>
+<h2 id="ajuste">4 · Ajuste fino: el crítico retoca su criterio</h2>
+<p>Si solo con la cabeza no llegas, viene el <strong>ajuste fino</strong>: quitar el candado a la última etapa, <code>layer4</code>, y entrenarla junto a la cabeza.</p>
+<ul class="flow">
+  <li class="a">Fase 1<small>solo la cabeza, cuerpo con candado</small></li>
+  <li class="b">Fase 2<small>layer4 + cabeza</small></li>
+</ul>
+<p>En la fase 2 creas un optimizador <strong>nuevo</strong> (el «recompilar» de Keras) con dos grupos. El <strong>learning rate</strong> es el tamaño de cada paso de corrección: <code>layer4</code> con 0,0001 y la cabeza con 0,001, diez veces más.</p>
+</section>
+
+<section>
+<h2 id="con-numeros">5 · Por qué el cuerpo va despacio</h2>
+<p>Adam mueve cada número más o menos lo que vale el learning rate en cada paso. Un peso del crítico vale 0,20. En el peor caso, todos los pasos empujan al mismo lado:</p>
+<div class="anim-pasos" data-titulo="Un peso de 0,20 tras 100 pasos">
+  <div class="paso"><p><strong>1.</strong> Learning rate 0,01: cada paso mueve 0,01, un 5 % del peso.</p><span class="grande">0,01 por paso</span></div>
+  <div class="paso"><p><strong>2.</strong> Tras 100 pasos puede llegar a moverse 1,0: cinco veces su valor.</p><span class="grande">el crítico cambia de criterio</span></div>
+  <div class="paso"><p><strong>3.</strong> Learning rate 0,0001: cada paso mueve 0,0001.</p><span class="grande">0,0001 por paso</span></div>
+  <div class="paso"><p><strong>4.</strong> Tras 100 pasos, como mucho 0,01: un 5 % del peso.</p><span class="grande">matiza, no olvida</span></div>
 </div>
+<p>Borrar lo aprendido con un learning rate alto se llama <strong>olvido catastrófico</strong>. Regla: el cuerpo, entre 10 y 100 veces más lento que la cabeza.</p>
 </section>
 
 <details class="predice">
   <summary>Cambias la ResNet por una VGG16. ¿Sigues escribiendo <code>modelo.fc = …</code>?<span class="hint"></span></summary>
   <div>
-    <p><strong>No.</strong> Cada arquitectura esconde la última capa en un sitio: <code>.fc</code> en ResNet, <code>.classifier[6]</code> en VGG16, <code>.classifier[1]</code> en MobileNet y EfficientNet. Antes de sustituirla, <code>print(modelo)</code> y mira su nombre y sus <code>in_features</code>.</p>
+    <p><strong>No.</strong> En VGG16 la última capa es <code>.classifier[6]</code>; en MobileNet y EfficientNet, <code>.classifier[1]</code>. Antes de cambiarla, <code>print(modelo)</code> y mira su nombre y sus <code>in_features</code>.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>requires_grad</dt><dd>Interruptor de cada número: True aprende, False tiene candado.</dd></div>
+  <div><dt>requires_grad_(False)</dt><dd>Candado a todo el modelo. <em>El trainable=False de Keras.</em></dd></div>
+  <div><dt>Optimizador</dt><dd>La pieza que mueve los números al entrenar. <em>Adam.</em></dd></div>
+  <div><dt>in_features</dt><dd>Cuántas entradas tiene una capa Linear. <em>fc de ResNet-18: 512.</em></dd></div>
+  <div><dt>Orden</dt><dd>Cargar → candado → cabeza nueva → optimizador solo con la cabeza.</dd></div>
+  <div><dt>Ajuste fino</dt><dd>Quitar el candado a layer4 y entrenarla con la cabeza.</dd></div>
+  <div><dt>Learning rate</dt><dd>Tamaño de cada paso de corrección. <em>Cuerpo 0,0001; cabeza 0,001.</em></dd></div>
+  <div><dt>Grupos de parámetros</dt><dd>Un learning rate distinto para cada parte, en el mismo optimizador.</dd></div>
+  <div><dt>Olvido catastrófico</dt><dd>Un learning rate alto borra lo que la red ya sabía.</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -93,7 +141,7 @@
     "11.181.642, todos los de la red"
    ],
    "correcta": 1,
-   "porque": "Una capa recién creada nace con <code>requires_grad=True</code>, así que tras congelar y sustituir solo la cabeza nueva es entrenable: 512·10 + 10 = 5.130 (el fragmento 6 imprime justo <code>(11181642, 5130)</code>). Los 513.000 eran los de la capa de 1.000 clases, que ya no existe, y 11.181.642 es el total, no lo entrenable."
+   "porque": "Una capa recién creada nace sin candado (<code>requires_grad=True</code>), así que tras congelar y sustituir solo la cabeza nueva es entrenable: 512·10 + 10 = 5.130 (el <a href=\"laboratorio.html#paso-10\">paso 10 del laboratorio</a> imprime justo <code>(11181642, 5130)</code>). Los 513.000 eran los de la capa de 1.000 clases, que ya no existe, y 11.181.642 es el total, no lo entrenable."
   },
   {
    "q": "Quieres afinar <code>layer4</code> con learning rate bajo y entrenar a la vez la cabeza con uno mayor. ¿Qué optimizador sirve?",
@@ -151,10 +199,10 @@
 
 <div class="callout ojo">
   <span class="lbl">Ojo</span>
-  <p>Cada arquitectura esconde su última capa en un sitio distinto: <code>.fc</code> en ResNet, <code>.classifier[6]</code> en VGG16, <code>.classifier[1]</code> en MobileNet y EfficientNet, <code>.classifier</code> en DenseNet. Antes de sustituirla, haz <code>print(modelo)</code> y mira cómo se llama la última capa y cuántas entradas (<code>in_features</code>) tiene. El <a href="#frag-6">fragmento 6</a> los muestra sin construir los modelos en memoria (con el dispositivo <code>meta</code>, que crea los modelos «vacíos»: solo la forma, ningún número).</p>
+  <p>Cada arquitectura esconde su última capa en un sitio distinto: <code>.fc</code> en ResNet, <code>.classifier[6]</code> en VGG16, <code>.classifier[1]</code> en MobileNet y EfficientNet, <code>.classifier</code> en DenseNet. Antes de sustituirla, haz <code>print(modelo)</code> y mira cómo se llama la última capa y cuántas entradas (<code>in_features</code>) tiene. El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> los muestra sin construir los modelos en memoria (con el dispositivo <code>meta</code>, que crea los modelos «vacíos»: solo la forma, ningún número).</p>
 </div>
 
-<p>Dos detalles que aparecen en el <a href="#frag-6">fragmento 6</a>: (1) pasar al optimizador solo <code>modelo.fc.parameters()</code> es lo correcto y lo eficiente, aunque PyTorch también aceptaría <code>modelo.parameters()</code> (los congelados no tienen gradiente y los salta); (2) el <a href="#frag-8">fragmento 8</a> junta todo el flujo de trabajo en una función que lee tus carpetas de fotos con <code>ImageFolder</code> y <code>DataLoader</code>, entrena la cabeza y luego afina. Ese fragmento <strong>no se ha podido ejecutar con los pesos de ImageNet</strong> (sin internet), pero sí entero con <code>weights=None</code> y fotos sintéticas en el <a href="leccion-8.html#frag-9">fragmento 9</a>, para comprobar que las llamadas, las formas y los recuentos son correctos.</p>
+<p>Dos detalles que aparecen en el <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a>: (1) pasar al optimizador solo <code>modelo.fc.parameters()</code> es lo correcto y lo eficiente, aunque PyTorch también aceptaría <code>modelo.parameters()</code> (los congelados no tienen gradiente y los salta); (2) el mismo paso monta las dos fases (solo la cabeza y luego <code>layer4</code> + cabeza) con unas carátulas inventadas (tensores al azar) y <code>weights=None</code>, para comprobar que las llamadas, las formas y los recuentos son correctos. Con tus fotos y los pesos de ImageNet, cambias <code>weights=None</code> por <code>ResNet18_Weights.DEFAULT</code> y los tensores por un <code>DataLoader</code> de tus carpetas.</p>
 
 <h2 id="ajuste-fino">Ajuste fino (<em>fine-tuning</em>): afinar el cuerpo con learning rate bajo</h2>
 
@@ -169,14 +217,9 @@
 
 <h3>Grupos de parámetros: un learning rate por capa</h3>
 
-<p>Un optimizador de PyTorch acepta, en lugar de una lista de parámetros, una lista de <strong>diccionarios</strong>, cada uno con sus parámetros y, opcionalmente, sus propios ajustes:</p>
+<p>Un optimizador de PyTorch acepta, en lugar de una lista de parámetros, una lista de <strong>diccionarios</strong>, cada uno con sus parámetros y, opcionalmente, sus propios ajustes. Aquí son dos: uno con <code>modelo.layer4.parameters()</code> y <code>"lr": 1e-4</code> (el cuerpo, pasos pequeños) y otro con <code>modelo.fc.parameters()</code> y <code>"lr": 1e-3</code> (la cabeza, pasos 10 veces mayores), dentro de <code>torch.optim.Adam([...])</code>.</p>
 
-<pre class="code"><code>optimizador = torch.optim.Adam([
-    {"params": modelo.layer4.parameters(), "lr": 1e-4},   # cuerpo: pasos pequeños
-    {"params": modelo.fc.parameters(),     "lr": 1e-3},   # cabeza: pasos 10 veces mayores
-])</code></pre>
-
-<p>Es el mismo código del <a href="#frag-8">fragmento 8</a> (fase 2). El motivo de bajar el learning rate del cuerpo es de pura aritmética. Adam mueve cada parámetro del orden de \( lr \) en cada paso (<a href="../../curso-5/modulo-2/leccion-7.html#optimizadores">módulo 2</a>):</p>
+<p>Es lo que hace la fase 2 en el <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> (y, con NumPy, el <a href="laboratorio.html#paso-7">paso 7</a>). El motivo de bajar el learning rate del cuerpo es de pura aritmética. Adam mueve cada parámetro del orden de \( lr \) en cada paso (<a href="../../curso-5/modulo-2/leccion-7.html#optimizadores">módulo 2</a>):</p>
 
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico</span>
@@ -203,247 +246,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-6">
-      <header>
-        <h3>6 · Congelar con requires_grad_(False), cambiar la última capa y optimizar solo la cabeza</h3>
-        <p class="para-que"><strong>Para qué sirve</strong> El corazón del transfer learning en PyTorch: contar parámetros entrenables, congelar toda la red, sustituir <code>model.fc</code> por una capa nueva (que nace entrenable), pasarle al optimizador solo esa capa, y ver dónde está la «última capa» en otras arquitecturas (sin construirlas en memoria, con el dispositivo <code>meta</code>).</p>
-      </header>
-      <pre class="code"><code>import torch
-from torch import nn
-from torchvision import models
-
-modelo = models.resnet18(weights=None)
-
-def contar(m):
-    total = sum(p.numel() for p in m.parameters())
-    entrenables = sum(p.numel() for p in m.parameters() if p.requires_grad)
-    return total, entrenables
-
-print("al crearlo:", contar(modelo))
-modelo.requires_grad_(False)
-print("congelado:", contar(modelo))
-
-print(modelo.fc)
-modelo.fc = nn.Linear(modelo.fc.in_features, 10)
-print("con cabeza nueva:", contar(modelo))
-print([n for n, p in modelo.named_parameters() if p.requires_grad])
-
-optimizador = torch.optim.Adam(modelo.fc.parameters(), lr=1e-3)
-print(len(optimizador.param_groups), sum(p.numel() for g in optimizador.param_groups for p in g["params"]))
-
-with torch.device("meta"):
-    for nombre, ultima in [("resnet50", lambda m: m.fc),
-                           ("vgg16", lambda m: m.classifier[6]),
-                           ("mobilenet_v2", lambda m: m.classifier[1]),
-                           ("efficientnet_b0", lambda m: m.classifier[1]),
-                           ("densenet121", lambda m: m.classifier)]:
-        m = getattr(models, nombre)(weights=None)
-        print(nombre, ultima(m))</code></pre>
-      <details class="linea-a-linea" open>
-        <summary>Línea por línea</summary>
-        <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-        <table class="lineas">
-          <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-          <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>PyTorch.</td></tr>
-        <tr data-lines="2"><td><code>from torch import nn</code></td><td>Capas y redes.</td></tr>
-        <tr data-lines="3"><td><code>from torchvision import models</code></td><td>Catálogo de modelos.</td></tr>
-        <tr data-lines="5"><td><code>modelo = models.resnet18(weights=None)</code></td><td>ResNet-18 (la estructura es la misma con o sin pesos; con pesos reales sería <code>weights=ResNet18_Weights.DEFAULT</code>).</td></tr>
-        <tr data-lines="7"><td><code>def contar(m):</code></td><td>Una función auxiliar que cuenta parámetros.</td></tr>
-        <tr data-lines="8"><td><code>total = sum(p.numel() for p in m.parameters())</code></td><td>Todos los parámetros del módulo.</td></tr>
-        <tr data-lines="9"><td><code>entrenables = sum(p.numel() for p in m.parameters() if p.requires_grad)</code></td><td>Solo los que tienen <code>requires_grad=True</code>, es decir, los que el optimizador podría modificar.</td></tr>
-        <tr data-lines="10"><td><code>return total, entrenables</code></td><td>Devuelve las dos cifras.</td></tr>
-        <tr data-lines="12"><td><code>print("al crearlo:", contar(modelo))</code></td><td>Al crear una red, todos los parámetros nacen entrenables.</td></tr>
-        <tr data-lines="13"><td><code>modelo.requires_grad_(False)</code></td><td>Pone <code>requires_grad=False</code> en <strong>todos</strong> los parámetros de la red de golpe (el guion bajo final indica que modifica el objeto <em>in situ</em>).</td></tr>
-        <tr data-lines="14"><td><code>print("congelado:", contar(modelo))</code></td><td>Ahora no hay ningún parámetro entrenable.</td></tr>
-        <tr data-lines="16"><td><code>print(modelo.fc)</code></td><td>Muestra la última capa original: una <code>Linear</code> de 512 entradas a 1.000 salidas.</td></tr>
-        <tr data-lines="17"><td><code>modelo.fc = nn.Linear(modelo.fc.in_features, 10)</code></td><td>Sustituye la capa por una nueva de 10 salidas. <code>in_features</code> (512) se lee de la antigua, así no hay que recordarlo. La capa nueva nace con <code>requires_grad=True</code> (lo normal en un parámetro recién creado).</td></tr>
-        <tr data-lines="18"><td><code>print("con cabeza nueva:", contar(modelo))</code></td><td>Total y entrenables tras el cambio.</td></tr>
-        <tr data-lines="19"><td><code>print([n for n, p in modelo.named_parameters() if p.requires_grad])</code></td><td>Los nombres de los tensores entrenables: deben ser solo los de <code>fc</code>.</td></tr>
-        <tr data-lines="21"><td><code>optimizador = torch.optim.Adam(modelo.fc.parameters(), lr=1e-3)</code></td><td>El optimizador recibe <strong>solo</strong> los parámetros de la cabeza nueva, con learning rate 0,001.</td></tr>
-        <tr data-lines="22"><td><code>print(len(optimizador.param_groups), sum(p.numel() for g in optimizador.param_groups for p in g["params"]))</code></td><td>Un grupo de parámetros y cuántos elementos tiene en total el optimizador.</td></tr>
-        <tr data-lines="24"><td><code>with torch.device("meta"):</code></td><td>Dentro de este bloque, los tensores se crean en el dispositivo <code>meta</code>: tienen forma y tipo pero <strong>no ocupan memoria</strong>. Permite construir redes enormes (VGG16 pesa más de 500 MB) solo para mirar su estructura.</td></tr>
-        <tr data-lines="25"><td><code>for nombre, ultima in [("resnet50", lambda m: m.fc),</code></td><td>Recorre parejas «nombre de arquitectura, función que localiza su última capa». Un <code>lambda</code> es una función de una línea.</td></tr>
-        <tr data-lines="26"><td><code>("vgg16", lambda m: m.classifier[6]),</code></td><td>En VGG16 la última capa es la posición 6 del <code>Sequential</code> llamado <code>classifier</code>.</td></tr>
-        <tr data-lines="27"><td><code>("mobilenet_v2", lambda m: m.classifier[1]),</code></td><td>En MobileNetV2 es la posición 1 del <code>classifier</code> (la 0 es un Dropout).</td></tr>
-        <tr data-lines="28"><td><code>("efficientnet_b0", lambda m: m.classifier[1]),</code></td><td>Igual en EfficientNet-B0.</td></tr>
-        <tr data-lines="29"><td><code>("densenet121", lambda m: m.classifier)]:</code></td><td>En DenseNet el <code>classifier</code> ya es directamente la capa lineal.</td></tr>
-        <tr data-lines="30"><td><code>m = getattr(models, nombre)(weights=None)</code></td><td>Construye la arquitectura por su nombre (<code>models.vgg16</code>, etc.), sin pesos y en <code>meta</code>.</td></tr>
-        <tr data-lines="31"><td><code>print(nombre, ultima(m))</code></td><td>Imprime la última capa de cada una.</td></tr>
-          </tbody>
-        </table>
-      </details>
-      <div class="salida">
-        <strong>Salida esperada</strong>
-    <pre>al crearlo: (11689512, 11689512)
-congelado: (11689512, 0)
-Linear(in_features=512, out_features=1000, bias=True)
-con cabeza nueva: (11181642, 5130)
-['fc.weight', 'fc.bias']
-1 5130
-resnet50 Linear(in_features=2048, out_features=1000, bias=True)
-vgg16 Linear(in_features=4096, out_features=1000, bias=True)
-mobilenet_v2 Linear(in_features=1280, out_features=1000, bias=True)
-efficientnet_b0 Linear(in_features=1280, out_features=1000, bias=True)
-densenet121 Linear(in_features=1024, out_features=1000, bias=True)</pre>
-        <p>Al crearla, la ResNet-18 tiene <strong>11.689.512</strong> parámetros, todos entrenables. Tras <code>requires_grad_(False)</code> hay <strong>0</strong> entrenables. Al sustituir <code>fc</code> (512 → 1.000, es decir, 513.000 parámetros) por una capa 512 → 10 (\( 512\cdot10 + 10 = 5.130 \)) el total pasa a 11.181.642 y <strong>solo 5.130 son entrenables</strong>: el 0,046 % de la red. Los únicos nombres entrenables son <code>fc.weight</code> y <code>fc.bias</code>, y el optimizador gestiona justo esos 5.130. Fíjate en las últimas líneas: <strong>cada arquitectura esconde su última capa en un sitio distinto</strong> (<code>.fc</code>, <code>.classifier[6]</code>, <code>.classifier[1]</code>, <code>.classifier</code>), pero en todas es una <code>Linear</code> con 1.000 salidas. Para cambiarla hay que mirar primero la estructura con <code>print(modelo)</code>.</p>
-      </div>
-    </article>
-
-<article class="snippet" data-lang="python" id="frag-8">
-      <header>
-        <h3>8 · El flujo completo de transfer learning con ResNet-18 (código de producción, no ejecutado con pesos reales)</h3>
-        <p class="para-que"><strong>Para qué sirve</strong> El script que usarías con tus propias fotos: leer carpetas con <code>ImageFolder</code>, preprocesar con las transformaciones oficiales, congelar la red, sustituir <code>fc</code>, entrenar la cabeza (fase 1), descongelar <code>layer4</code> con learning rate bajo (fase 2) y guardar el <code>state_dict</code>. Está escrito como función para poder probarlo también con <code>weights=None</code>.</p>
-      </header>
-      <pre class="code"><code>import torch
-from torch import nn
-from torch.utils.data import DataLoader
-from torchvision import datasets, models
-from torchvision.models import ResNet18_Weights
-
-dispositivo = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-
-
-def transfer_learning(raiz, pesos, epocas_fase1=5, epocas_fase2=5):
-    preproceso = ResNet18_Weights.DEFAULT.transforms()
-    train_ds = datasets.ImageFolder(f"{raiz}/train", transform=preproceso)
-    val_ds = datasets.ImageFolder(f"{raiz}/val", transform=preproceso)
-    train_dl = DataLoader(train_ds, batch_size=8, shuffle=True)
-    val_dl = DataLoader(val_ds, batch_size=8)
-    print("clases:", train_ds.class_to_idx)
-
-    modelo = models.resnet18(weights=pesos)
-    modelo.requires_grad_(False)
-    modelo.fc = nn.Linear(modelo.fc.in_features, len(train_ds.classes))
-    modelo = modelo.to(dispositivo)
-    perdida = nn.CrossEntropyLoss()
-
-    def epoca(dl, optimizador=None):
-        entrenando = optimizador is not None
-        suma, aciertos, total = 0.0, 0, 0
-        with torch.set_grad_enabled(entrenando):
-            for x, y in dl:
-                x, y = x.to(dispositivo), y.to(dispositivo)
-                salida = modelo(x)
-                l = perdida(salida, y)
-                if entrenando:
-                    optimizador.zero_grad()
-                    l.backward()
-                    optimizador.step()
-                suma += l.item() * len(y)
-                aciertos += (salida.argmax(1) == y).sum().item()
-                total += len(y)
-        return suma / total, aciertos / total
-
-    def entrenables():
-        return sum(p.numel() for p in modelo.parameters() if p.requires_grad)
-
-    optimizador = torch.optim.Adam(modelo.fc.parameters(), lr=1e-3)
-    print("fase 1, parámetros entrenables:", entrenables())
-    for e in range(epocas_fase1):
-        modelo.eval()
-        l, a = epoca(train_dl, optimizador)
-        lv, av = epoca(val_dl)
-        print(f"  época {e + 1}: pérdida {l:.3f} acc {a:.2f} | val {lv:.3f} acc {av:.2f}")
-
-    modelo.layer4.requires_grad_(True)
-    optimizador = torch.optim.Adam([
-        {"params": modelo.layer4.parameters(), "lr": 1e-4},
-        {"params": modelo.fc.parameters(), "lr": 1e-3},
-    ])
-    print("fase 2, parámetros entrenables:", entrenables())
-    for e in range(epocas_fase2):
-        modelo.eval()
-        modelo.layer4.train()
-        l, a = epoca(train_dl, optimizador)
-        modelo.eval()
-        lv, av = epoca(val_dl)
-        print(f"  época {e + 1}: pérdida {l:.3f} acc {a:.2f} | val {lv:.3f} acc {av:.2f}")
-    return modelo
-
-
-# --- uso real: necesita internet y una carpeta fotos/train/&lt;clase&gt;/*.jpg y fotos/val/&lt;clase&gt;/*.jpg ---
-modelo = transfer_learning("fotos", ResNet18_Weights.DEFAULT)
-torch.save(modelo.state_dict(), "resnet18_fotos.pth")</code></pre>
-      <details class="linea-a-linea" open>
-        <summary>Línea por línea</summary>
-        <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-        <table class="lineas">
-          <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-          <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>PyTorch.</td></tr>
-        <tr data-lines="2"><td><code>from torch import nn</code></td><td>Capas y pérdidas.</td></tr>
-        <tr data-lines="3"><td><code>from torch.utils.data import DataLoader</code></td><td>El que reparte los datos en lotes.</td></tr>
-        <tr data-lines="4"><td><code>from torchvision import datasets, models</code></td><td><code>datasets</code> trae <code>ImageFolder</code> (leer carpetas de fotos); <code>models</code>, las arquitecturas.</td></tr>
-        <tr data-lines="5"><td><code>from torchvision.models import ResNet18_Weights</code></td><td>Los pesos preentrenados (y su preprocesado oficial).</td></tr>
-        <tr data-lines="7"><td><code>dispositivo = torch.device("cuda" if torch.cuda.is_available() else "cpu")</code></td><td>GPU si hay, CPU si no (fragmento 7).</td></tr>
-        <tr data-lines="10"><td><code>def transfer_learning(raiz, pesos, epocas_fase1=5, epocas_fase2=5):</code></td><td>Toda la receta en una función: la carpeta con los datos, los pesos a usar (<code>None</code> o un enumerado) y las épocas de cada fase.</td></tr>
-        <tr data-lines="11"><td><code>preproceso = ResNet18_Weights.DEFAULT.transforms()</code></td><td>El preprocesado oficial de ResNet-18 (Resize 256, CenterCrop 224, ToTensor, Normalize). Se usa siempre el mismo aunque los pesos sean <code>None</code>.</td></tr>
-        <tr data-lines="12"><td><code>train_ds = datasets.ImageFolder(f"{raiz}/train", transform=preproceso)</code></td><td>Lee la carpeta <code>train</code>: cada subcarpeta es una clase y cada imagen de dentro un ejemplo. Aplica el preprocesado al cargarla.</td></tr>
-        <tr data-lines="13"><td><code>val_ds = datasets.ImageFolder(f"{raiz}/val", transform=preproceso)</code></td><td>Lo mismo con la carpeta de validación.</td></tr>
-        <tr data-lines="14"><td><code>train_dl = DataLoader(train_ds, batch_size=8, shuffle=True)</code></td><td>Lotes de 8 imágenes, barajados en cada época.</td></tr>
-        <tr data-lines="15"><td><code>val_dl = DataLoader(val_ds, batch_size=8)</code></td><td>Validación en lotes de 8, sin barajar.</td></tr>
-        <tr data-lines="16"><td><code>print("clases:", train_ds.class_to_idx)</code></td><td>Muestra qué número se asignó a cada carpeta (por orden alfabético).</td></tr>
-        <tr data-lines="18"><td><code>modelo = models.resnet18(weights=pesos)</code></td><td>Crea la red con los pesos que se pidan: con <code>ResNet18_Weights.DEFAULT</code> los de ImageNet (descarga la primera vez), con <code>None</code> al azar.</td></tr>
-        <tr data-lines="19"><td><code>modelo.requires_grad_(False)</code></td><td>Congela toda la red.</td></tr>
-        <tr data-lines="20"><td><code>modelo.fc = nn.Linear(modelo.fc.in_features, len(train_ds.classes))</code></td><td>Cabeza nueva: de 512 características a tantas salidas como carpetas. Es lo único entrenable.</td></tr>
-        <tr data-lines="21"><td><code>modelo = modelo.to(dispositivo)</code></td><td>Mueve el modelo al dispositivo (en un módulo no haría falta reasignar, pero es un hábito inofensivo).</td></tr>
-        <tr data-lines="22"><td><code>perdida = nn.CrossEntropyLoss()</code></td><td>Pérdida de clasificación multiclase (recibe logits y etiquetas enteras).</td></tr>
-        <tr data-lines="24"><td><code>def epoca(dl, optimizador=None):</code></td><td>Una pasada completa por unos datos. Si se le da optimizador, entrena; si no, solo mide.</td></tr>
-        <tr data-lines="25"><td><code>entrenando = optimizador is not None</code></td><td>Bandera: ¿estamos entrenando?</td></tr>
-        <tr data-lines="26"><td><code>suma, aciertos, total = 0.0, 0, 0</code></td><td>Acumuladores de pérdida, aciertos y número de imágenes.</td></tr>
-        <tr data-lines="27"><td><code>with torch.set_grad_enabled(entrenando):</code></td><td>Activa el cálculo de gradientes solo al entrenar (equivale a <code>no_grad</code> al validar).</td></tr>
-        <tr data-lines="28"><td><code>for x, y in dl:</code></td><td>Recorre los lotes: imágenes <code>x</code> y etiquetas <code>y</code>.</td></tr>
-        <tr data-lines="29"><td><code>x, y = x.to(dispositivo), y.to(dispositivo)</code></td><td>Mueve el lote al mismo dispositivo que el modelo (con tensores hay que reasignar).</td></tr>
-        <tr data-lines="30"><td><code>salida = modelo(x)</code></td><td>Paso hacia delante: las puntuaciones de cada clase.</td></tr>
-        <tr data-lines="31"><td><code>l = perdida(salida, y)</code></td><td>La pérdida del lote.</td></tr>
-        <tr data-lines="32"><td><code>if entrenando:</code></td><td>Solo se actualiza en entrenamiento.</td></tr>
-        <tr data-lines="33"><td><code>optimizador.zero_grad()</code></td><td>Pone a cero los gradientes anteriores.</td></tr>
-        <tr data-lines="34"><td><code>l.backward()</code></td><td>Calcula los gradientes (solo de los parámetros con <code>requires_grad=True</code>).</td></tr>
-        <tr data-lines="35"><td><code>optimizador.step()</code></td><td>Actualiza esos parámetros.</td></tr>
-        <tr data-lines="36"><td><code>suma += l.item() * len(y)</code></td><td>Acumula la pérdida del lote multiplicada por su tamaño (<code>item()</code> pasa de tensor a número de Python).</td></tr>
-        <tr data-lines="37"><td><code>aciertos += (salida.argmax(1) == y).sum().item()</code></td><td>Cuenta cuántas veces la clase de mayor puntuación coincide con la real.</td></tr>
-        <tr data-lines="38"><td><code>total += len(y)</code></td><td>Cuenta las imágenes vistas.</td></tr>
-        <tr data-lines="39"><td><code>return suma / total, aciertos / total</code></td><td>Pérdida media y exactitud de toda la pasada.</td></tr>
-        <tr data-lines="41"><td><code>def entrenables():</code></td><td>Función auxiliar.</td></tr>
-        <tr data-lines="42"><td><code>return sum(p.numel() for p in modelo.parameters() if p.requires_grad)</code></td><td>Cuenta los parámetros entrenables en este momento.</td></tr>
-        <tr data-lines="44"><td><code>optimizador = torch.optim.Adam(modelo.fc.parameters(), lr=1e-3)</code></td><td>Fase 1: optimizador que solo ve la cabeza, con learning rate 0,001.</td></tr>
-        <tr data-lines="45"><td><code>print("fase 1, parámetros entrenables:", entrenables())</code></td><td>Comprobación: deben ser solo los de <code>fc</code>.</td></tr>
-        <tr data-lines="46"><td><code>for e in range(epocas_fase1):</code></td><td>Bucle de épocas de la fase 1.</td></tr>
-        <tr data-lines="47"><td><code>modelo.eval()</code></td><td>Toda la red en modo evaluación: la parte congelada no debe cambiar las estadísticas de BatchNorm con las pocas fotos nuevas.</td></tr>
-        <tr data-lines="48"><td><code>l, a = epoca(train_dl, optimizador)</code></td><td>Una época de entrenamiento: devuelve pérdida y exactitud.</td></tr>
-        <tr data-lines="49"><td><code>lv, av = epoca(val_dl)</code></td><td>Una pasada de validación (sin optimizador, sin gradientes).</td></tr>
-        <tr data-lines="50"><td><code>print(f"  época {e + 1}: pérdida {l:.3f} acc {a:.2f} | val {lv:.3f} acc {av:.2f}")</code></td><td>Informe de la época.</td></tr>
-        <tr data-lines="52"><td><code>modelo.layer4.requires_grad_(True)</code></td><td>Fase 2: descongela solo la última etapa convolucional.</td></tr>
-        <tr data-lines="53-56"><td><code>optimizador = torch.optim.Adam([ … ])</code></td><td>Optimizador nuevo (es el «recompilar» de PyTorch) con <strong>dos grupos de parámetros</strong>, cada uno con su learning rate.</td></tr>
-        <tr data-lines="54"><td><code>{"params": modelo.layer4.parameters(), "lr": 1e-4},</code></td><td>Grupo 1: <code>layer4</code> con learning rate bajo (0,0001), para retocar sin destrozar.</td></tr>
-        <tr data-lines="55"><td><code>{"params": modelo.fc.parameters(), "lr": 1e-3},</code></td><td>Grupo 2: la cabeza sigue con 0,001.</td></tr>
-        <tr data-lines="57"><td><code>print("fase 2, parámetros entrenables:", entrenables())</code></td><td>Ahora deben ser los de <code>layer4</code> más los de <code>fc</code>.</td></tr>
-        <tr data-lines="58"><td><code>for e in range(epocas_fase2):</code></td><td>Bucle de épocas de la fase 2.</td></tr>
-        <tr data-lines="59"><td><code>modelo.eval()</code></td><td>Todo en evaluación…</td></tr>
-        <tr data-lines="60"><td><code>modelo.layer4.train()</code></td><td>…salvo <code>layer4</code>, que vuelve a modo entrenamiento (sus BatchNorm se adaptan a las fotos nuevas).</td></tr>
-        <tr data-lines="61"><td><code>l, a = epoca(train_dl, optimizador)</code></td><td>Época de entrenamiento.</td></tr>
-        <tr data-lines="62"><td><code>modelo.eval()</code></td><td>Antes de validar, todo en evaluación.</td></tr>
-        <tr data-lines="63"><td><code>lv, av = epoca(val_dl)</code></td><td>Validación.</td></tr>
-        <tr data-lines="64"><td><code>print(f"  época {e + 1}: pérdida {l:.3f} acc {a:.2f} | val {lv:.3f} acc {av:.2f}")</code></td><td>Informe de la época.</td></tr>
-        <tr data-lines="65"><td><code>return modelo</code></td><td>Devuelve el modelo entrenado.</td></tr>
-        <tr data-lines="68"><td><code># --- uso real: necesita internet y una carpeta fotos/train/&lt;clase&gt;/*.jpg y fotos/val/&lt;clase&gt;/*.jpg ---</code></td><td>Comentario: la llamada real necesita tus fotos y conexión para bajar los pesos.</td></tr>
-        <tr data-lines="69"><td><code>modelo = transfer_learning("fotos", ResNet18_Weights.DEFAULT)</code></td><td>Ejecuta las dos fases con los pesos de ImageNet.</td></tr>
-        <tr data-lines="70"><td><code>torch.save(modelo.state_dict(), "resnet18_fotos.pth")</code></td><td>Guarda solo los pesos (el <code>state_dict</code>) en un archivo.</td></tr>
-          </tbody>
-        </table>
-      </details>
-      <div class="salida">
-        <strong>Salida esperada</strong>
-    <pre>No ejecutado con pesos reales: necesita internet para descargar ResNet18_Weights.DEFAULT y una carpeta «fotos» con imágenes tuyas.
-La función se definió y se ejecutó entera con weights=None en el fragmento 9.
-Con pesos reales verías, época a época, la pérdida y la exactitud de entrenamiento y de validación; la fase 1 (solo fc) y la fase 2 (layer4 + fc) con sus recuentos de parámetros entrenables (1.539 y 8.395.267 si tuvieras 3 clases).</pre>
-        <p>Este fragmento <strong>no se ha ejecutado con los pesos de ImageNet</strong> (no hay internet). Lo que sí se hizo es ejecutar la función entera con <code>weights=None</code> sobre una carpeta de imágenes sintéticas: es el fragmento 9. Fíjate en tres decisiones que se explican en el módulo: la cabeza se crea <em>después</em> de congelar (así nace entrenable); toda la red va en <code>eval()</code> salvo la parte que se está afinando; y el «recompilar» de Keras aquí es simplemente <strong>crear un optimizador nuevo</strong> con los parámetros y learning rates de la fase 2.</p>
-      </div>
-    </article>
-
+<a class="lab-card" href="laboratorio.html#paso-7"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 7 · Congelar el cuerpo de una red hecha con NumPy, ponerle una cabeza nueva y afinarla con dos learning rates. Pulsas ▶ y se ejecuta en tu navegador. Con <code>requires_grad_(False)</code> y <code>modelo.fc</code> en una ResNet-18, en el paso 10: ábrelo en Colab para ejecutarlo.</span></span></a>
 </section>
 
 </div>

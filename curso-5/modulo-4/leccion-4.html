@@ -21,28 +21,40 @@
       <p class="eyebrow">Curso 5 · Módulo 4 · Lección 4 de 8</p>
       <h1>Antes de predecir: eval() cambia el cálculo y no_grad() ahorra memoria</h1>
       <p class="lead">Ya tienes la carátula preparada. Faltan tres cosas: poner la red en modo evaluación, apagar el registro de gradientes y convertir las 1.000 puntuaciones en probabilidades.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-4.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-4.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Pasas la misma carátula dos veces por una red en <code>train()</code>, cada vez en un lote distinto. ¿Sale la misma predicción?<span class="hint"></span></summary>
+  <summary>Pasas la misma carátula dos veces por una red en modo entrenamiento, cada vez junto a otras carátulas distintas. ¿Sale la misma predicción?<span class="hint"></span></summary>
   <div>
-    <p><strong>No necesariamente.</strong> En <code>train()</code> la BatchNorm normaliza con la media del lote y Dropout apaga neuronas al azar: la respuesta depende de qué otras carátulas la acompañen. En <code>eval()</code> la red es una función fija de su entrada.</p>
+    <p><strong>No necesariamente.</strong> En modo entrenamiento algunas capas miran a las demás carátulas del grupo y otras apagan piezas al azar: la respuesta depende de con quién vaya. En modo evaluación, la red da siempre lo mismo para la misma carátula.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Tres pasos y para qué sirve cada uno</h2>
-<ol class="pasos">
-  <li><strong><code>modelo.eval()</code></strong>: la BatchNorm usa sus medias guardadas en vez de las del lote y Dropout deja de apagar neuronas.</li>
-  <li><strong><code>with torch.no_grad():</code></strong>: PyTorch no guarda el grafo para derivar. Ahorra memoria y tiempo; no cambia el resultado.</li>
-  <li><strong><code>softmax</code></strong>: convierte los 1.000 <em>logits</em> en probabilidades que suman 1; <code>topk</code> da las mejores.</li>
-</ol>
-<p>Las dos primeras se confunden mucho y son cosas distintas: <code>eval()</code> cambia <em>cómo se calcula</em> la salida; <code>no_grad()</code> cambia <em>si se guarda</em> lo necesario para derivar. Para predecir se usan las dos.</p>
-<p>Olvidar <code>eval()</code> es el fallo silencioso más frecuente: no da error, pero las predicciones salen distintas en cada ejecución, peores y dependientes del tamaño del lote. Si una red preentrenada «funciona raro», es lo primero que se mira.</p>
+<h2 id="idea">1 · Tres cosas antes de predecir</h2>
+<p><strong>Predecir</strong> (o hacer <strong>inferencia</strong>) es usar la red ya entrenada con una carátula nueva. Antes de llamarla se hacen tres cosas:</p>
+<ul class="flow">
+  <li class="a">modelo.eval()<small>modo evaluación</small></li>
+  <li class="b">torch.no_grad()<small>sin apuntes para derivar</small></li>
+  <li class="c">softmax y topk<small>probabilidades y las mejores</small></li>
+</ul>
+<p>Las dos primeras se confunden mucho. Son cosas distintas y se usan las dos.</p>
+</section>
+
+<section>
+<h2 id="con-numeros">2 · eval(): la misma película, la misma nota</h2>
+<p>Dos tipos de capa se portan distinto al entrenar. La <strong>BatchNorm</strong> normaliza cada valor con la media del <strong>lote</strong>, el grupo de carátulas que entra a la vez. El <strong>Dropout</strong> apaga piezas al azar para que la red no se apoye siempre en las mismas.</p>
+<p>Es un crítico que puntúa «comparando con las películas de hoy». Una película vale 3:</p>
+<div class="anim-pasos" data-titulo="La mejor o la peor del día">
+  <div class="paso"><p><strong>1.</strong> Sesión (1, 2, 3): media 2 y desviación 0,8165.</p><span class="grande">(3 − 2) / 0,8165 = +1,22</span></div>
+  <div class="paso"><p><strong>2.</strong> Sesión (3, 4, 5): media 4, misma desviación.</p><span class="grande">(3 − 4) / 0,8165 = −1,22</span></div>
+  <div class="paso"><p><strong>3.</strong> La misma película: la mejor o la peor del día, según con quién vaya.</p><span class="grande">+1,22 o −1,22</span></div>
+  <div class="paso"><p><strong>4.</strong> <code>modelo.eval()</code>: la BatchNorm usa la media y la desviación guardadas al entrenar, y el Dropout no apaga nada.</p><span class="grande">siempre la misma nota</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m4-train-eval" data-titulo="la misma muestra en train() y en eval()">
@@ -51,24 +63,52 @@
 </figure>
 
 <section>
-<h2 id="con-numeros">Con números: la mejor o la peor del día</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico</span>
-  <p>En <code>train()</code>, la BatchNorm puntúa cada película «en relación con las de hoy». Una película vale 3:</p>
-  <ol class="pasos">
-    <li>Sesión (1, 2, 3): media 2, desviación 0,8165. El 3 pasa a (3 − 2) / 0,8165 = <strong>+1,22</strong>.</li>
-    <li>Sesión (3, 4, 5): media 4, misma desviación. El mismo 3 pasa a <strong>−1,22</strong>.</li>
-    <li>En <code>eval()</code> se usan la media y la desviación guardadas al entrenar: la respuesta es siempre la misma.</li>
-  </ol>
+<h2 id="no-grad">3 · no_grad(): no apuntar para derivar</h2>
+<p>Al entrenar, PyTorch apunta cada cuenta que hace (el <strong>grafo</strong>) para poder calcular después los gradientes. Al predecir no vas a corregir nada: <code>with torch.no_grad():</code> le dice que no apunte. Ahorra memoria y tiempo.</p>
+<table>
+  <thead><tr><th>Qué</th><th>eval()</th><th>no_grad()</th></tr></thead>
+  <tbody>
+    <tr><td>Toca</td><td>BatchNorm y Dropout</td><td>los apuntes</td></tr>
+    <tr><td>¿Cambia el resultado?</td><td>Sí</td><td>No</td></tr>
+  </tbody>
+</table>
+<p>Olvidar <code>eval()</code> es el fallo silencioso más frecuente: no da error, pero las predicciones salen peores y cambian según el lote.</p>
+</section>
+
+<section>
+<h2 id="softmax">4 · De puntuaciones a probabilidades</h2>
+<p>La red no da probabilidades: da una puntuación por clase, sin escala, llamada <strong>logit</strong>. <code>softmax</code> las convierte en probabilidades: positivas y que suman 1. <code>topk(3)</code> te da las 3 mayores con su posición.</p>
+<div class="anim-pasos" data-titulo="Tres géneros: de logits a probabilidades">
+  <div class="paso"><p><strong>1.</strong> Logits de terror, comedia y drama.</p><span class="grande">(2,0; 1,0; 0,1)</span></div>
+  <div class="paso"><p><strong>2.</strong> Se eleva \( e \) a cada uno: así todos quedan positivos.</p><span class="grande">(7,389; 2,718; 1,105)</span></div>
+  <div class="paso"><p><strong>3.</strong> Se suman.</p><span class="grande">11,212</span></div>
+  <div class="paso"><p><strong>4.</strong> Cada uno entre la suma: ya suman 1.</p><span class="grande">(0,659; 0,242; 0,099)</span></div>
+  <div class="paso"><p><strong>5.</strong> El orden no cambia: gana terror, con un 65,9 %.</p><span class="grande">top 1: terror</span></div>
 </div>
 </section>
 
 <details class="predice">
   <summary>Predices con <code>eval()</code> pero sin <code>no_grad()</code>. ¿Cambian las probabilidades?<span class="hint"></span></summary>
   <div>
-    <p><strong>No.</strong> <code>no_grad()</code> no cambia el resultado: solo evita guardar el grafo de autograd. Gastarás más memoria y tiempo, pero las predicciones son las mismas. Lo que sí cambia el resultado es <code>eval()</code>.</p>
+    <p><strong>No.</strong> <code>no_grad()</code> no cambia el resultado: solo evita apuntar las cuentas. Gastarás más memoria y tiempo, pero las predicciones son las mismas. Lo que sí cambia el resultado es <code>eval()</code>.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Inferencia</dt><dd>Usar la red entrenada para predecir una carátula nueva.</dd></div>
+  <div><dt>Lote</dt><dd>El grupo de carátulas que entra a la vez en la red.</dd></div>
+  <div><dt>BatchNorm</dt><dd>Normaliza con la media del lote al entrenar; con la guardada al evaluar.</dd></div>
+  <div><dt>Dropout</dt><dd>Apaga piezas al azar al entrenar; al evaluar, no.</dd></div>
+  <div><dt>modelo.eval()</dt><dd>Modo evaluación: la misma entrada da siempre la misma salida.</dd></div>
+  <div><dt>modelo.train()</dt><dd>Vuelve al modo entrenamiento. Acuérdate antes de entrenar.</dd></div>
+  <div><dt>torch.no_grad()</dt><dd>No apunta las cuentas para derivar. Ahorra memoria; no cambia nada.</dd></div>
+  <div><dt>Logit</dt><dd>Puntuación sin escala de cada clase. <em>(2,0; 1,0; 0,1).</em></dd></div>
+  <div><dt>softmax</dt><dd>Logits a probabilidades que suman 1. <em>(0,659; 0,242; 0,099).</em></dd></div>
+  <div><dt>topk</dt><dd>Las k clases más probables, con su posición.</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -85,36 +125,36 @@
  "titulo": "¿Lo tienes?",
  "preguntas": [
   {
-   "q": "Usas una red preentrenada para predecir y olvidas <code>modelo.eval()</code> (sigue en <code>train()</code>). ¿Qué síntoma esperas?",
+   "q": "Usas una red preentrenada para predecir y olvidas <code>modelo.eval()</code> (sigue en modo entrenamiento). ¿Qué esperas?",
    "opciones": [
     "Un error inmediato de PyTorch",
-    "Respuestas distintas según los otros elementos del lote (y de una ejecución a otra con Dropout), normalmente peores",
+    "Respuestas que cambian según las otras carátulas del lote (y entre ejecuciones, por el Dropout), normalmente peores",
     "Que la red use más memoria pero dé las mismas respuestas",
     "Que tarde más, pero con el mismo resultado"
    ],
    "correcta": 1,
-   "porque": "En <code>train()</code>, BatchNorm normaliza con la media y varianza del lote en lugar de usar las guardadas, y Dropout apaga neuronas al azar. No hay error, solo resultados erráticos. El fragmento 5 lo comprueba con <code>torch.allclose(a, b)</code> entre <code>train()</code> y <code>eval()</code>: <code>False</code>; y el 17 mide un 48,1 % con lotes de una sola cifra en <code>train()</code> frente al 100 % en <code>eval()</code>."
+   "porque": "En modo entrenamiento, la BatchNorm usa la media del lote en vez de la guardada y el Dropout apaga piezas al azar. No hay error, solo resultados que bailan. El <a href=\"laboratorio.html#paso-10\">paso 10 del laboratorio</a> compara <code>train()</code> y <code>eval()</code> (<code>False</code>), y el <a href=\"laboratorio.html#paso-11\">paso 11</a> mide un 48,1 % en <code>train()</code> con lotes de una sola cifra frente al 100 % en <code>eval()</code>."
   },
   {
-   "q": "¿Cuál de estas tres afirmaciones sobre <code>eval()</code> y <code>torch.no_grad()</code> es correcta?",
+   "q": "¿Cuál de estas afirmaciones sobre <code>eval()</code> y <code>torch.no_grad()</code> es correcta?",
    "opciones": [
-    "Son sinónimos: cualquiera de los dos sirve para predecir",
-    "<code>no_grad()</code> pone la BatchNorm en modo inferencia y <code>eval()</code> ahorra memoria",
-    "<code>eval()</code> cambia cómo se calcula la salida (BatchNorm y Dropout) y <code>no_grad()</code> evita guardar el grafo; para predecir se usan los dos",
+    "Son lo mismo: cualquiera de los dos sirve para predecir",
+    "<code>no_grad()</code> fija la BatchNorm y <code>eval()</code> ahorra memoria",
+    "<code>eval()</code> cambia cómo se calcula la salida (BatchNorm y Dropout) y <code>no_grad()</code> evita apuntar las cuentas; para predecir se usan los dos",
     "<code>eval()</code> congela los pesos para siempre"
    ],
    "correcta": 2,
-   "porque": "Son cosas independientes. <code>eval()</code> afecta a BatchNorm y Dropout; <code>no_grad()</code> solo decide si autograd registra las operaciones (ahorra memoria y tiempo). El fragmento 5 los separa: con <code>no_grad()</code>, <code>requires_grad</code> es <code>False</code>, y <code>train()</code> frente a <code>eval()</code> da salidas distintas sin tocar los gradientes. Y <code>eval()</code> no congela nada; se puede volver a <code>train()</code>."
+   "porque": "Son cosas independientes. <code>eval()</code> afecta a BatchNorm y Dropout; <code>no_grad()</code> solo decide si PyTorch apunta las cuentas para derivar. Y <code>eval()</code> no congela nada: se puede volver a <code>train()</code>."
   },
   {
-   "q": "La red devuelve 1.000 <em>logits</em>. ¿Qué hace <code>softmax</code> con ellos?",
+   "q": "La red devuelve 1.000 logits. ¿Qué hace <code>softmax</code> con ellos?",
    "opciones": [
     "Los ordena de mayor a menor",
     "Los convierte en probabilidades que suman 1",
     "Se queda con el mayor y borra el resto"
    ],
    "correcta": 1,
-   "porque": "Los logits son puntuaciones sin escala; <code>softmax</code> las convierte en probabilidades positivas que suman 1, sin cambiar cuál es la mayor. Para ordenar y quedarte con las mejores está <code>topk</code>."
+   "porque": "Los logits son puntuaciones sin escala; <code>softmax</code> las convierte en probabilidades positivas que suman 1, sin cambiar cuál es la mayor. Para quedarte con las mejores está <code>topk</code>."
   }
  ]
 }
@@ -122,7 +162,7 @@
 </section>
 
 <details class="profundizar">
-  <summary><span>Profundizar: la explicación completa<small>Los tres pasos con inference_mode(), la diferencia entre eval() y no_grad(), el ejemplo de las dos sesiones completo, lo que mide el fragmento 5 y el aviso de volver a train().</small></span></summary>
+  <summary><span>Profundizar: la explicación completa<small>Los tres pasos con inference_mode(), la diferencia entre eval() y no_grad(), el ejemplo de las dos sesiones completo, lo que mide el laboratorio y el aviso de volver a train().</small></span></summary>
   <div class="prof-body">
 <h2 id="inferencia">Predecir con la red: <code>eval()</code>, <code>no_grad()</code> y <code>softmax</code></h2>
 
@@ -152,7 +192,7 @@
   <p><strong>Fíjate en.</strong> En <code>train()</code> la salida de tu película cambia con las otras de la sesión y, con Dropout, con la máscara aleatoria. En <code>eval()</code> no cambia nunca: la red es una función fija de su entrada, que es lo que quieres al predecir.</p>
 </div>
 
-<p>El <a href="#frag-5">fragmento 5</a> hace una inferencia completa con una ResNet-18 sin pesos entrenados (con pesos al azar, así que las clases que salen no significan nada: lo que importa es la mecánica), y mide <code>train() == eval()</code> (<code>False</code>), el efecto de olvidar <code>no_grad()</code> y el de <code>inference_mode()</code>. Con los pesos de ImageNet, la secuencia sería la misma línea por línea.</p>
+<p>El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> hace una inferencia completa con una ResNet-18 sin pesos entrenados (con pesos al azar, así que las clases que salen no significan nada: lo que importa es la mecánica), y mide <code>train() == eval()</code> (<code>False</code>), el efecto de olvidar <code>no_grad()</code> y el de <code>inference_mode()</code>. Con los pesos de ImageNet, la secuencia sería la misma línea por línea.</p>
 
 <div class="callout ojo">
   <span class="lbl">Ojo</span>
@@ -161,94 +201,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-5">
-      <header>
-        <h3>5 · Usar la red para predecir: eval(), no_grad(), softmax y las cinco mejores clases</h3>
-        <p class="para-que"><strong>Para qué sirve</strong> Hacer una inferencia completa con una ResNet-18: poner el modelo en modo evaluación, desactivar el grafo de gradientes, convertir las puntuaciones en probabilidades con <code>softmax</code>, leer las clases más probables con <code>topk</code> y ver qué cambia entre <code>train()</code> y <code>eval()</code> y entre <code>no_grad()</code> e <code>inference_mode()</code>. Con pesos al azar las respuestas no significan nada; lo que importa es la mecánica.</p>
-      </header>
-      <pre class="code"><code>import torch
-from torchvision import models
-from torchvision.models import ResNet18_Weights
-
-torch.manual_seed(0)
-modelo = models.resnet18(weights=None)
-categorias = ResNet18_Weights.DEFAULT.meta["categories"]
-x = torch.randn(1, 3, 224, 224)
-
-modelo.eval()
-with torch.no_grad():
-    logits = modelo(x)
-print(logits.shape, logits.requires_grad)
-
-probs = torch.softmax(logits, dim=1)
-print(round(probs.sum().item(), 4), round(probs.max().item(), 4))
-top = probs.topk(3)
-for p, i in zip(top.values[0], top.indices[0]):
-    print(f"{i.item():4d} {categorias[i]:&lt;26s} {p.item():.4f}")
-
-salida = modelo(x)
-print("sin no_grad:", salida.requires_grad, salida.grad_fn is not None)
-
-modelo.train()
-a = modelo(x)
-modelo.eval()
-b = modelo(x)
-print("train() == eval():", torch.allclose(a, b))
-
-with torch.inference_mode():
-    c = modelo(x)
-print("inference_mode:", c.requires_grad, c.is_inference())</code></pre>
-      <details class="linea-a-linea" open>
-        <summary>Línea por línea</summary>
-        <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-        <table class="lineas">
-          <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-          <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>PyTorch.</td></tr>
-        <tr data-lines="2"><td><code>from torchvision import models</code></td><td>Catálogo de modelos.</td></tr>
-        <tr data-lines="3"><td><code>from torchvision.models import ResNet18_Weights</code></td><td>Los pesos, de los que solo vamos a leer los nombres de las clases.</td></tr>
-        <tr data-lines="5"><td><code>torch.manual_seed(0)</code></td><td>Semilla, para que los pesos aleatorios y la entrada sean siempre los mismos.</td></tr>
-        <tr data-lines="6"><td><code>modelo = models.resnet18(weights=None)</code></td><td>ResNet-18 con pesos al azar (sin internet no hay otros).</td></tr>
-        <tr data-lines="7"><td><code>categorias = ResNet18_Weights.DEFAULT.meta["categories"]</code></td><td>Los 1.000 nombres de clase de ImageNet, leídos de los metadatos (esto no descarga nada).</td></tr>
-        <tr data-lines="8"><td><code>x = torch.randn(1, 3, 224, 224)</code></td><td>Una imagen inventada ya «preprocesada»: lote de 1, 3 canales, 224×224.</td></tr>
-        <tr data-lines="10"><td><code>modelo.eval()</code></td><td>Modo evaluación: BatchNorm usa sus estadísticas guardadas y Dropout (si hubiera) no apaga nada. Es obligatorio antes de predecir.</td></tr>
-        <tr data-lines="11"><td><code>with torch.no_grad():</code></td><td>Dentro de este bloque PyTorch no registra operaciones para calcular gradientes: menos memoria y más rapidez, y el resultado queda desconectado del grafo.</td></tr>
-        <tr data-lines="12"><td><code>logits = modelo(x)</code></td><td>Las 1.000 puntuaciones crudas (<em>logits</em>), una por clase.</td></tr>
-        <tr data-lines="13"><td><code>print(logits.shape, logits.requires_grad)</code></td><td>Forma del resultado y si seguiría conectado al grafo de gradientes.</td></tr>
-        <tr data-lines="15"><td><code>probs = torch.softmax(logits, dim=1)</code></td><td>Convierte las puntuaciones en probabilidades que suman 1. <code>dim=1</code> es el eje de las clases.</td></tr>
-        <tr data-lines="16"><td><code>print(round(probs.sum().item(), 4), round(probs.max().item(), 4))</code></td><td>Comprobación: las probabilidades suman 1 y se imprime la mayor.</td></tr>
-        <tr data-lines="17"><td><code>top = probs.topk(3)</code></td><td>Las 3 probabilidades mayores y sus índices de clase.</td></tr>
-        <tr data-lines="18"><td><code>for p, i in zip(top.values[0], top.indices[0]):</code></td><td>Recorre las tres a la vez (<code>[0]</code> = primera imagen del lote).</td></tr>
-        <tr data-lines="19"><td><code>print(f"{i.item():4d} {categorias[i]:&lt;26s} {p.item():.4f}")</code></td><td>Índice de clase, nombre (leído de la lista de categorías) y probabilidad.</td></tr>
-        <tr data-lines="21"><td><code>salida = modelo(x)</code></td><td>Lo mismo pero <strong>fuera</strong> de <code>no_grad</code>.</td></tr>
-        <tr data-lines="22"><td><code>print("sin no_grad:", salida.requires_grad, salida.grad_fn is not None)</code></td><td>Ahora la salida sí está conectada al grafo (<code>requires_grad=True</code> y tiene <code>grad_fn</code>): se está gastando memoria para algo que no se va a entrenar.</td></tr>
-        <tr data-lines="24"><td><code>modelo.train()</code></td><td>Cambia a modo entrenamiento.</td></tr>
-        <tr data-lines="25"><td><code>a = modelo(x)</code></td><td>Predicción en modo entrenamiento: BatchNorm normaliza con las estadísticas <em>de este lote</em>.</td></tr>
-        <tr data-lines="26"><td><code>modelo.eval()</code></td><td>Vuelve a modo evaluación.</td></tr>
-        <tr data-lines="27"><td><code>b = modelo(x)</code></td><td>Predicción en modo evaluación: BatchNorm usa sus estadísticas guardadas.</td></tr>
-        <tr data-lines="28"><td><code>print("train() == eval():", torch.allclose(a, b))</code></td><td>Misma imagen, mismo modelo, resultados distintos según el modo.</td></tr>
-        <tr data-lines="30"><td><code>with torch.inference_mode():</code></td><td>Una versión todavía más estricta de <code>no_grad</code> pensada para producción.</td></tr>
-        <tr data-lines="31"><td><code>c = modelo(x)</code></td><td>Predicción dentro de ese bloque.</td></tr>
-        <tr data-lines="32"><td><code>print("inference_mode:", c.requires_grad, c.is_inference())</code></td><td>El resultado no tiene gradientes y está marcado como «tensor de inferencia» (no se podrá usar luego para entrenar).</td></tr>
-          </tbody>
-        </table>
-      </details>
-      <div class="salida">
-        <strong>Salida esperada</strong>
-    <pre>torch.Size([1, 1000]) False
-1.0 0.0865
- 238 Greater Swiss Mountain dog 0.0865
-  58 water snake                0.0560
- 381 spider monkey              0.0468
-sin no_grad: True True
-train() == eval(): False
-inference_mode: False True</pre>
-        <p>Con <code>no_grad()</code> la salida tiene forma <code>(1, 1000)</code> y <code>requires_grad=False</code>; sin él, <code>requires_grad=True</code>. Las probabilidades suman 1,0 y la mayor es 0,0865: con pesos aleatorios la red reparte la probabilidad sin criterio, y que la «mejor clase» sea <em>Greater Swiss Mountain dog</em> (índice 238) no significa nada. <strong>Con los pesos de ImageNet descargados</strong>, la misma secuencia de líneas (preprocesar la foto, <code>eval()</code>, <code>no_grad()</code>, <code>softmax</code>, <code>topk</code>) daría las clases reales; eso no se ha podido ejecutar aquí. Lo que sí se comprueba es el efecto de los modos: <code>train() == eval()</code> da <code>False</code> (BatchNorm normaliza distinto) y <code>inference_mode</code> devuelve un tensor sin gradientes marcado como de inferencia.</p>
-      </div>
-    </article>
-
+<a class="lab-card" href="laboratorio.html#paso-4"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 4 · Una BatchNorm a mano en modo entrenamiento y en modo evaluación, y la softmax con las tres mejores clases. Pulsas ▶ y se ejecuta en tu navegador. Con una ResNet-18 de verdad (<code>eval()</code>, <code>no_grad()</code>, <code>topk</code>), en el paso 10: ábrelo en Colab para ejecutarlo.</span></span></a>
 </section>
 
 </div>
