@@ -167,7 +167,7 @@
     "Descongelar las primeras capas, que son las más específicas del problema"
    ],
    "correcta": 2,
-   "porque": "Cambiar trainable exige recompilar; el learning rate debe ser muy bajo para no destrozar los pesos preentrenados (el fragmento 15 muestra que 1e-2 sin cuidado rinde peor); y las capas BatchNorm no deben actualizar sus estadísticas con tus lotes. Además se descongelan las capas finales, que son las más específicas de ImageNet; las primeras detectan bordes y texturas universales y conviene conservarlas."
+   "porque": "Cambiar trainable exige recompilar; el learning rate debe ser muy bajo para no destrozar los pesos preentrenados (el paso 10 del laboratorio muestra que 1e-2 sin cuidado rinde peor); y las capas BatchNorm no deben actualizar sus estadísticas con tus lotes. Además se descongelan las capas finales, que son las más específicas de ImageNet; las primeras detectan bordes y texturas universales y conviene conservarlas."
   },
   {
    "q": "Usas MobileNetV2 pero divides los píxeles entre 255 en lugar de usar su <code>preprocess_input</code>. ¿Qué pasa?",
@@ -231,7 +231,7 @@
     <tr><td>EfficientNet</td><td>Nada: el modelo ya trae el reescalado dentro</td><td>[200 · 100 · 50]</td></tr>
   </tbody>
 </table>
-<p>Las cuentas de la tabla salen a mano: para VGG, \( 50-103{,}939=-53{,}939 \) (azul), \( 100-116{,}779=-16{,}779 \) (verde), \( 200-123{,}68=76{,}32 \) (rojo); para MobileNetV2, \( 200/127{,}5-1=0{,}5686 \). El fragmento 14 las hace con Keras y las compara.</p>
+<p>Las cuentas de la tabla salen a mano: para VGG, \( 50-103{,}939=-53{,}939 \) (azul), \( 100-116{,}779=-16{,}779 \) (verde), \( 200-123{,}68=76{,}32 \) (rojo); para MobileNetV2, \( 200/127{,}5-1=0{,}5686 \). El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> comprueba la de MobileNetV2 con Keras.</p>
 
 <div class="callout recuerda">
   <span class="lbl">Experimento de arriba: «El mismo píxel de un fotograma, preparado para cada modelo», con todo detalle</span>
@@ -240,11 +240,11 @@
 </div>
 
 <h3>La receta completa en Keras 3</h3>
-<p>Se escribe con la API funcional. Cada línea del fragmento 13 hace algo distinto: <code>base = MobileNetV2(weights=…, include_top=False)</code>, <code>base.trainable = False</code>, una entrada, la augmentation, <code>preprocess_input</code>, <code>x = base(x, training=False)</code>, <code>GlobalAveragePooling2D</code>, <code>Dropout</code> y <code>Dense(5, softmax)</code>. El número de parámetros en la fase 1 lo puedes calcular: la salida del cuerpo tiene 1 280 canales, así que la cabeza tiene \( 1280\cdot5+5=6\,405 \) entrenables y los 2 257 984 del cuerpo, congelados.</p>
+<p>Se escribe con la API funcional (el <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> la monta sin augmentation ni Dropout). Cada línea hace algo distinto: <code>base = MobileNetV2(weights=…, include_top=False)</code>, <code>base.trainable = False</code>, una entrada, la augmentation, <code>preprocess_input</code>, <code>x = base(x, training=False)</code>, <code>GlobalAveragePooling2D</code>, <code>Dropout</code> y <code>Dense(5, softmax)</code>. El número de parámetros en la fase 1 lo puedes calcular: la salida del cuerpo tiene 1 280 canales, así que la cabeza tiene \( 1280\cdot5+5=6\,405 \) entrenables y los 2 257 984 del cuerpo, congelados.</p>
 
 <div class="callout ojo">
   <span class="lbl">Ojo: <code>weights="imagenet"</code> necesita internet</span>
-  <p>Con conexión, <code>weights="imagenet"</code> descarga los pesos preentrenados la primera vez. <strong>Los fragmentos de este módulo se ejecutaron sin conexión</strong>, así que usan <code>weights=None</code>: pesos aleatorios con exactamente la misma estructura. Sirven para estudiar la mecánica (formas, congelar, contar parámetros), pero un cuerpo con pesos aleatorios <em>no</em> trae el conocimiento de ImageNet: el fragmento 12 muestra el error real <code>URL fetch failure</code> al pedirlo sin red. En tu ordenador con internet solo cambias <code>None</code> por <code>"imagenet"</code>. Otra regla: con <code>include_top=True</code> y pesos de ImageNet la entrada debe ser (224, 224, 3); con <code>include_top=False</code> puedes usar otro tamaño.</p>
+  <p>Con conexión, <code>weights="imagenet"</code> descarga los pesos preentrenados la primera vez. <strong>El laboratorio de este módulo se ejecutó sin conexión</strong>, así que usan <code>weights=None</code>: pesos aleatorios con exactamente la misma estructura. Sirven para estudiar la mecánica (formas, congelar, contar parámetros), pero un cuerpo con pesos aleatorios <em>no</em> trae el conocimiento de ImageNet: si lo pides sin red, sale el error <code>URL fetch failure</code>. En tu ordenador con internet solo cambias <code>None</code> por <code>"imagenet"</code>. Otra regla: con <code>include_top=True</code> y pesos de ImageNet la entrada debe ser (224, 224, 3); con <code>include_top=False</code> puedes usar otro tamaño.</p>
 </div>
 
 <h3>Congelar y descongelar: qué hace <code>trainable</code></h3>
@@ -273,10 +273,10 @@
   </ol>
 </div>
 <p>Por eso hay dos comportamientos. <strong>En entrenamiento</strong> normaliza con la media y varianza <em>del lote</em> y actualiza la media móvil. <strong>En inferencia</strong> normaliza con la media móvil guardada, así que el resultado de una imagen no depende de las otras del lote. Cada canal tiene 4 valores: \( \gamma \) y \( \beta \) (entrenables) y la media y varianza móviles (no entrenables, pero se guardan).</p>
-<p>¿Qué pasa en el ajuste fino? Si dejas esa capa en modo entrenamiento, sus estadísticas, aprendidas con millones de imágenes, se reescriben con tus lotes pequeños y ruidosos desde el primer paso. Por eso se aplican dos medidas: llamar al cuerpo con <code>training=False</code> (<code>x = base(x, training=False)</code>) y mantener congeladas las BatchNorm. El fragmento 13 demuestra el efecto de congelarla (en Keras 3, <code>trainable=False</code> en una BatchNorm implica modo inferencia): al llamarla con <code>training=True</code> tras congelarla, su media móvil <strong>no cambia</strong> y su salida es idéntica a la de <code>training=False</code>. Y cuenta los parámetros de las dos fases: 6 405 entrenables en la fase 1, y 1 201 285 si descongelas las últimas 20 capas del cuerpo manteniendo las BatchNorm congeladas.</p>
+<p>¿Qué pasa en el ajuste fino? Si dejas esa capa en modo entrenamiento, sus estadísticas, aprendidas con millones de imágenes, se reescriben con tus lotes pequeños y ruidosos desde el primer paso. Por eso se aplican dos medidas: llamar al cuerpo con <code>training=False</code> (<code>x = base(x, training=False)</code>) y mantener congeladas las BatchNorm. Se puede comprobar el efecto de congelarla (en Keras 3, <code>trainable=False</code> en una BatchNorm implica modo inferencia): al llamarla con <code>training=True</code> tras congelarla, su media móvil <strong>no cambia</strong> y su salida es idéntica a la de <code>training=False</code>. Y los parámetros de las dos fases son 6 405 entrenables en la fase 1, y 1 201 285 si descongelas las últimas 20 capas del cuerpo manteniendo las BatchNorm congeladas.</p>
 
 <h3>¿De verdad ayuda? Un experimento real, y honesto</h3>
-<p>Sin internet no podemos usar ImageNet, así que el fragmento 15 reproduce la situación en pequeño: se «preentrena» un cuerpo con 808 dígitos (10 clases) y se reutiliza en otra tarea, <em>par o impar</em>, con solo <strong>30</strong> imágenes etiquetadas, probando con 959. Se repite con 3 semillas. Resultados reales:</p>
+<p>Sin internet no podemos usar ImageNet, así que el <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> reproduce la situación en pequeño: se «preentrena» un cuerpo con 808 dígitos (10 clases) y se reutiliza en otra tarea, <em>par o impar</em>, con solo <strong>30</strong> imágenes etiquetadas, probando con 959. Se repite con 3 semillas. Resultados reales:</p>
 <table>
   <caption>Precisión media en test (30 imágenes de entrenamiento, 3 semillas)</caption>
   <thead><tr><th>Variante</th><th>Precisión media</th><th>Por semilla</th></tr></thead>
@@ -304,10 +304,9 @@
 
 <section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<a class="lab-card" href="laboratorio.html#paso-7"><span class="lc-ico" aria-hidden="true">🧪</span>
-  <span><strong>Ver el código de esta lección en el Laboratorio</strong>
-  <span>Paso 7 · Transfer learning con 30 imágenes: preentrenar, congelar, ajuste fino y recompilar, línea a línea.</span></span></a>
-<p>Los fragmentos 13 (MobileNetV2 en dos fases), 14 (<code>preprocess_input</code>) y 12 (qué falla sin internet) están en <a href="laboratorio.html#frag-l6">«Más código del módulo»</a>.</p>
+<a class="lab-card" href="laboratorio.html#paso-10"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 10 · MobileNetV2 congelada con su cabeza nueva, y transfer learning con 30 imágenes: congelar, ajuste fino y recompilar. Ábrelo en Colab para ejecutarlo.</span></span></a>
 </section>
 
 </div>
