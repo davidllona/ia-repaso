@@ -16,7 +16,7 @@ Formato de la fuente (ver docs/CUADERNOS.md):
   - ```lineas            explicación línea a línea de la celda anterior. Bloques separados por una línea
                          en blanco: 1.ª línea = el código; resto = explicación; '> ' = «Se lee así».
 """
-import base64, contextlib, html, io, json, os, re, shutil, sys, tempfile, traceback, ast, warnings
+import base64, contextlib, linecache, html, io, json, os, re, shutil, sys, tempfile, traceback, ast, warnings
 import yaml, markdown
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -127,13 +127,15 @@ def ejecutar_todo(items, datos):
             buf, res = io.StringIO(), None
             try:
                 with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
-                    tree = ast.parse(src, "<celda>", "exec")
+                    nombre = "<celda-%d>" % i   # nombre propio + linecache: así AutoGraph/inspect pueden leer el código
+                    linecache.cache[nombre] = (len(src), None, src.splitlines(True), nombre)
+                    tree = ast.parse(src, nombre, "exec")
                     last = None
                     if tree.body and isinstance(tree.body[-1], ast.Expr):
                         last = ast.Expression(tree.body.pop().value)
-                    exec(compile(tree, "<celda>", "exec"), G)
+                    exec(compile(tree, nombre, "exec"), G)
                     if last is not None:
-                        res = mostrar(eval(compile(last, "<celda>", "eval"), G))
+                        res = mostrar(eval(compile(last, nombre, "eval"), G))
             except Exception:
                 sys.exit("ERROR en la celda %d:\n%s\n%s" % (i, src, traceback.format_exc()))
             it["salida"] = {"out": buf.getvalue(), "res": res, "figs": figuras()}
