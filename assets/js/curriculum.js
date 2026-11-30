@@ -390,7 +390,8 @@ window.CURRICULUM = {
             {"n": 5, "slug": "leccion-5", "title": "Imágenes: PyTorch quiere el canal delante, (C, H, W)", "blurb": "PIL (ancho, alto), NumPy (H, W, C), tensor (C, H, W) y lote (B, C, H, W); permute no es reshape; ImageFolder.", "min": 3},
             {"n": 6, "slug": "leccion-6", "title": "El DataLoader baraja los índices y los corta en lotes", "blurb": "len(cargador) = ⌈N/B⌉, for y next(iter()), shuffle solo en entrenamiento, drop_last y WeightedRandomSampler.", "min": 3},
             {"n": 7, "slug": "leccion-7", "title": "Cómo se fabrica cada bandeja: collate_fn apila y num_workers adelanta", "blurb": "default_collate apila en (B, …) y falla con tamaños distintos; el padding lo arregla; num_workers prepara lotes en paralelo.", "min": 3},
-            {"n": 8, "slug": "leccion-8", "title": "Tres conjuntos sin fugas: random_split, Subset y dos datasets", "blurb": "random_split con fracciones (1797 → 1258/270/269), Subset, semilla fija, la trampa del aumento y los errores típicos.", "min": 3}
+            {"n": 8, "slug": "leccion-8", "title": "Tres conjuntos sin fugas: random_split, Subset y dos datasets", "blurb": "random_split con fracciones (1797 → 1258/270/269), Subset, semilla fija, la trampa del aumento y los errores típicos.", "min": 3},
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿Cómo se le sirve el catálogo de Netflix al modelo, bandeja a bandeja?", "blurb": "Con NumPy fabricas a mano lotes, un Dataset, transformaciones, aumento, un cargador y el reparto en tres conjuntos; al final, lo mismo con PyTorch. Se ejecuta en tu navegador, y el paso de PyTorch en Colab.", "min": 60}
           ]
         },
         {

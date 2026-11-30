@@ -20,8 +20,8 @@
     <div>
       <p class="eyebrow">Curso 4 · Módulo 2 · Lección 6 de 8</p>
       <h1>El DataLoader baraja los índices y los corta en lotes</h1>
-      <p class="lead">Ya sabes sacar la ficha <em>i</em>. El <code>DataLoader</code> decide <strong>qué índices se piden, en qué orden y de cuántos en cuántos</strong>, y te entrega lotes listos para el modelo.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a></p>
+      <p class="lead">Ya sabes sacar la ficha <em>i</em>. El <code>DataLoader</code> decide <strong>qué fichas se piden, en qué orden y de cuántas en cuántas</strong>, y te entrega lotes listos para el modelo.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
@@ -30,59 +30,107 @@
 <details class="predice">
   <summary>Un mini-catálogo de 10 películas con <code>batch_size=4</code>. ¿Cuántos lotes salen por época y de qué tamaño es el último?<span class="hint"></span></summary>
   <div>
-    <p><strong>3 lotes: 4 + 4 + 2.</strong> \( \lceil 10/4 \rceil = 3 \): el último lote es más pequeño pero también cuenta. Con <code>drop_last=True</code> serían \( \lfloor 10/4 \rfloor = 2 \) y las dos películas sobrantes se quedarían fuera esa época.</p>
+    <p><strong>3 lotes: 4 + 4 + 2.</strong> El último es más pequeño pero también cuenta. Con <code>drop_last=True</code> serían 2, y las dos películas sobrantes se quedarían fuera esa época.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Quién elige los índices</h2>
-<p>El <code>DataLoader</code> es quien prepara las bandejas de una noche de cine:</p>
+<h2 id="idea">1 · Quién prepara las bandejas</h2>
+<p>El <code>DataLoader</code> (el «cargador») es el camarero de la noche de cine. Trabaja en cuatro pasos:</p>
 <ul class="flow">
-  <li class="a">SAMPLER<small>elige los índices<br>[3, 7, 5, 2, 0, …]</small></li>
-  <li class="b">AGRUPAR<small>cortes de B índices<br>[3, 7, 5, 2] [0, 8, …]</small></li>
-  <li class="c">DATASET<small>ds[3], ds[7]…<br>+ transforms</small></li>
-  <li class="d">COLLATE<small>apila → tensor<br>(B, …)</small></li>
+  <li class="a">SAMPLER<small>elige el orden:<br>3, 7, 5, 2, 0…</small></li>
+  <li class="b">AGRUPAR<small>de 4 en 4:<br>[3, 7, 5, 2] …</small></li>
+  <li class="c">DATASET<small>pide ds[3], ds[7]…<br>con sus transforms</small></li>
+  <li class="d">APILAR<small>junta las 4 fichas<br>en un tensor (4, …)</small></li>
 </ul>
-<p><code>len(cargador)</code> es el número de lotes por época, \( \lceil N/B \rceil \). Se recorre con <code>for lote_x, lote_y in cargador:</code>, y para ver un solo lote, <code>next(iter(cargador))</code> (no <code>next(cargador)</code>, que da error).</p>
-<p>Con <strong><code>shuffle=True</code></strong>, cada época empieza con una permutación nueva de los índices. Es clave en entrenamiento porque los datos suelen venir ordenados: si el catálogo va primero con todas las comedias y luego con todo el terror, sin barajar el modelo aprendería «todo es comedia» y luego «todo es terror». En validación y prueba no hace falta barajar. Para repetir el mismo barajado, pasa <code>generator=torch.Generator().manual_seed(0)</code>.</p>
-<p><strong><code>drop_last=True</code></strong> tira el último lote si está incompleto. Y un <strong><code>sampler</code></strong> propio, como <code>WeightedRandomSampler</code>, sortea dando más peso a la clase rara.</p>
+<p>El <strong>sampler</strong> es la pieza que decide el orden de las fichas. Apilar es poner las fichas una encima de otra: la primera medida del lote es siempre <em>B</em>.</p>
+</section>
+
+<section>
+<h2 id="contar">2 · Contar lotes y recorrerlos</h2>
+<p><code>len(cargador)</code> dice cuántos lotes hay por época: N entre B, hacia arriba. Se recorren con un bucle <code>for</code>, que entrega un lote en cada vuelta. Para ver solo el primero: <code>next(iter(cargador))</code>.</p>
+<div class="anim-pasos" data-titulo="10 películas, lotes de 4, barajadas">
+  <div class="paso"><p><strong>1.</strong> Las fichas van de la 0 a la 9.</p><span class="grande">0 1 2 3 4 5 6 7 8 9</span></div>
+  <div class="paso"><p><strong>2.</strong> El sampler las baraja (con semilla 0).</p><span class="grande">3 7 5 2 0 8 1 6 9 4</span></div>
+  <div class="paso"><p><strong>3.</strong> Se cortan de 4 en 4. El último trozo tiene 2.</p><span class="grande">[3 7 5 2] [0 8 1 6] [9 4]</span></div>
+  <div class="paso"><p><strong>4.</strong> Cada trozo se convierte en un lote apilado.</p><span class="grande">(4, 1) · (4, 1) · (2, 1)</span></div>
+  <div class="paso"><p><strong>5.</strong> Nueva época: nuevo barajado. Cada película sale una vez por época.</p><span class="grande">[1 3 2 7] [5 9 0 6] [4 8]</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso4/c4m2-reparto-lotes" data-titulo="Cómo reparte el DataLoader las muestras en tres épocas">
-  <div class="haz">Con N = 10 y batch_size = 4, alterna «shuffle=True» y luego «drop_last=True». Prueba N = 9 con batch_size = 8.</div>
-  <div class="observa">Cada color es un lote. Con shuffle cada época es otra permutación y cada película sale una sola vez; con N = 9 y B = 8, el último lote tiene 1 sola película.</div>
+  <div class="haz">Con N = 10 y batch_size = 4, alterna «shuffle=True» y «drop_last=True». Prueba N = 9 con batch_size = 8.</div>
+  <div class="observa">Cada color es un lote. Con N = 9 y B = 8, el último lote tiene 1 sola película.</div>
 </figure>
 
 <section>
-<h2 id="numeros">Con números: 10 películas, lotes de 4</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · los lotes que imprime PyTorch</span>
-  <table>
-    <thead><tr><th>Opción</th><th>Lotes</th></tr></thead>
-    <tbody>
-      <tr><td><code>shuffle=False</code></td><td class="res">[0,1,2,3] [4,5,6,7] [8,9]</td></tr>
-      <tr><td><code>shuffle=True</code>, época 0</td><td class="res">[3,7,5,2] [0,8,1,6] [9,4]</td></tr>
-      <tr><td><code>shuffle=True</code>, época 1</td><td class="res">[1,3,2,7] [5,9,0,6] [4,8]</td></tr>
-      <tr><td><code>drop_last=True</code></td><td class="res">[0,1,2,3] [4,5,6,7]</td></tr>
-    </tbody>
-  </table>
-  <p>Con semilla 0. Cada lote de entradas mide \( (B, 1) \) y el de etiquetas \( (B,) \): la primera dimensión es siempre el lote.</p>
+<h2 id="barajar">3 · Barajar solo en entrenamiento</h2>
+<p>Los datos suelen venir ordenados. Si el catálogo trae primero todas las comedias y luego todo el terror, sin barajar el modelo aprendería «todo es comedia» y después «todo es terror».</p>
+<div class="cards">
+  <div class="card">
+    <h4>Entrenamiento</h4>
+    <p><code>shuffle=True</code>: otro orden en cada época.</p>
+  </div>
+  <div class="card">
+    <h4>Validación y prueba</h4>
+    <p><code>shuffle=False</code>: la nota final no depende del orden.</p>
+  </div>
+</div>
+<p>Para repetir el mismo barajado otro día, se le da una <strong>semilla</strong> (un número que fija el azar): <code>generator=torch.Generator().manual_seed(0)</code>.</p>
+</section>
+
+<section>
+<h2 id="numeros">4 · Con números: 10 películas, lotes de 4</h2>
+<table>
+  <thead><tr><th>Opción</th><th>Lotes</th></tr></thead>
+  <tbody>
+    <tr><td><code>shuffle=False</code></td><td class="res">[0,1,2,3] [4,5,6,7] [8,9]</td></tr>
+    <tr><td><code>shuffle=True</code>, época 0</td><td class="res">[3,7,5,2] [0,8,1,6] [9,4]</td></tr>
+    <tr><td><code>shuffle=True</code>, época 1</td><td class="res">[1,3,2,7] [5,9,0,6] [4,8]</td></tr>
+    <tr><td><code>drop_last=True</code></td><td class="res">[0,1,2,3] [4,5,6,7]</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section>
+<h2 id="sampler">5 · Un sampler con pesos para la clase rara</h2>
+<p>Si hay 8 comedias y solo 2 de terror, el modelo casi no ve terror. <code>WeightedRandomSampler</code> sortea las fichas dando más peso a la clase rara.</p>
+<div class="anim-pasos" data-titulo="8 comedias y 2 de terror">
+  <div class="paso"><p><strong>1.</strong> Peso de cada ficha: 1 entre lo que abunda su clase.</p><span class="grande">comedia 1/8 · terror 1/2</span></div>
+  <div class="paso"><p><strong>2.</strong> Las dos clases suman lo mismo: 8 · 1/8 = 1 y 2 · 1/2 = 1.</p><span class="grande">mitad y mitad</span></div>
+  <div class="paso"><p><strong>3.</strong> Se sortean 10 fichas, pudiendo repetir.</p><span class="grande">9 8 7 9 8 9 2 5 8 4</span></div>
+  <div class="paso"><p><strong>4.</strong> Salen 6 de terror, frente a 2 sin pesos.</p><span class="grande">6 de 10</span></div>
 </div>
 </section>
 
 <details class="predice">
   <summary>Un catálogo de 9 películas con <code>batch_size=8</code>. ¿Qué tiene el último lote, y te conviene <code>drop_last=True</code>?<span class="hint"></span></summary>
   <div>
-    <p><strong>Una sola película.</strong> Su gradiente es muy ruidoso, pesa tanto como un lote de 8 si promedias las pérdidas por lote, y una capa <code>BatchNorm</code> falla con una sola muestra. Sí conviene <code>drop_last=True</code>; con <code>shuffle</code>, la película descartada cambia cada época.</p>
+    <p><strong>Una sola película.</strong> Su gradiente es muy ruidoso y algunas capas fallan con una sola muestra. Sí conviene <code>drop_last=True</code>; con <code>shuffle</code>, la película que sobra cambia cada época.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>DataLoader</dt><dd>Sirve lotes: elige orden, agrupa, pide y apila.</dd></div>
+  <div><dt>batch_size</dt><dd>Fichas por lote. <em>10 fichas y 4: lotes de 4, 4 y 2.</em></dd></div>
+  <div><dt>len(cargador)</dt><dd>Lotes por época: N entre B, hacia arriba.</dd></div>
+  <div><dt>next(iter(cargador))</dt><dd>Saca solo el primer lote, para mirarlo.</dd></div>
+  <div><dt>shuffle</dt><dd>Barajar en cada época. Sí en entrenamiento; no en validación ni prueba.</dd></div>
+  <div><dt>Semilla</dt><dd>Número que fija el azar para repetir el mismo barajado.</dd></div>
+  <div><dt>drop_last</dt><dd>Tira el último lote si está incompleto. <em>10 y 4: 2 lotes.</em></dd></div>
+  <div><dt>Sampler</dt><dd>La pieza que decide el orden de las fichas.</dd></div>
+  <div><dt>WeightedRandomSampler</dt><dd>Sortea con pesos para que la clase rara salga más. <em>2 de 10 → 6 de 10.</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
     <li><code>len(cargador)</code> = ⌈N/B⌉ lotes (⌊N/B⌋ con <code>drop_last=True</code>); se recorre con <code>for</code>.</li>
     <li><code>shuffle=True</code> en entrenamiento (los datos vienen ordenados), <code>False</code> en validación y prueba.</li>
-    <li><code>generator</code> con semilla para repetir; <code>sampler</code> para decidir tú los índices.</li>
+    <li><code>generator</code> con semilla para repetir; <code>sampler</code> para decidir tú el orden.</li>
   </ul>
 </div>
 
@@ -122,13 +170,12 @@
     "<code>cargador.next()</code>"
    ],
    "correcta": 2,
-   "porque": "El <code>DataLoader</code> es un <em>iterable</em>, no un iterador: <code>iter()</code> crea el iterador y <code>next()</code> saca el primer lote. <code>next(cargador)</code> da <code>TypeError: 'DataLoader' object is not an iterator</code>."
+   "porque": "El <code>DataLoader</code> se puede recorrer, pero no está «en marcha»: <code>iter()</code> lo pone en marcha (crea un iterador) y <code>next()</code> saca el siguiente lote, aquí el primero. <code>next(cargador)</code> da <code>TypeError: 'DataLoader' object is not an iterator</code>."
   }
  ]
 }
 </script>
 </section>
-
 <details class="profundizar">
   <summary><span>Profundizar: la explicación completa<small>La analogía de las bandejas, el ejemplo completo de 10 películas en tres épocas, batch_size y len(cargador), por qué barajar, drop_last con 1347 películas y los samplers.</small></span></summary>
   <div class="prof-body">
@@ -145,15 +192,12 @@
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico · \( N = 10 \), \( B = 4 \)</span>
   <p>Un mini-catálogo de 10 películas con las fichas numeradas de 0 a 9. Los lotes por época son \( \lceil 10/4 \rceil = 3 \): 4 + 4 + 2 muestras.</p>
-  <table>
-    <thead><tr><th>Configuración</th><th>Lotes de la época 0</th><th>Lotes de la época 1</th><th>Nº de lotes</th></tr></thead>
-    <tbody>
-      <tr><td><code>shuffle=False</code></td><td>[0,1,2,3] [4,5,6,7] [8,9]</td><td>[0,1,2,3] [4,5,6,7] [8,9] (igual)</td><td class="res">3</td></tr>
-      <tr><td><code>shuffle=True</code> (semilla 0)</td><td>[3,7,5,2] [0,8,1,6] [9,4]</td><td>[1,3,2,7] [5,9,0,6] [4,8]</td><td class="res">3</td></tr>
-      <tr><td><code>shuffle=False, drop_last=True</code></td><td>[0,1,2,3] [4,5,6,7]  (las fichas 8 y 9 se ignoran)</td><td>igual: 8 y 9 no se usan nunca</td><td class="res">\( \lfloor 10/4 \rfloor = 2 \)</td></tr>
-    </tbody>
-  </table>
-  <p>Son los datos exactos que imprimen los fragmentos 13 y 14. Cada lote de entradas tiene forma \( (B, 1) \) y el de etiquetas \( (B,) \): la primera dimensión es siempre el lote. Con <code>drop_last=True</code>, si además hay <code>shuffle</code>, las fichas que se ignoran cambian de una época a otra, así que no siempre son las mismas.</p>
+  <ul class="tabla-lista">
+    <li><strong><code>shuffle=False</code></strong> — época 0: [0,1,2,3] [4,5,6,7] [8,9] · época 1: igual · <strong>3 lotes</strong></li>
+    <li><strong><code>shuffle=True</code> (semilla 0)</strong> — época 0: [3,7,5,2] [0,8,1,6] [9,4] · época 1: [1,3,2,7] [5,9,0,6] [4,8] · <strong>3 lotes</strong></li>
+    <li><strong><code>shuffle=False, drop_last=True</code></strong> — época 0: [0,1,2,3] [4,5,6,7] (las fichas 8 y 9 se ignoran) · época 1: igual, 8 y 9 no se usan nunca · <strong>\( \lfloor 10/4 \rfloor = 2 \) lotes</strong></li>
+  </ul>
+  <p>Son los datos exactos que imprime PyTorch en el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> (el <a href="laboratorio.html#paso-8">paso 8 del laboratorio</a> hace lo mismo a mano). Cada lote de entradas tiene forma \( (B, 1) \) y el de etiquetas \( (B,) \): la primera dimensión es siempre el lote. Con <code>drop_last=True</code>, si además hay <code>shuffle</code>, las fichas que se ignoran cambian de una época a otra, así que no siempre son las mismas.</p>
 </div>
 
 <div class="callout recuerda">
@@ -164,9 +208,8 @@
 
 <h3>batch_size y len(cargador)</h3>
 <p><code>batch_size</code> es el número de muestras por lote (por defecto 1). El cargador tiene longitud: <code>len(cargador)</code> es el número de lotes por época, \( \lceil N/B \rceil \), o \( \lfloor N/B \rfloor \) con <code>drop_last=True</code>. Se recorre con un <code>for</code>, que en cada vuelta entrega un lote ya apilado (entradas y etiquetas) y se detiene al agotar la época:</p>
-<pre class="ascii">for lote_x, lote_y in cargador:     # una época = una pasada completa de este bucle
-    ...                              # lote_x: (B, ...)   lote_y: (B,)</pre>
-<p>Cada vez que escribes <code>for … in cargador</code> se crea un <strong>iterador nuevo</strong> (y, con <code>shuffle=True</code>, un barajado nuevo). Para ver un solo lote sin bucle: <code>next(iter(cargador))</code>. No puedes escribir <code>next(cargador)</code>: el cargador es un <em>iterable</em>, no un iterador (fragmento 22).</p>
+<p>Cada vuelta de ese <code>for</code> es un lote: <code>lote_x</code> con forma (B, …) y <code>lote_y</code> con forma (B,). Una pasada completa del bucle es una época.</p>
+<p>Cada vez que escribes <code>for … in cargador</code> se crea un <strong>iterador nuevo</strong> (y, con <code>shuffle=True</code>, un barajado nuevo). Para ver un solo lote sin bucle: <code>next(iter(cargador))</code>. No puedes escribir <code>next(cargador)</code>: el cargador es un <em>iterable</em> (algo que se puede recorrer), no un iterador (algo que ya está recorriéndose); <code>iter()</code> convierte lo primero en lo segundo (<a href="leccion-8.html">lección 8</a>).</p>
 
 <h3>shuffle: por qué barajar</h3>
 <p>Con <code>shuffle=True</code>, el <code>DataLoader</code> genera, al empezar cada época, una <strong>permutación aleatoria</strong> de los índices \( 0, \dots, N-1 \) y la reparte en lotes. ¿Por qué es importante en entrenamiento?</p>
@@ -174,141 +217,22 @@
   <li><strong>Los datos suelen venir ordenados</strong> (por clase, por fecha, por carpeta). Imagina el catálogo ordenado por género: primero todas las comedias, luego todo el terror. Sin barajar, los primeros lotes serían todos de comedia y el gradiente empujaría al modelo hacia «todo es comedia»; después, hacia «todo es terror». Con <code>ImageFolder</code> los datos salen ordenados por carpeta, es decir, por género.
   <li><strong>Lotes distintos cada época</strong> hacen que las estimaciones del gradiente no repitan siempre el mismo ruido, y eso ayuda al entrenamiento.</li>
 </ul>
-<p>En validación y prueba <strong>no hace falta barajar</strong> (<code>shuffle=False</code>, el valor por defecto): la métrica global no depende del orden y así los resultados son reproducibles. Si quieres que el barajado sea reproducible, pasa un generador con semilla: <code>generator=torch.Generator().manual_seed(0)</code> (fragmento 14; repetirlo da los mismos órdenes). También funciona <code>torch.manual_seed(0)</code> al principio del programa, porque el generador por defecto es el global.</p>
+<p>En validación y prueba <strong>no hace falta barajar</strong> (<code>shuffle=False</code>, el valor por defecto): la métrica global no depende del orden y así los resultados son reproducibles. Si quieres que el barajado sea reproducible, pasa un generador con semilla: <code>generator=torch.Generator().manual_seed(0)</code> (<a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>; repetirlo da los mismos órdenes). También funciona <code>torch.manual_seed(0)</code> al principio del programa, porque el generador por defecto es el global.</p>
 
 <h3>drop_last: el lote que sobra</h3>
 <p>Si \( N \) no es múltiplo de \( B \), el último lote es más pequeño: con un catálogo de \( N = 1347 \) películas y \( B = 64 \), \( 1347 = 21\cdot 64 + 3 \), hay 21 lotes de 64 y uno de <strong>3</strong> películas (22 en total). Ese lote final es problemático porque (1) su gradiente es mucho más ruidoso, (2) si tiene una sola muestra, una capa <code>BatchNorm</code> en modo entrenamiento falla (necesita más de una muestra por lote para calcular una desviación; se verá en el Curso 5) y (3) si calculas la pérdida de una época como media de las pérdidas de los lotes, ese lote diminuto pesa lo mismo que uno de 64. <code>drop_last=True</code> lo descarta. Con <code>shuffle=True</code> las muestras descartadas cambian cada época, así que a la larga se usan todas.</p>
 
 <h3>sampler: quién decide los índices</h3>
-<p><code>shuffle=True</code> es solo un atajo para decir «usa un <code>RandomSampler</code>» y <code>shuffle=False</code> para «un <code>SequentialSampler</code>». Un <strong>sampler</strong> es un objeto que produce los índices que se van a pedir al dataset, y puedes darle uno propio con <code>sampler=…</code>. El más útil es <code>WeightedRandomSampler</code>, que sortea con una probabilidad distinta para cada muestra: dando más peso a la clase rara se compensa un dataset desbalanceado (fragmento 15). <code>BatchSampler</code> es la pieza que corta los índices en lotes; solo se toca (con <code>batch_sampler=…</code>) en casos avanzados. Un <code>sampler</code> y <code>shuffle</code> son incompatibles: PyTorch da error si pones los dos.</p>
+<p><code>shuffle=True</code> es solo un atajo para decir «usa un <code>RandomSampler</code>» y <code>shuffle=False</code> para «un <code>SequentialSampler</code>». Un <strong>sampler</strong> es un objeto que produce los índices que se van a pedir al dataset, y puedes darle uno propio con <code>sampler=…</code>. El más útil es <code>WeightedRandomSampler</code>, que sortea con una probabilidad distinta para cada muestra: dando más peso a la clase rara se compensa un dataset desbalanceado (<a href="laboratorio.html#paso-8">paso 8 del laboratorio</a>). <code>BatchSampler</code> es la pieza que corta los índices en lotes; solo se toca (con <code>batch_sampler=…</code>) en casos avanzados. Un <code>sampler</code> y <code>shuffle</code> son incompatibles: PyTorch da error si pones los dos.</p>
 
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<!-- ---------- Fragmento 13 ---------- -->
-<article class="snippet" data-lang="python" id="frag-loader-basico">
-  <header>
-    <h3>13 · DataLoader: de un dataset a lotes</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Envolver un dataset en un <code>DataLoader</code> y recorrerlo: cuántos lotes salen, qué forma tiene cada uno, qué pasa con el último lote incompleto (<code>drop_last</code>) y qué significa <code>next(iter(...))</code>.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch.utils.data import TensorDataset, DataLoader
-
-x = torch.arange(10, dtype=torch.float32).reshape(10, 1)
-y = (torch.arange(10) % 2).long()
-ds = TensorDataset(x, y)
-
-cargador = DataLoader(ds, batch_size=4)
-print(&quot;len(cargador):&quot;, len(cargador), &quot;(lotes por época)&quot;)
-for i, (lote_x, lote_y) in enumerate(cargador):
-    print(f&quot;lote {i}: x {tuple(lote_x.shape)} {lote_x.flatten().int().tolist()}   y {tuple(lote_y.shape)} {lote_y.tolist()}&quot;)
-
-recortado = DataLoader(ds, batch_size=4, drop_last=True)
-print(&quot;con drop_last=True:&quot;, len(recortado), &quot;lotes -&gt;&quot;, [lx.flatten().int().tolist() for lx, _ in recortado])
-
-lote_x, lote_y = next(iter(cargador))
-print(&quot;next(iter(cargador)):&quot;, lote_x.dtype, lote_y.dtype)
-for lote_x, lote_y in DataLoader(ds, batch_size=10):
-    print(&quot;batch_size=10 (todo de golpe):&quot;, tuple(lote_x.shape))</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch …</code></td><td>Importa PyTorch, <code>TensorDataset</code> y <code>DataLoader</code>.</td></tr>
-        <tr data-lines="4"><td><code>x = torch.arange(10, dtype=torch.float32).reshape(10, 1)</code></td><td>10 muestras de una característica: los números 0 a 9 en una columna (10, 1). Cada muestra vale lo mismo que su posición, así se ve fácilmente qué muestras caen en cada lote.</td></tr>
-        <tr data-lines="5"><td><code>y = (torch.arange(10) % 2).long()</code></td><td>Las etiquetas: 0, 1, 0, 1… (el resto de dividir entre 2) como enteros <code>long</code> (<code>int64</code>).</td></tr>
-        <tr data-lines="6"><td><code>ds = TensorDataset(x, y)</code></td><td>Dataset de 10 muestras.</td></tr>
-        <tr data-lines="8"><td><code>cargador = DataLoader(ds, batch_size=4)</code></td><td><code>DataLoader(ds, batch_size=4)</code>: lotes de 4 muestras, sin mezclar.</td></tr>
-        <tr data-lines="9"><td><code>print(&quot;len(cargador):&quot;, len(cargador), &quot;(lotes por época)&quot;)</code></td><td><code>len(cargador)</code> es el número de lotes por época: ⌈10/4⌉ = 3.</td></tr>
-        <tr data-lines="10-11"><td><code>for i, (lote_x, lote_y) in enumerate(cargador): …</code></td><td>Recorre el cargador: en cada vuelta recibe un lote de entradas y uno de etiquetas. <code>enumerate</code> numera los lotes. Se imprime la forma y los valores (<code>flatten().int().tolist()</code> los convierte en una lista de enteros legible).</td></tr>
-        <tr data-lines="13-14"><td><code>recortado = DataLoader(ds, batch_size=4, drop_last=True) …</code></td><td>Con <code>drop_last=True</code> el lote final incompleto (el de 2 muestras) se <strong>descarta</strong>: quedan 2 lotes.</td></tr>
-        <tr data-lines="16"><td><code>lote_x, lote_y = next(iter(cargador))</code></td><td><code>iter(cargador)</code> crea un iterador y <code>next(...)</code> saca de él el <em>primer</em> lote. Muy útil para inspeccionar un lote sin hacer un bucle.</td></tr>
-        <tr data-lines="17"><td><code>print(&quot;next(iter(cargador)):&quot;, lote_x.dtype, lote_y.dtype)</code></td><td>Los tipos del lote: las entradas siguen siendo <code>float32</code> y las etiquetas <code>int64</code>.</td></tr>
-        <tr data-lines="18-19"><td><code>for lote_x, lote_y in DataLoader(ds, batch_size=10): …</code></td><td>Con <code>batch_size=10</code> (igual que el tamaño del dataset) sale <em>un solo lote</em> con todo: es el descenso del gradiente «por lotes completos».</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>len(cargador): 3 (lotes por época)
-lote 0: x (4, 1) [0, 1, 2, 3]   y (4,) [0, 1, 0, 1]
-lote 1: x (4, 1) [4, 5, 6, 7]   y (4,) [0, 1, 0, 1]
-lote 2: x (2, 1) [8, 9]   y (2,) [0, 1]
-con drop_last=True: 2 lotes -&gt; [[0, 1, 2, 3], [4, 5, 6, 7]]
-next(iter(cargador)): torch.float32 torch.int64
-batch_size=10 (todo de golpe): (10, 1)</pre>
-    <p>Con 10 muestras y lotes de 4 salen <strong>3 lotes</strong>: <code>[0,1,2,3]</code>, <code>[4,5,6,7]</code> y el sobrante <code>[8,9]</code>. Cada lote de entradas tiene forma <code>(4, 1)</code> (<code>(2, 1)</code> el último) y el de etiquetas <code>(4,)</code>: el <code>DataLoader</code> ha <em>apilado</em> las muestras en una dimensión nueva, la primera. Con <code>drop_last=True</code> solo quedan 2 lotes. Los tipos se conservan (<code>float32</code> y <code>int64</code>). Y con <code>batch_size=10</code> todo cabe en un único lote <code>(10, 1)</code>.</p>
-  </div>
-</article>
-
-<!-- ---------- Fragmento 14 ---------- -->
-<article class="snippet" data-lang="python" id="frag-shuffle">
-  <header>
-    <h3>14 · shuffle: un orden nuevo en cada época</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Ver con tus ojos qué hace <code>shuffle=True</code>: las muestras se reparten en lotes distintos en cada época, y con un <code>Generator</code> con semilla el orden es reproducible.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch.utils.data import TensorDataset, DataLoader
-
-ds = TensorDataset(torch.arange(10, dtype=torch.float32).reshape(10, 1))
-
-def ordenes(cargador, epocas=3):
-    for e in range(epocas):
-        print(f&quot;  época {e}:&quot;, [lote[0].flatten().int().tolist() for lote in cargador])
-
-print(&quot;shuffle=False:&quot;)
-ordenes(DataLoader(ds, batch_size=4, shuffle=False))
-
-print(&quot;shuffle=True, semilla 0:&quot;)
-ordenes(DataLoader(ds, batch_size=4, shuffle=True, generator=torch.Generator().manual_seed(0)))
-
-print(&quot;shuffle=True, otra vez con semilla 0:&quot;)
-ordenes(DataLoader(ds, batch_size=4, shuffle=True, generator=torch.Generator().manual_seed(0)))
-
-print(&quot;shuffle=True, semilla 1:&quot;)
-ordenes(DataLoader(ds, batch_size=4, shuffle=True, generator=torch.Generator().manual_seed(1)))</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch …</code></td><td>Importa PyTorch, <code>TensorDataset</code> y <code>DataLoader</code>.</td></tr>
-        <tr data-lines="4"><td><code>ds = TensorDataset(torch.arange(10, dtype=torch.float32).reshape(10, 1))</code></td><td>Un dataset de 10 muestras (0 a 9) sin etiquetas: un solo tensor.</td></tr>
-        <tr data-lines="6-8"><td><code>def ordenes(cargador, epocas=3): …</code></td><td>Función auxiliar: recorre el cargador <code>epocas</code> veces (cada recorrido completo es una época) y escribe qué muestras forman cada lote. <code>lote[0]</code> es el tensor de entradas (el único que hay).</td></tr>
-        <tr data-lines="10-11"><td><code>print(&quot;shuffle=False:&quot;) …</code></td><td>Sin mezclar, las tres épocas dan exactamente los mismos lotes.</td></tr>
-        <tr data-lines="13-14"><td><code>print(&quot;shuffle=True, semilla 0:&quot;) …</code></td><td>Con <code>shuffle=True</code> el cargador baraja los índices al empezar cada época. <code>generator=torch.Generator().manual_seed(0)</code> es un generador aleatorio propio con semilla 0, para que el resultado sea reproducible.</td></tr>
-        <tr data-lines="16-17"><td><code>print(&quot;shuffle=True, otra vez con semilla 0:&quot;) …</code></td><td>Repetimos con el mismo generador y semilla: sale lo mismo, tal cual.</td></tr>
-        <tr data-lines="19-20"><td><code>print(&quot;shuffle=True, semilla 1:&quot;) …</code></td><td>Con otra semilla (1) salen otros órdenes.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>shuffle=False:
-  época 0: [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]]
-  época 1: [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]]
-  época 2: [[0, 1, 2, 3], [4, 5, 6, 7], [8, 9]]
-shuffle=True, semilla 0:
-  época 0: [[3, 7, 5, 2], [0, 8, 1, 6], [9, 4]]
-  época 1: [[1, 3, 2, 7], [5, 9, 0, 6], [4, 8]]
-  época 2: [[6, 8, 5, 7], [2, 4, 1, 0], [3, 9]]
-shuffle=True, otra vez con semilla 0:
-  época 0: [[3, 7, 5, 2], [0, 8, 1, 6], [9, 4]]
-  época 1: [[1, 3, 2, 7], [5, 9, 0, 6], [4, 8]]
-  época 2: [[6, 8, 5, 7], [2, 4, 1, 0], [3, 9]]
-shuffle=True, semilla 1:
-  época 0: [[4, 6, 9, 2], [3, 1, 0, 7], [8, 5]]
-  época 1: [[6, 8, 5, 1], [3, 7, 2, 4], [0, 9]]
-  época 2: [[5, 6, 9, 4], [3, 2, 7, 8], [1, 0]]</pre>
-    <p>Sin <code>shuffle</code> las tres épocas son idénticas: <code>[0,1,2,3] [4,5,6,7] [8,9]</code>. Con <code>shuffle=True</code> y semilla 0 la época 0 es <code>[3,7,5,2] [0,8,1,6] [9,4]</code>, la época 1 es <code>[1,3,2,7] [5,9,0,6] [4,8]</code> y la 2 es <code>[6,8,5,7] [2,4,1,0] [3,9]</code>: <strong>distintas en cada época</strong>, pero con cada muestra apareciendo exactamente una vez. Repetir con la misma semilla reproduce los tres órdenes. Con la semilla 1, el primer lote de la época 0 pasa a ser <code>[4,6,9,2]</code>.</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-8"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 8 · Un cargador hecho a mano con NumPy: barajar, cortar en lotes, apilar, drop_last y un sorteo con pesos. Pulsas ▶ y se ejecuta en tu navegador; el DataLoader de verdad, en el paso 11 (Colab).</span></span></a>
 </section>
 
 </div>

@@ -21,27 +21,41 @@
       <p class="eyebrow">Curso 4 · Módulo 2 · Lección 3 de 8</p>
       <h1>La receta del póster: primero geometría, luego ToTensor, luego Normalize</h1>
       <p class="lead">Cada póster pasa por la misma cinta transportadora antes de llegar al modelo. <code>Compose</code> encadena los pasos <strong>en un orden fijo</strong>, y ese orden cambia el resultado… o da un error.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Montas <code>Compose([Normalize(...), ToTensor()])</code>: normalizar primero y convertir a tensor después. ¿Sale un resultado raro o un error?<span class="hint"></span></summary>
+  <summary>Pones en la cinta primero <code>Normalize</code> (centrar los números) y después <code>ToTensor</code> (convertir la imagen en números). ¿Sale un resultado raro o un error?<span class="hint"></span></summary>
   <div>
-    <p><strong>Un error.</strong> <code>Normalize</code> solo acepta tensores y en ese momento el póster todavía es una imagen PIL. Al revés tampoco vale todo: <code>ToTensor</code> solo acepta PIL o NumPy. Por eso la receta es <strong>geometría (en PIL) → <code>ToTensor</code> → <code>Normalize</code></strong>.</p>
+    <p><strong>Un error.</strong> <code>Normalize</code> solo sabe trabajar con números, y en ese momento el póster todavía es una imagen. Por eso la receta es <strong>geometría → <code>ToTensor</code> → <code>Normalize</code></strong>.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Una cinta transportadora por muestra</h2>
-<p>Una <strong>transformación</strong> es cualquier cosa que se pueda llamar como una función: recibe una muestra y devuelve la muestra preparada (si tiene parámetros, se escribe como clase con <code>__call__</code>). El dataset la guarda en <code>self.transform</code> y la aplica <strong>dentro de <code>__getitem__</code></strong>, cada vez que se pide la muestra: los datos guardados no cambian.</p>
-<p><code>Compose([t1, t2, t3])</code> aplica <code>t1</code>, luego <code>t2</code> y luego <code>t3</code>. Las dos piezas fijas con imágenes son:</p>
-<ul>
-  <li><strong><code>ToTensor()</code></strong> hace tres cosas a la vez: imagen PIL → tensor; enteros 0–255 → <code>float32</code> 0–1 (divide entre 255); ejes (alto, ancho, canal) → (canal, alto, ancho).</li>
-  <li><strong><code>Normalize(mean, std)</code></strong> hace \( x' = (x-\mu)/\sigma \) en cada canal, para que tenga media 0 y desviación 1. Se pasa una media y una desviación <strong>por canal</strong>, calculadas con el entrenamiento.</li>
+<h2 id="idea">1 · Una cinta transportadora por ficha</h2>
+<p>Una <strong>transformación</strong> es un paso de preparación: recibe una ficha y la devuelve arreglada. El dataset la guarda y la aplica <strong>dentro de <code>__getitem__</code></strong>, cada vez que se pide la ficha. Lo guardado no cambia.</p>
+<ul class="flow">
+  <li class="a">PÓSTER EN BRUTO<small>imagen, 0–255</small></li>
+  <li class="b">GEOMETRÍA<small>recortar, redimensionar</small></li>
+  <li class="c">TOTENSOR<small>números 0–1</small></li>
+  <li class="d">NORMALIZE<small>media 0, desviación 1</small></li>
 </ul>
+<p>Las imágenes se abren con <strong>PIL</strong>, la librería de Python para imágenes. Los pasos de geometría trabajan sobre esa imagen; los últimos, sobre números.</p>
+</section>
+
+<section>
+<h2 id="orden">2 · Compose encadena, y el orden manda</h2>
+<p><code>Compose([t1, t2, t3])</code> aplica <code>t1</code>, luego <code>t2</code> al resultado y luego <code>t3</code>. Si cambias el orden, cambia el resultado.</p>
+<div class="anim-pasos" data-titulo="Tres usuarios dan 1, 2 y 3 estrellas">
+  <div class="paso"><p><strong>1.</strong> <code>Sumar(1)</code> da un punto extra a todos.</p><span class="grande">(1, 2, 3) → (2, 3, 4)</span></div>
+  <div class="paso"><p><strong>2.</strong> Luego <code>Multiplicar(2)</code> pasa estrellas a puntos.</p><span class="grande">(2, 3, 4) → (4, 6, 8)</span></div>
+  <div class="paso"><p><strong>3.</strong> Ahora al revés: primero multiplicar.</p><span class="grande">(1, 2, 3) → (2, 4, 6)</span></div>
+  <div class="paso"><p><strong>4.</strong> Y después sumar 1.</p><span class="grande">(2, 4, 6) → (3, 5, 7)</span></div>
+  <div class="paso"><p><strong>5.</strong> Mismos pasos, otro orden, otro resultado.</p><span class="grande">(4, 6, 8) ≠ (3, 5, 7)</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso4/c4m2-orden-transforms" data-titulo="Compose: el orden y el tipo del dato en cada paso">
@@ -49,37 +63,67 @@
   <div class="observa">Bajo cada miniatura: tipo, forma y rango. En el orden equivocado salta el error de tipos.</div>
 </figure>
 
-<figure class="demo" data-demo="curso4/c4m2-normalize" data-titulo="ToTensor y Normalize sobre los píxeles de los dígitos">
-  <div class="haz">Pulsa «estadísticas del dataset» y después «0.5 / 0.5».</div>
-  <div class="observa">El histograma se mueve y se estira, pero no cambia de forma. Solo con las estadísticas del dataset queda en media 0 y desviación 1.</div>
-</figure>
+<section>
+<h2 id="totensor">3 · ToTensor hace tres cosas a la vez</h2>
+<table>
+  <thead><tr><th>Qué cambia</th><th>Antes</th><th>Después</th></tr></thead>
+  <tbody>
+    <tr><td>El objeto</td><td>Imagen PIL</td><td>Tensor</td></tr>
+    <tr><td>Los números</td><td>Enteros 0–255</td><td>Decimales 0–1 (÷ 255)</td></tr>
+    <tr><td>El orden de los ejes</td><td>(alto, ancho, color)</td><td>(color, alto, ancho)</td></tr>
+  </tbody>
+</table>
+<p>Lo del orden de los ejes lo verás despacio en la <a href="leccion-5.html">lección 5</a>.</p>
+</section>
 
 <section>
-<h2 id="numeros">Con números: un píxel gris</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · el píxel 128, paso a paso</span>
-  <ol class="pasos">
-    <li><strong>ToTensor:</strong> \( 128/255 = 0{,}5020 \).</li>
-    <li><strong>Normalize(0,5; 0,5):</strong> \( (0{,}502 - 0{,}5)/0{,}5 = 0{,}0039 \), casi el centro del rango −1 … 1.</li>
-    <li><strong>Normalize de MNIST (0,1307; 0,3081):</strong> \( (0{,}502 - 0{,}1307)/0{,}3081 = 1{,}2051 \).</li>
-  </ol>
-  <p>Y el orden en <code>Compose</code>, con 1, 2 y 3 estrellas: <code>Sumar(1)</code> y luego <code>Multiplicar(2)</code> da <strong>(4, 6, 8)</strong>; al revés, <strong>(3, 5, 7)</strong>.</p>
+<h2 id="numeros">4 · Normalize: centrar y estirar</h2>
+<p><code>Normalize(media, desviación)</code> hace \( (x - \mu)/\sigma \) en cada canal de color. Así los números quedan alrededor de 0, y al modelo le cuesta menos aprender.</p>
+<div class="anim-pasos" data-titulo="Un píxel gris, el 128, paso a paso">
+  <div class="paso"><p><strong>1.</strong> ToTensor divide entre 255.</p><span class="grande">128 / 255 = 0,5020</span></div>
+  <div class="paso"><p><strong>2.</strong> <code>Normalize(0,5; 0,5)</code>: resta 0,5 y divide entre 0,5.</p><span class="grande">(0,502 − 0,5) / 0,5 = 0,0039</span></div>
+  <div class="paso"><p><strong>3.</strong> Queda casi en el centro del rango −1 … 1: negro es −1 y blanco, 1.</p><span class="grande">−1 · 0,0039 · 1</span></div>
+  <div class="paso"><p><strong>4.</strong> Con la media y la desviación de MNIST (0,1307 y 0,3081), el mismo gris sale muy por encima de la media.</p><span class="grande">(0,502 − 0,1307) / 0,3081 = 1,2051</span></div>
 </div>
 </section>
+
+<figure class="demo" data-demo="curso4/c4m2-normalize" data-titulo="ToTensor y Normalize sobre los píxeles de los dígitos">
+  <div class="haz">Pulsa «estadísticas del dataset» y después «0.5 / 0.5».</div>
+  <div class="observa">El histograma se mueve y se estira, pero no cambia de forma.</div>
+</figure>
+
+<div class="callout ojo">
+  <span class="lbl">Ojo</span>
+  <p>La media y la desviación se calculan <strong>solo con el entrenamiento</strong>, una por canal (en color, tres de cada). Y al predecir se usan las mismas.</p>
+</div>
 
 <details class="predice">
   <summary>Ana (media 4, desviación 1) pone un 5 a una película. Bruno (media 2, desviación 1) le pone un 3. Después de normalizar a cada uno con sus números, ¿quién la valora más?<span class="hint"></span></summary>
   <div>
-    <p><strong>Igual.</strong> Ana: \( (5-4)/1 = 1 \). Bruno: \( (3-2)/1 = 1 \). Los dos la puntúan una desviación por encima de lo que suelen. Normalizar es medir cada columna (o canal) con su propia vara para poder compararlas.</p>
+    <p><strong>Igual.</strong> Ana: (5 − 4)/1 = 1. Bruno: (3 − 2)/1 = 1. Los dos la puntúan una desviación por encima de lo que suelen. Normalizar es medir cada columna con su propia vara.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Transformación</dt><dd>Un paso que prepara una ficha; se aplica en cada <code>ds[i]</code>.</dd></div>
+  <div><dt>Compose</dt><dd>Encadena transformaciones en orden. <em>Sumar y multiplicar: (4, 6, 8); al revés: (3, 5, 7).</em></dd></div>
+  <div><dt>PIL</dt><dd>La librería de Python para abrir y editar imágenes.</dd></div>
+  <div><dt>ToTensor</dt><dd>Imagen → tensor, 0–255 → 0–1 y el color delante. <em>128 → 0,5020.</em></dd></div>
+  <div><dt>Normalize</dt><dd>(x − media) / desviación, por canal. <em>0,502 con 0,5 y 0,5 → 0,0039.</em></dd></div>
+  <div><dt>Canal</dt><dd>Cada color de la imagen: 1 en gris, 3 en color (rojo, verde, azul).</dd></div>
+  <div><dt>La receta</dt><dd>Geometría → ToTensor → Normalize.</dd></div>
+  <div><dt>Estadísticas</dt><dd>Media y desviación, solo del entrenamiento.</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
     <li>Una transformación se aplica dentro de <code>__getitem__</code>, cada vez; <code>Compose</code> las encadena en orden.</li>
-    <li><code>ToTensor</code>: PIL → tensor, 0–255 → 0–1 y HWC → CHW. <code>Normalize</code>: \( (x-\mu)/\sigma \) por canal.</li>
-    <li>Receta: geometría en PIL → <code>ToTensor</code> → <code>Normalize</code>, con estadísticas del entrenamiento.</li>
+    <li><code>ToTensor</code>: imagen → tensor, 0–255 → 0–1 y el color delante. <code>Normalize</code>: \( (x-\mu)/\sigma \) por canal.</li>
+    <li>Receta: geometría → <code>ToTensor</code> → <code>Normalize</code>, con estadísticas del entrenamiento.</li>
   </ul>
 </div>
 
@@ -97,10 +141,10 @@
     "8"
    ],
    "correcta": 3,
-   "porque": "Primero \\(3 + 1 = 4\\) y después \\(4 \\cdot 2 = 8\\). El 7 sería el resultado del orden contrario (\\(3\\cdot 2 + 1\\)): en una <code>Compose</code> el orden de la lista es el orden de ejecución y cambia el resultado."
+   "porque": "Primero \\(3 + 1 = 4\\) y después \\(4 \\cdot 2 = 8\\). El 7 sería el orden contrario (\\(3\\cdot 2 + 1\\)): en una <code>Compose</code> el orden de la lista es el orden en que se aplican."
   },
   {
-   "q": "Un píxel de un póster PIL vale 51 (de 0 a 255). Pasa por <code>ToTensor()</code> y luego por <code>Normalize((0.5,), (0.5,))</code>. ¿Cuánto vale al final?",
+   "q": "Un píxel de un póster vale 51 (de 0 a 255). Pasa por <code>ToTensor()</code> y luego por <code>Normalize((0.5,), (0.5,))</code>. ¿Cuánto vale al final?",
    "opciones": [
     "−0,6",
     "0,2",
@@ -108,24 +152,23 @@
     "101"
    ],
    "correcta": 0,
-   "porque": "<code>ToTensor</code> divide entre 255: \\(51/255 = 0{,}2\\). <code>Normalize</code> hace \\((x-\\mu)/\\sigma = (0{,}2 - 0{,}5)/0{,}5 = -0{,}6\\). El 0,2 es el valor tras <code>ToTensor</code> (falta normalizar) y el 101 saldría de aplicar <code>Normalize</code> al 51 sin dividir antes entre 255."
+   "porque": "<code>ToTensor</code> divide entre 255: \\(51/255 = 0{,}2\\). <code>Normalize</code> hace \\((0{,}2 - 0{,}5)/0{,}5 = -0{,}6\\). El 0,2 es el valor tras <code>ToTensor</code> (falta normalizar) y el 101 saldría de normalizar el 51 sin dividir antes entre 255."
   },
   {
-   "q": "¿Por qué la media y la desviación de <code>Normalize</code> deben calcularse solo con el conjunto de entrenamiento?",
+   "q": "¿Por qué la media y la desviación de <code>Normalize</code> se calculan solo con el conjunto de entrenamiento?",
    "opciones": [
-    "Para que el valor de validación y de prueba no influya en cómo se preparan los datos: usarlo sería una fuga de datos",
+    "Para que los datos de examen (validación y prueba) no influyan en cómo se preparan los datos: sería una fuga de datos",
     "Porque con más datos el cálculo tardaría demasiado",
     "Porque <code>Normalize</code> no admite medias de más de 1000 imágenes",
     "Porque la desviación solo se puede calcular con datos etiquetados"
    ],
    "correcta": 0,
-   "porque": "Validación y prueba simulan datos futuros que el modelo no ha visto. Si las estadísticas se calculan con ellos, información de esos conjuntos se cuela en el preprocesado del entrenamiento (fuga de datos) y la métrica queda optimista. Las estadísticas de entrenamiento se reutilizan tal cual para los otros conjuntos. La velocidad, un supuesto límite de imágenes o el etiquetado no tienen nada que ver."
+   "porque": "Validación y prueba hacen de películas futuras que el modelo no ha visto. Si las estadísticas salen de ellas, se cuela información del examen en la preparación (fuga de datos) y la nota sale demasiado optimista. Las estadísticas del entrenamiento se reutilizan tal cual con los otros conjuntos."
   }
  ]
 }
 </script>
 </section>
-
 <details class="profundizar">
   <summary><span>Profundizar: la explicación completa<small>Transformaciones como clases con __call__, el orden en Compose, ToTensor (y su versión v2), Normalize con tres elecciones de media y desviación, y las advertencias sobre estadísticas por canal.</small></span></summary>
   <div class="prof-body">
@@ -140,32 +183,30 @@
 
 <h3>Una transformación es una función (o algo que se llama como una)</h3>
 <p>En PyTorch una transformación es cualquier cosa «llamable»: recibe una muestra y devuelve la muestra transformada. Se puede escribir como función o, lo más habitual cuando tiene parámetros, como una clase con <code>__call__</code>. Se engancha al dataset guardándola en <code>self.transform</code> y aplicándola dentro de <code>__getitem__</code>:</p>
-<pre class="ascii">def __getitem__(self, i):
-    muestra = self.datos[i]
-    if self.transform is not None:
-        muestra = self.transform(muestra)   # ← aquí, cada vez que se pide la muestra
-    return muestra, self.etiquetas[i]</pre>
+<ul class="flow">
+  <li class="a">ds[i]<small>se pide la muestra</small></li>
+  <li class="b">self.datos[i]<small>se saca la guardada</small></li>
+  <li class="c">self.transform<small>se prepara aquí, cada vez</small></li>
+  <li class="d">RETURN<small>(muestra, etiqueta)</small></li>
+</ul>
 <p>Esto tiene una consecuencia importante: la transformación <strong>se ejecuta cada vez que se pide la muestra</strong> (en cada época), no una sola vez al principio. Por eso (1) los datos originales no se modifican y no ocupan más memoria, y (2) una transformación <em>aleatoria</em> da un resultado distinto cada vez. Eso es el aumento de datos.</p>
 
 <h3>Encadenar con Compose: el orden importa</h3>
 <p><code>transforms.Compose([t1, t2, t3])</code> aplica primero <code>t1</code>, luego <code>t2</code> a su resultado y por último <code>t3</code>. Como las operaciones no suelen conmutar, el orden cambia el resultado:</p>
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico · el orden de dos transformaciones</span>
-  <p>Tres usuarios puntúan una película con \( x = (1, 2, 3) \) estrellas. La transformación <code>Sumar(1)</code> es un «punto extra para todos» y <code>Multiplicar(2)</code> convierte estrellas en puntos (cada estrella vale 2 puntos). Son las del fragmento 5:</p>
-  <table>
-    <thead><tr><th>Orden</th><th>Cuenta</th><th>Resultado</th></tr></thead>
-    <tbody>
-      <tr><td><code>Compose([Sumar(1), Multiplicar(2)])</code> (primero el punto extra, luego a puntos)</td><td>\( (x+1)\cdot 2 \): \( (2,3,4)\cdot 2 \)</td><td class="res">(4, 6, 8)</td></tr>
-      <tr><td><code>Compose([Multiplicar(2), Sumar(1)])</code> (primero a puntos, luego el punto extra)</td><td>\( x\cdot 2 + 1 \): \( (2,4,6) + 1 \)</td><td class="res">(3, 5, 7)</td></tr>
-    </tbody>
-  </table>
+  <p>Tres usuarios puntúan una película con \( x = (1, 2, 3) \) estrellas. La transformación <code>Sumar(1)</code> es un «punto extra para todos» y <code>Multiplicar(2)</code> convierte estrellas en puntos (cada estrella vale 2 puntos). Son las del <a href="laboratorio.html#paso-5">paso 5 del laboratorio</a>:</p>
+  <ul class="tabla-lista">
+    <li><strong><code>Compose([Sumar(1), Multiplicar(2)])</code></strong> — primero el punto extra, luego a puntos: \( (x+1)\cdot 2 = (2,3,4)\cdot 2 \) → <strong>(4, 6, 8)</strong></li>
+    <li><strong><code>Compose([Multiplicar(2), Sumar(1)])</code></strong> — primero a puntos, luego el punto extra: \( x\cdot 2 + 1 = (2,4,6) + 1 \) → <strong>(3, 5, 7)</strong></li>
+  </ul>
 </div>
 <p>En imágenes el orden manda también por una razón de <em>tipos</em>: unas transformaciones solo aceptan una imagen PIL y otras solo un tensor. La receta casi universal es: <strong>(1) transformaciones geométricas sobre la imagen PIL → (2) <code>ToTensor</code> → (3) <code>Normalize</code> (y otras que trabajan con tensores)</strong>.</p>
 
 <div class="callout recuerda">
   <span class="lbl">Experimento de arriba: «Compose: el orden y el tipo del dato en cada paso», con todo detalle</span>
   <p><strong>Haz esto.</strong> Pulsa «Receta correcta» y mira cómo la imagen pasa de PIL (uint8) a tensor (float32) y de 0–255 a −1 … 1. Después pulsa «Normalize antes de ToTensor» y «ToTensor dos veces» y lee el error. Por último, monta tu propia cadena con los cuatro selectores (por ejemplo: Flip, CenterCrop, ToTensor, Normalize).</p>
-  <p><strong>Fíjate en.</strong> Debajo de cada miniatura ves el tipo (<code>PIL</code> o <code>tensor</code>), la forma y el rango de valores. <code>Normalize</code> exige un tensor y <code>ToTensor</code> exige una imagen PIL: en el orden equivocado torchvision lanza el mismo error que verás en el fragmento 6. Las transformaciones geométricas (Resize, CenterCrop, Flip) valen antes o después de <code>ToTensor</code>.</p>
+  <p><strong>Fíjate en.</strong> Debajo de cada miniatura ves el tipo (<code>PIL</code> o <code>tensor</code>), la forma y el rango de valores. <code>Normalize</code> exige un tensor y <code>ToTensor</code> exige una imagen PIL: en el orden equivocado torchvision lanza el mismo error que verás en el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>. Las transformaciones geométricas (Resize, CenterCrop, Flip) valen antes o después de <code>ToTensor</code>.</p>
 </div>
 
 <h3>ToTensor: tres cosas en una</h3>
@@ -177,22 +218,19 @@
 </ol>
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico · una imagen de 2 × 3 píxeles</span>
-  <p>La imagen del fragmento 6 es un «póster» diminuto de 2 filas y 3 columnas de píxeles de color: fila 0 = rojo (255,0,0), verde (0,255,0), azul (0,0,255); fila 1 = negro (0,0,0), gris (128,128,128), blanco (255,255,255).</p>
-  <table>
-    <thead><tr><th></th><th>Antes (PIL / NumPy)</th><th>Después de <code>ToTensor</code></th></tr></thead>
-    <tbody>
-      <tr><th scope="row">Forma</th><td>NumPy: (2, 3, 3) = (alto, ancho, canal); PIL: <code>size</code> = (3, 2) = (ancho, alto)</td><td class="res">(3, 2, 3) = (canal, alto, ancho)</td></tr>
-      <tr><th scope="row">Tipo y rango</th><td><code>uint8</code>, 0 a 255</td><td class="res"><code>float32</code>, 0 a 1</td></tr>
-      <tr><th scope="row">Píxel gris (fila 1, columna 1)</th><td><code>[128, 128, 128]</code> (tres números juntos)</td><td class="res"><code>t[:, 1, 1]</code> = [0,5020, 0,5020, 0,5020]   porque 128/255 = 0,50196</td></tr>
-      <tr><th scope="row">Píxel rojo (fila 0, columna 0)</th><td><code>[255, 0, 0]</code></td><td class="res"><code>t[:, 0, 0]</code> = [1, 0, 0]</td></tr>
-    </tbody>
-  </table>
+  <p>La imagen del <a href="laboratorio.html#paso-6">paso 6 del laboratorio</a> es un «póster» diminuto de 2 filas y 3 columnas de píxeles de color: fila 0 = rojo (255,0,0), verde (0,255,0), azul (0,0,255); fila 1 = negro (0,0,0), gris (128,128,128), blanco (255,255,255).</p>
+  <ul class="tabla-lista">
+  <li><strong>Forma</strong> — <em>Antes (PIL / NumPy):</em> NumPy: (2, 3, 3) = (alto, ancho, canal); PIL: <code>size</code> = (3, 2) = (ancho, alto) · <em>Después de <code>ToTensor</code>:</em> (3, 2, 3) = (canal, alto, ancho)</li>
+  <li><strong>Tipo y rango</strong> — <em>Antes (PIL / NumPy):</em> <code>uint8</code>, 0 a 255 · <em>Después de <code>ToTensor</code>:</em> <code>float32</code>, 0 a 1</li>
+  <li><strong>Píxel gris (fila 1, columna 1)</strong> — <em>Antes (PIL / NumPy):</em> <code>[128, 128, 128]</code> (tres números juntos) · <em>Después de <code>ToTensor</code>:</em> <code>t[:, 1, 1]</code> = [0,5020, 0,5020, 0,5020]   porque 128/255 = 0,50196</li>
+  <li><strong>Píxel rojo (fila 0, columna 0)</strong> — <em>Antes (PIL / NumPy):</em> <code>[255, 0, 0]</code> · <em>Después de <code>ToTensor</code>:</em> <code>t[:, 0, 0]</code> = [1, 0, 0]</li>
+</ul>
   <p>Los tres valores de un píxel, que en PIL estaban juntos, quedan repartidos en <strong>tres planos</strong> (uno por canal): el plano 0 es toda la imagen vista solo en rojo, etc.</p>
 </div>
 
 <div class="callout ojo">
   <span class="lbl">Ojo · ToTensor solo divide entre 255 si la entrada es uint8</span>
-  <p>Si le das un array de NumPy de tipo <code>float</code> (por ejemplo, una imagen que ya habías dividido entre 255), <code>ToTensor</code> <strong>no vuelve a dividir</strong> y tampoco cambia su tipo (un array <code>float64</code> sigue siendo <code>float64</code>, algo que luego choca con los pesos <code>float32</code> del modelo): solo reordena los ejes. Y si le das una imagen que ya es un tensor, falla («pic should be PIL Image or ndarray»). Además, <code>ToTensor</code> está marcada como <em>obsoleta</em> en la API moderna <code>torchvision.transforms.v2</code>, que la sustituye por <code>Compose([v2.ToImage(), v2.ToDtype(torch.float32, scale=True)])</code>. En este módulo usamos la clásica porque es la del curso original y la que vas a encontrar en la mayoría del código; el fragmento 7 comprueba que ambas dan el mismo resultado.</p>
+  <p>Si le das un array de NumPy de tipo <code>float</code> (por ejemplo, una imagen que ya habías dividido entre 255), <code>ToTensor</code> <strong>no vuelve a dividir</strong> y tampoco cambia su tipo (un array <code>float64</code> sigue siendo <code>float64</code>, algo que luego choca con los pesos <code>float32</code> del modelo): solo reordena los ejes. Y si le das una imagen que ya es un tensor, falla («pic should be PIL Image or ndarray»). Además, <code>ToTensor</code> está marcada como <em>obsoleta</em> en la API moderna <code>torchvision.transforms.v2</code>, que la sustituye por <code>Compose([v2.ToImage(), v2.ToDtype(torch.float32, scale=True)])</code>. En este módulo usamos la clásica porque es la del curso original y la que vas a encontrar en la mayoría del código; el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> comprueba que ambas dan el mismo resultado.</p>
 </div>
 
 <h3>Normalize: centrar y escalar</h3>
@@ -207,21 +245,18 @@
 
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico · tres elecciones de media y desviación sobre píxeles</span>
-  <table>
-    <thead><tr><th>Píxel \( x \) (tras ToTensor)</th><th>Normalize(0,5; 0,5)</th><th>Normalize(0,1307; 0,3081) (MNIST)</th><th>Normalize(0,3053; 0,3759) (dígitos de scikit-learn)</th></tr></thead>
-    <tbody>
-      <tr><td>0 (negro)</td><td>\( (0-0{,}5)/0{,}5 = -1 \)</td><td>\( (0-0{,}1307)/0{,}3081 = -0{,}4242 \)</td><td>\( (0-0{,}3053)/0{,}3759 = -0{,}812 \)</td></tr>
-      <tr><td>0,5020 (gris 128)</td><td>\( (0{,}502-0{,}5)/0{,}5 = 0{,}0039 \)</td><td>\( (0{,}502-0{,}1307)/0{,}3081 = 1{,}2051 \)</td><td>\( (0{,}502-0{,}3053)/0{,}3759 = 0{,}523 \)</td></tr>
-      <tr><td>1 (blanco)</td><td>\( (1-0{,}5)/0{,}5 = 1 \)</td><td>\( (1-0{,}1307)/0{,}3081 = 2{,}8215 \)</td><td>\( (1-0{,}3053)/0{,}3759 = 1{,}848 \)</td></tr>
-    </tbody>
-  </table>
-  <p>Con 0,5 / 0,5 todo cae simétricamente en el rango −1 a 1 (es lo que usan muchas redes generativas). Los valores 0,1307 y 0,3081 son la media y la desviación de <em>todos los píxeles</em> de MNIST de entrenamiento; con ellos el dataset completo queda con media 0 y desviación 1. En los dígitos de scikit-learn la media es 0,3053 y la desviación 0,3759 (fragmento 7); por eso no se pueden usar los valores de MNIST con otro dataset sin recalcular.</p>
+  <ul class="tabla-lista">
+    <li><strong>0 (negro)</strong> — <em>con 0,5 / 0,5:</em> \( (0-0{,}5)/0{,}5 = -1 \) · <em>con MNIST (0,1307 / 0,3081):</em> \( -0{,}4242 \) · <em>con los dígitos de scikit-learn (0,3053 / 0,3759):</em> \( -0{,}812 \)</li>
+    <li><strong>0,5020 (gris 128)</strong> — <em>con 0,5 / 0,5:</em> \( 0{,}0039 \) · <em>con MNIST:</em> \( 1{,}2051 \) · <em>con los dígitos:</em> \( 0{,}523 \)</li>
+    <li><strong>1 (blanco)</strong> — <em>con 0,5 / 0,5:</em> \( 1 \) · <em>con MNIST:</em> \( 2{,}8215 \) · <em>con los dígitos:</em> \( 1{,}848 \)</li>
+  </ul>
+  <p>Con 0,5 / 0,5 todo cae simétricamente en el rango −1 a 1 (es lo que usan muchas redes generativas). Los valores 0,1307 y 0,3081 son la media y la desviación de <em>todos los píxeles</em> de MNIST de entrenamiento; con ellos el dataset completo queda con media 0 y desviación 1. En los dígitos de scikit-learn la media es 0,3053 y la desviación 0,3759 (<a href="laboratorio.html#paso-6">paso 6 del laboratorio</a>); por eso no se pueden usar los valores de MNIST con otro dataset sin recalcular.</p>
 </div>
 
 <div class="callout recuerda">
   <span class="lbl">Experimento de arriba: «ToTensor y Normalize sobre los píxeles de los dígitos», con todo detalle</span>
   <p><strong>Haz esto.</strong> Pulsa «estadísticas del dataset»: la media y la desviación tras Normalize deben quedar en 0 y 1. Después prueba «0.5 / 0.5» y «MNIST»: los datos ya no quedan exactamente centrados. Con el deslizador del píxel de ejemplo sigue la cuenta de un solo píxel (por ejemplo, 128).</p>
-  <p><strong>Fíjate en.</strong> El histograma de abajo es el de arriba <strong>movido y estirado</strong>: Normalize no cambia la forma de la distribución, solo la traslada (resta \( \mu \)) y la reescala (divide entre \( \sigma \)). La barra del 0 (casi la mitad de los píxeles de un dígito son fondo) queda a la izquierda. La línea discontinua marca el 0 del eje. Las cifras son las de los niveles originales 0–16 de scikit-learn (media 0,3053 y desviación 0,3760); el fragmento 7 las calcula sobre la versión de 8 bits y da 0,3053 y 0,3759: es la misma cifra salvo el redondeo.</p>
+  <p><strong>Fíjate en.</strong> El histograma de abajo es el de arriba <strong>movido y estirado</strong>: Normalize no cambia la forma de la distribución, solo la traslada (resta \( \mu \)) y la reescala (divide entre \( \sigma \)). La barra del 0 (casi la mitad de los píxeles de un dígito son fondo) queda a la izquierda. La línea discontinua marca el 0 del eje. Las cifras son las de los niveles originales 0–16 de scikit-learn (media 0,3053 y desviación 0,3760); el <a href="laboratorio.html#paso-6">paso 6 del laboratorio</a> las calcula sobre la versión de 8 bits y da 0,3053 y 0,3759: es la misma cifra salvo el redondeo.</p>
 </div>
 
 <div class="callout ojo">
@@ -232,164 +267,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<!-- ---------- Fragmento 5 ---------- -->
-<article class="snippet" data-lang="python" id="frag-transforms-propias">
-  <header>
-    <h3>5 · Transformaciones propias y Compose</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Escribir tus propias transformaciones como clases con <code>__call__</code>, encadenarlas con <code>transforms.Compose</code>, comprobar que <strong>el orden importa</strong> y engancharlas a un <code>Dataset</code> para que se apliquen al sacar cada muestra.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch.utils.data import Dataset
-from torchvision import transforms
-
-class Sumar:
-    def __init__(self, a):
-        self.a = a
-    def __call__(self, x):
-        return x + self.a
-    def __repr__(self):
-        return f&quot;Sumar({self.a})&quot;
-
-class Multiplicar:
-    def __init__(self, k):
-        self.k = k
-    def __call__(self, x):
-        return x * self.k
-    def __repr__(self):
-        return f&quot;Multiplicar({self.k})&quot;
-
-x = torch.tensor([1.0, 2.0, 3.0])
-sumar_y_multiplicar = transforms.Compose([Sumar(1), Multiplicar(2)])
-multiplicar_y_sumar = transforms.Compose([Multiplicar(2), Sumar(1)])
-print(&quot;(x + 1) * 2 :&quot;, sumar_y_multiplicar(x).tolist())
-print(&quot;x * 2 + 1   :&quot;, multiplicar_y_sumar(x).tolist())
-
-doble_con_lambda = transforms.Lambda(lambda t: t ** 2)
-print(&quot;Lambda t**2 :&quot;, doble_con_lambda(x).tolist())
-
-class ConTransform(Dataset):
-    def __init__(self, transform=None):
-        self.x = torch.arange(4, dtype=torch.float32)
-        self.transform = transform
-    def __len__(self):
-        return len(self.x)
-    def __getitem__(self, i):
-        muestra = self.x[i]
-        if self.transform:
-            muestra = self.transform(muestra)
-        return muestra
-
-print(&quot;sin transform:&quot;, [ConTransform()[i].item() for i in range(4)])
-print(&quot;con transform:&quot;, [ConTransform(sumar_y_multiplicar)[i].item() for i in range(4)])
-print(sumar_y_multiplicar)</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-3"><td><code>import torch …</code></td><td>Importa PyTorch, <code>Dataset</code> y el módulo <code>transforms</code> de torchvision (la librería de visión de PyTorch, que ya está instalada con él).</td></tr>
-        <tr data-lines="5-7"><td><code>class Sumar: …</code></td><td>Clase <code>Sumar</code>. El constructor guarda el número <code>a</code> que se sumará.</td></tr>
-        <tr data-lines="8-9"><td><code>def __call__(self, x): …</code></td><td><code>__call__</code> es el método que hace que un <em>objeto se pueda llamar como una función</em>: <code>Sumar(1)(x)</code> ejecuta <code>x + 1</code>. Así funcionan todas las transformaciones de torchvision.</td></tr>
-        <tr data-lines="10-11"><td><code>def __repr__(self): …</code></td><td><code>__repr__</code> es el texto que se ve al imprimir el objeto. Es opcional, pero hace que <code>print(Compose(...))</code> sea legible.</td></tr>
-        <tr data-lines="13-19"><td><code>class Multiplicar: …</code></td><td>Clase <code>Multiplicar</code>, con la misma estructura: guarda <code>k</code> y devuelve <code>x * k</code>.</td></tr>
-        <tr data-lines="21"><td><code>x = torch.tensor([1.0, 2.0, 3.0])</code></td><td>Un tensor de prueba <code>[1, 2, 3]</code>.</td></tr>
-        <tr data-lines="22"><td><code>sumar_y_multiplicar = transforms.Compose([Sumar(1), Multiplicar(2)])</code></td><td><code>Compose([Sumar(1), Multiplicar(2)])</code> crea una transformación que aplica las de la lista <strong>en orden</strong>: primero suma 1 y luego multiplica por 2.</td></tr>
-        <tr data-lines="23"><td><code>multiplicar_y_sumar = transforms.Compose([Multiplicar(2), Sumar(1)])</code></td><td>La misma pareja en el orden contrario.</td></tr>
-        <tr data-lines="24-25"><td><code>print(&quot;(x + 1) * 2 :&quot;, sumar_y_multiplicar(x).tolist()) …</code></td><td>Aplicadas al mismo tensor dan resultados distintos: (x + 1)·2 frente a x·2 + 1.</td></tr>
-        <tr data-lines="27-28"><td><code>doble_con_lambda = transforms.Lambda(lambda t: t ** 2) …</code></td><td><code>transforms.Lambda</code> convierte una función anónima (<code>lambda</code>) en una transformación: aquí eleva al cuadrado.</td></tr>
-        <tr data-lines="30-33"><td><code>class ConTransform(Dataset): …</code></td><td>Un dataset de 4 números (0 a 3) que guarda una <code>transform</code> opcional.</td></tr>
-        <tr data-lines="34-35"><td><code>def __len__(self): …</code></td><td><code>__len__</code>: 4.</td></tr>
-        <tr data-lines="36-40"><td><code>def __getitem__(self, i): …</code></td><td><code>__getitem__</code>: saca la muestra y, si hay transformación, se la aplica antes de devolverla.</td></tr>
-        <tr data-lines="42"><td><code>print(&quot;sin transform:&quot;, [ConTransform()[i].item() for i in range(4)])</code></td><td>Sin transformación, el dataset devuelve los números tal cual.</td></tr>
-        <tr data-lines="43"><td><code>print(&quot;con transform:&quot;, [ConTransform(sumar_y_multiplicar)[i].item() for i in range(4)])</code></td><td>Con la composición, cada muestra se transforma <em>al sacarla</em>.</td></tr>
-        <tr data-lines="44"><td><code>print(sumar_y_multiplicar)</code></td><td>Imprime la composición: la lista de transformaciones, en orden.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>(x + 1) * 2 : [4.0, 6.0, 8.0]
-x * 2 + 1   : [3.0, 5.0, 7.0]
-Lambda t**2 : [1.0, 4.0, 9.0]
-sin transform: [0.0, 1.0, 2.0, 3.0]
-con transform: [2.0, 4.0, 6.0, 8.0]
-Compose(
-    Sumar(1)
-    Multiplicar(2)
-)</pre>
-    <p>Con <code>x = [1, 2, 3]</code>: sumar 1 y luego multiplicar por 2 da <code>[4, 6, 8]</code>; multiplicar por 2 y luego sumar 1 da <code>[3, 5, 7]</code>. <strong>No es lo mismo</strong>: el orden de un <code>Compose</code> importa. <code>Lambda(t ** 2)</code> da <code>[1, 4, 9]</code>. El dataset sin transformación devuelve <code>0, 1, 2, 3</code> y con la composición (x + 1)·2 devuelve <code>2, 4, 6, 8</code>. Al imprimir el <code>Compose</code> se ve la lista <code>Sumar(1)</code>, <code>Multiplicar(2)</code>.</p>
-  </div>
-</article>
-
-<!-- ---------- Fragmento 6 ---------- -->
-<article class="snippet" data-lang="python" id="frag-torchvision-pil">
-  <header>
-    <h3>6 · ToTensor y Normalize sobre una imagen pequeña</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Ver con una imagen de 2×3 píxeles (cuyos valores controlas) qué hace <code>ToTensor</code> (cambia el tipo, la escala y el orden de los ejes) y qué hace <code>Normalize</code> (resta una media y divide por una desviación), y por qué hay que respetar el orden.</p>
-  </header>
-  <pre class="code"><code>import numpy as np
-from PIL import Image
-from torchvision import transforms
-
-pixeles = np.array([[[255, 0, 0], [0, 255, 0], [0, 0, 255]],
-                    [[0, 0, 0], [128, 128, 128], [255, 255, 255]]], dtype=np.uint8)
-imagen = Image.fromarray(pixeles)
-print(&quot;PIL: size =&quot;, imagen.size, &quot; mode =&quot;, imagen.mode, &quot;  (size es (ancho, alto))&quot;)
-
-a_tensor = transforms.ToTensor()
-t = a_tensor(imagen)
-print(&quot;ToTensor -&gt;&quot;, tuple(t.shape), t.dtype, &quot; min&quot;, t.min().item(), &quot; max&quot;, t.max().item())
-print(&quot;pixel (fila 1, col 1) en el array:&quot;, pixeles[1, 1], &quot; -&gt; en el tensor:&quot;, t[:, 1, 1])
-
-normalizar = transforms.Normalize(mean=(0.5, 0.5, 0.5), std=(0.5, 0.5, 0.5))
-n = normalizar(t)
-print(&quot;Normalize -&gt; min&quot;, n.min().item(), &quot; max&quot;, n.max().item())
-print(&quot;gris 128/255 =&quot;, round(128 / 255, 4), &quot;-&gt;&quot;, round(n[0, 1, 1].item(), 4), &quot; = (0.502 - 0.5) / 0.5&quot;)
-
-tuberia = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5,) * 3, (0.5,) * 3)])
-print(&quot;Compose igual que a mano:&quot;, bool((tuberia(imagen) == n).all()))
-try:
-    transforms.Normalize((0.5,) * 3, (0.5,) * 3)(imagen)
-except TypeError as error:
-    print(&quot;Normalize sobre la imagen PIL -&gt;&quot;, error)</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-3"><td><code>import numpy as np …</code></td><td>Importa NumPy, <code>PIL.Image</code> (la librería de imágenes de Python, <em>Pillow</em>) y las transformaciones de torchvision.</td></tr>
-        <tr data-lines="5-6"><td><code>pixeles = np.array([[[255, 0, 0], [0, 255, 0], [0, 0, 255]], …</code></td><td>Una imagen de color hecha a mano: <strong>2 filas × 3 columnas × 3 canales</strong> (rojo, verde, azul), con enteros de 0 a 255 en formato <code>uint8</code> (entero de 8 bits sin signo). Fila 0: rojo, verde y azul puros; fila 1: negro, gris y blanco.</td></tr>
-        <tr data-lines="7"><td><code>imagen = Image.fromarray(pixeles)</code></td><td><code>Image.fromarray</code> convierte el array en una imagen PIL.</td></tr>
-        <tr data-lines="8"><td><code>print(&quot;PIL: size =&quot;, imagen.size, &quot; mode =&quot;, imagen.mode, &quot;  (size es (ancho, alto))&quot;)</code></td><td><code>size</code> de PIL es <strong>(ancho, alto)</strong> = (3, 2), al revés que la forma de NumPy; <code>mode</code> <code>RGB</code> indica tres canales.</td></tr>
-        <tr data-lines="10"><td><code>a_tensor = transforms.ToTensor()</code></td><td>Crea la transformación <code>ToTensor()</code>.</td></tr>
-        <tr data-lines="11"><td><code>t = a_tensor(imagen)</code></td><td>La aplica a la imagen: devuelve un tensor.</td></tr>
-        <tr data-lines="12"><td><code>print(&quot;ToTensor -&gt;&quot;, tuple(t.shape), t.dtype, &quot; min&quot;, t.min().item(), &quot; max&quot;, t.max().item())</code></td><td>Muestra su forma, su tipo y su mínimo y máximo.</td></tr>
-        <tr data-lines="13"><td><code>print(&quot;pixel (fila 1, col 1) en el array:&quot;, pixeles[1, 1], &quot; -&gt; en el tensor:&quot;, t[:, 1, 1])</code></td><td>Busca el píxel de la fila 1, columna 1 en los dos formatos. En el array es <code>pixeles[1, 1]</code> (alto, ancho, canal); en el tensor <code>t[:, 1, 1]</code> (canal, alto, ancho): los dos puntos <code>:</code> eligen los tres canales.</td></tr>
-        <tr data-lines="15"><td><code>normalizar = transforms.Normalize(mean=(0.5, 0.5, 0.5), std=(0.5, 0.5, 0.5))</code></td><td><code>Normalize</code> con media 0,5 y desviación 0,5 en cada uno de los 3 canales. Aplica \((x - 0{,}5)/0{,}5\) a cada valor.</td></tr>
-        <tr data-lines="16-17"><td><code>n = normalizar(t) …</code></td><td>Lo aplica al tensor (nunca a la imagen PIL) y mira el mínimo y el máximo.</td></tr>
-        <tr data-lines="18"><td><code>print(&quot;gris 128/255 =&quot;, round(128 / 255, 4), &quot;-&gt;&quot;, round(n[0, 1, 1].item(), 4), &quot; = (0.502 - 0.5) / 0.5&quot;)</code></td><td>Comprueba un píxel a mano: el gris 128 se convirtió en 128/255 = 0,502 y luego en (0,502 − 0,5)/0,5 ≈ 0,0039.</td></tr>
-        <tr data-lines="20-21"><td><code>tuberia = transforms.Compose([transforms.ToTensor(), transforms.Normalize((0.5,) * 3, (0.5,) * 3)]) …</code></td><td><code>Compose</code> hace los dos pasos seguidos. <code>(a == b).all()</code> comprueba que todos los valores son iguales.</td></tr>
-        <tr data-lines="22-25"><td><code>try: …</code></td><td>Si se intenta <code>Normalize</code> sobre la imagen PIL <em>sin</em> pasar antes por <code>ToTensor</code>, falla con un <code>TypeError</code>: <code>Normalize</code> trabaja solo con tensores.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>PIL: size = (3, 2)  mode = RGB   (size es (ancho, alto))
-ToTensor -&gt; (3, 2, 3) torch.float32  min 0.0  max 1.0
-pixel (fila 1, col 1) en el array: [128 128 128]  -&gt; en el tensor: tensor([0.5020, 0.5020, 0.5020])
-Normalize -&gt; min -1.0  max 1.0
-gris 128/255 = 0.502 -&gt; 0.0039  = (0.502 - 0.5) / 0.5
-Compose igual que a mano: True
-Normalize sobre la imagen PIL -&gt; img should be Tensor Image. Got &lt;class &#x27;PIL.Image.Image&#x27;&gt;</pre>
-    <p>La imagen PIL dice <code>size = (3, 2)</code> (ancho 3, alto 2) y <code>mode = RGB</code>. <code>ToTensor</code> la convierte en un tensor <code>float32</code> de forma <strong>(3, 2, 3)</strong> = (canales, alto, ancho) con valores entre 0.0 y 1.0. El píxel gris (128, 128, 128) de la fila 1, columna 1 pasa a <code>[0.5020, 0.5020, 0.5020]</code> (128/255). Tras <code>Normalize(0.5, 0.5)</code> el rango es de <strong>−1 a 1</strong> (0 → −1, 255 → 1) y el gris queda en 0.0039 ≈ (0,502 − 0,5)/0,5. El <code>Compose</code> da exactamente el mismo resultado. Y <code>Normalize</code> sobre la imagen PIL falla con <code>img should be Tensor Image. Got &lt;class 'PIL.Image.Image'&gt;</code>.</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-5"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 5 · Transformaciones propias, Compose y el orden, y ToTensor y Normalize hechos a mano con NumPy. Pulsas ▶ y se ejecuta en tu navegador; con torchvision, en el paso 11 (Colab).</span></span></a>
 </section>
 
 </div>

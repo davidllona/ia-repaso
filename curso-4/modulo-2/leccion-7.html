@@ -21,60 +21,109 @@
       <p class="eyebrow">Curso 4 · Módulo 2 · Lección 7 de 8</p>
       <h1>Cómo se fabrica cada bandeja: collate_fn apila y num_workers adelanta</h1>
       <p class="lead">El cargador pide <em>B</em> fichas sueltas y las <strong>apila</strong> en un solo tensor. Si tarda en prepararlas, varios <strong>ayudantes</strong> pueden ir adelantando las bandejas siguientes.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Los subtítulos de dos películas, codificados como listas de palabras, miden 3 y 2. Los pides en un lote de 2 con el <code>collate</code> por defecto. ¿Qué pasa?<span class="hint"></span></summary>
+  <summary>Los subtítulos de dos películas, escritos como listas de números (uno por palabra), miden 3 y 2. Los pides en un lote de 2. ¿Qué pasa?<span class="hint"></span></summary>
   <div>
-    <p><strong>Error</strong>: <code>stack expects each tensor to be equal size, but got [3] at entry 0 and [2] at entry 1</code>. Apilar exige que todas midan lo mismo. Se arregla con una <code>collate_fn</code> propia que <strong>rellene</strong> con ceros hasta la más larga (<em>padding</em>) y guarde las longitudes reales.</p>
+    <p><strong>Un error</strong>: <code>stack expects each tensor to be equal size</code> («apilar exige que todas midan lo mismo»). Se arregla <strong>rellenando</strong> con ceros hasta la más larga y guardando las longitudes reales.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Apilar y adelantar</h2>
-<p><strong><code>collate_fn</code></strong> recibe la lista de <em>B</em> muestras y las convierte en el lote. La de por defecto apila cada parte por separado: las muestras <code>(x, y)</code> se convierten en <code>(lote_x, lote_y)</code>, con una dimensión nueva delante. <em>B</em> pósters de forma (C, H, W) dan un lote (B, C, H, W). Los números sueltos dan un tensor (B,). Una imagen PIL, en cambio, no se puede apilar: falta <code>ToTensor</code>.</p>
-<p>Si las muestras miden distinto, como los subtítulos, escribes tu propia <code>collate_fn</code> con <code>pad_sequence</code>: es la técnica estándar con texto.</p>
-<p><strong><code>num_workers = W</code></strong> crea <em>W</em> procesos que preparan lotes completos por turnos (el lote 0 el trabajador 0, el 1 el trabajador 1…) mientras el modelo trabaja, y los entrega en orden. Con 0 (por defecto) todo va en el proceso principal. En Windows y macOS hay que proteger el código con <code>if __name__ == "__main__":</code>.</p>
+<h2 id="idea">1 · Apilar fichas en una bandeja</h2>
+<p>La <strong><code>collate_fn</code></strong> es la función que recibe las <em>B</em> fichas sueltas y las convierte en un lote. La de serie las <strong>apila</strong>: añade una medida nueva delante, la del lote.</p>
+<figure class="figura">
+  <svg viewBox="0 0 640 250" role="img" aria-label="Tres pósters sueltos de forma (1, 8, 8) se apilan en un lote de forma (3, 1, 8, 8).">
+    <rect x="10" y="30" width="95" height="95" class="fill-a"/><text x="57" y="86" font-size="24" text-anchor="middle">ds[3]</text>
+    <rect x="115" y="30" width="95" height="95" class="fill-a"/><text x="162" y="86" font-size="24" text-anchor="middle">ds[7]</text>
+    <rect x="220" y="30" width="95" height="95" class="fill-a"/><text x="267" y="86" font-size="24" text-anchor="middle">ds[5]</text>
+    <text x="162" y="170" font-size="24" text-anchor="middle" class="mono">cada una</text>
+    <text x="162" y="205" font-size="24" text-anchor="middle" class="mono">(1, 8, 8)</text>
+    <text x="365" y="90" font-size="40" text-anchor="middle">→</text>
+    <rect x="420" y="20" width="95" height="95" class="fill-d"/>
+    <rect x="445" y="45" width="95" height="95" class="fill-d"/>
+    <rect x="470" y="70" width="95" height="95" class="fill-d"/>
+    <text x="500" y="205" font-size="24" text-anchor="middle" class="mono">lote</text>
+    <text x="500" y="240" font-size="24" text-anchor="middle" class="mono">(3, 1, 8, 8)</text>
+  </svg>
+  <figcaption>Las parejas (póster, etiqueta) dan dos lotes: los pósters apilados y las 3 etiquetas, de forma (3,).</figcaption>
+</figure>
+<p>Para apilar, todas tienen que <strong>medir lo mismo</strong>. Y tienen que ser números: una imagen PIL sin <code>ToTensor</code> da error.</p>
+</section>
+
+<section>
+<h2 id="padding">2 · Cuando no encajan: rellenar</h2>
+<p>Los subtítulos tienen frases de distinta longitud. Entonces escribes tu propia <code>collate_fn</code> que <strong>rellena</strong> (<em>padding</em>) con ceros. Es lo estándar con texto.</p>
+<div class="anim-pasos" data-titulo="Dos frases de subtítulos en un lote">
+  <div class="paso"><p><strong>1.</strong> Cada palabra es un número. Las frases miden 3 y 2.</p><span class="grande">[5, 2, 9] · [7, 1]</span></div>
+  <div class="paso"><p><strong>2.</strong> Apilar tal cual es imposible: no forman un rectángulo.</p><span class="grande">error: 3 ≠ 2</span></div>
+  <div class="paso"><p><strong>3.</strong> Se rellena la corta con ceros hasta la más larga.</p><span class="grande">[[5, 2, 9], [7, 1, 0]]</span></div>
+  <div class="paso"><p><strong>4.</strong> Se guardan las longitudes reales, para que el modelo ignore el relleno.</p><span class="grande">longitudes [3, 2]</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso4/c4m2-collate" data-titulo="collate_fn: apilar muestras en un lote">
   <div class="haz">En «frases» con «por defecto», lee el error; cambia a «con padding». Después pasa a «pósters».</div>
-  <div class="observa">El padding rellena con ceros (naranja) hasta la frase más larga. Los pósters del mismo tamaño solo ganan una dimensión delante: (B, C, H, W).</div>
-</figure>
-
-<figure class="demo" data-demo="curso4/c4m2-workers" data-titulo="num_workers: quién prepara cada lote y cuándo">
-  <div class="haz">Con 60 ms para preparar y 30 ms de modelo, pasa num_workers de 0 a 1, 2 y 3.</div>
-  <div class="observa">Con 2 trabajadores el modelo ya casi no espera; con 3 no mejora. Los tiempos son inventados.</div>
+  <div class="observa">El relleno (naranja) llega hasta la frase más larga. Los pósters iguales solo ganan una medida delante.</div>
 </figure>
 
 <section>
-<h2 id="numeros">Con números: 8 lotes de pósters</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · cuánto se gana con 2 trabajadores (tiempos ficticios)</span>
-  <p>Preparar un lote cuesta 60 ms; un paso del modelo, 30 ms; hay 8 lotes.</p>
-  <ol class="pasos">
-    <li><strong>Sin trabajadores</strong>, todo en serie: \( 8\,(60 + 30) = 720 \) ms.</li>
-    <li><strong>Con 2 trabajadores</strong>, entre los dos sale un lote cada 30 ms, justo el ritmo del modelo. Tras el primer lote (60 ms), el modelo trabaja sin parar: \( 60 + 8\cdot 30 = 300 \) ms.</li>
-  </ol>
+<h2 id="workers">3 · Ayudantes que adelantan bandejas</h2>
+<p>Abrir y transformar pósters lleva tiempo, y mientras tanto el modelo espera. Con <strong><code>num_workers = W</code></strong> el cargador pone <em>W</em> ayudantes (procesos que trabajan a la vez) a preparar lotes enteros por turnos. Te los entrega en orden.</p>
+<ul class="flow">
+  <li class="a">AYUDANTE 0<small>lotes 0, 2, 4…</small></li>
+  <li class="b">AYUDANTE 1<small>lotes 1, 3, 5…</small></li>
+  <li class="d">MODELO<small>lote 0, 1, 2, 3… en orden</small></li>
+</ul>
+<p>Con 0 (lo de serie) lo hace todo el programa principal. En Windows y macOS, con ayudantes, el código va protegido con <code>if __name__ == "__main__":</code>.</p>
+</section>
+
+<section>
+<h2 id="numeros">4 · Con números: 8 lotes de pósters</h2>
+<div class="anim-pasos" data-titulo="Cuánto se gana con 2 ayudantes (tiempos inventados)">
+  <div class="paso"><p><strong>1.</strong> Preparar un lote: 60 ms. Un paso del modelo: 30 ms. Hay 8 lotes.</p><span class="grande">60 ms · 30 ms · 8</span></div>
+  <div class="paso"><p><strong>2.</strong> Sin ayudantes, todo en fila.</p><span class="grande">8 × (60 + 30) = 720 ms</span></div>
+  <div class="paso"><p><strong>3.</strong> Con 2 ayudantes sale un lote cada 30 ms: el ritmo del modelo.</p><span class="grande">60 / 2 = 30 ms</span></div>
+  <div class="paso"><p><strong>4.</strong> Tras el primer lote, el modelo ya no para.</p><span class="grande">60 + 8 × 30 = 300 ms</span></div>
 </div>
 </section>
 
+<figure class="demo" data-demo="curso4/c4m2-workers" data-titulo="num_workers: quién prepara cada lote y cuándo">
+  <div class="haz">Con 60 ms para preparar y 30 ms de modelo, pasa num_workers de 0 a 1, 2 y 3.</div>
+  <div class="observa">Con 2 ayudantes el modelo casi no espera; con 3 no mejora.</div>
+</figure>
+
 <details class="predice">
-  <summary>En el ejemplo de arriba subes de 2 a 4 trabajadores. ¿Baja el total de 300 ms?<span class="hint"></span></summary>
+  <summary>En el ejemplo de arriba subes de 2 a 4 ayudantes. ¿Baja el total de 300 ms?<span class="hint"></span></summary>
   <div>
-    <p><strong>No.</strong> Ahora el cuello de botella es el modelo: necesita \( 8\cdot 30 = 240 \) ms pase lo que pase, más los 60 ms del primer lote. Más trabajadores de los necesarios no aceleran nada, y si preparar un lote es casi instantáneo (datos pequeños en memoria), <code>num_workers=0</code> es lo mejor.</p>
+    <p><strong>No.</strong> Ahora manda el modelo: necesita 8 × 30 = 240 ms pase lo que pase, más los 60 del primer lote. Y si preparar un lote es casi instantáneo (datos pequeños en memoria), <code>num_workers=0</code> es lo mejor.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>collate_fn</dt><dd>Convierte la lista de <em>B</em> fichas en un lote.</dd></div>
+  <div><dt>Apilar</dt><dd>Poner las fichas una encima de otra: medida nueva delante. <em>3 × (1, 8, 8) → (3, 1, 8, 8).</em></dd></div>
+  <div><dt>Mismo tamaño</dt><dd>Requisito para apilar; si no, error «stack expects each tensor to be equal size».</dd></div>
+  <div><dt>Padding</dt><dd>Rellenar con ceros hasta la más larga. <em>[7, 1] → [7, 1, 0].</em></dd></div>
+  <div><dt>Longitudes</dt><dd>Se guardan para que el modelo ignore el relleno.</dd></div>
+  <div><dt>num_workers</dt><dd>Ayudantes que preparan lotes a la vez, por turnos.</dd></div>
+  <div><dt>Cuello de botella</dt><dd>La parte más lenta manda. <em>720 ms → 300 ms con 2; con 4, igual.</em></dd></div>
+  <div><dt>Protección main</dt><dd>En Windows y macOS, el código con ayudantes va dentro de esa condición.</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
-    <li><code>collate_fn</code> apila <em>B</em> muestras en un lote con una dimensión nueva delante: (B, …).</li>
-    <li>Tamaños distintos → error al apilar: <code>Resize</code> o una <code>collate_fn</code> con padding.</li>
+    <li><code>collate_fn</code> apila <em>B</em> fichas en un lote con una medida nueva delante: (B, …).</li>
+    <li>Tamaños distintos → error al apilar: igualar tamaños o una <code>collate_fn</code> con relleno.</li>
     <li><code>num_workers</code> prepara lotes en paralelo; solo compensa si cargar es lento.</li>
   </ul>
 </div>
@@ -121,7 +170,6 @@
 }
 </script>
 </section>
-
 <details class="profundizar">
   <summary><span>Profundizar: la explicación completa<small>La tabla de reglas de default_collate, el padding, los detalles y avisos de num_workers y la tabla completa de parámetros del DataLoader.</small></span></summary>
   <div class="prof-body">
@@ -129,19 +177,16 @@
 
 <h3>collate_fn: de muestras sueltas a un lote</h3>
 <p>El cargador obtiene \( B \) muestras llamando \( B \) veces a <code>ds[i]</code> y las entrega a la función de <strong>collate</strong> (<em>collate</em> = «ensamblar»), que las convierte en el lote. La que se usa por defecto, <code>default_collate</code>, sigue estas reglas:</p>
-<table>
-  <thead><tr><th>Cada muestra contiene…</th><th>El lote contiene…</th></tr></thead>
-  <tbody>
-    <tr><td>un tensor de forma \( S \)</td><td>un tensor (<code>torch.stack</code>) de forma \( (B, S) \): <strong>todas deben medir lo mismo</strong></td></tr>
-    <tr><td>un número de Python (<code>int</code>, <code>float</code>)</td><td>un tensor de forma \( (B,) \) (<code>int64</code> o <code>float64</code>)</td></tr>
-    <tr><td>un array de NumPy</td><td>un tensor apilado</td></tr>
-    <tr><td>una tupla o lista de elementos</td><td>una tupla o lista con cada elemento apilado por separado: <code>(x, y)</code> → <code>(lote_x, lote_y)</code></td></tr>
-    <tr><td>un diccionario</td><td>un diccionario con cada clave apilada</td></tr>
-    <tr><td>una cadena de texto</td><td>una lista de cadenas</td></tr>
-    <tr><td>cualquier otra cosa (por ejemplo una imagen PIL)</td><td><strong>error</strong> (<code>default_collate: batch must contain tensors…</code>)</td></tr>
-  </tbody>
-</table>
-<p>Cuando las muestras tienen tamaños distintos (por ejemplo, los subtítulos de cada película, frases de longitud variable) el apilado falla. La solución es una <code>collate_fn</code> propia que reciba la lista de muestras y las junte como quieras; lo más frecuente es <strong>rellenar</strong> (<em>padding</em>) hasta la longitud máxima del lote con <code>pad_sequence</code> y devolver también las longitudes reales (fragmento 16). Es la técnica estándar en texto (Curso 7) y la verás de nuevo cuando trabajemos con frases.</p>
+<ul class="tabla-lista">
+  <li><strong>un tensor de forma \( S \)</strong> — <em>El lote contiene…:</em> un tensor (<code>torch.stack</code>) de forma \( (B, S) \): <strong>todas deben medir lo mismo</strong></li>
+  <li><strong>un número de Python (<code>int</code>, <code>float</code>)</strong> — <em>El lote contiene…:</em> un tensor de forma \( (B,) \) (<code>int64</code> o <code>float64</code>)</li>
+  <li><strong>un array de NumPy</strong> — <em>El lote contiene…:</em> un tensor apilado</li>
+  <li><strong>una tupla o lista de elementos</strong> — <em>El lote contiene…:</em> una tupla o lista con cada elemento apilado por separado: <code>(x, y)</code> → <code>(lote_x, lote_y)</code></li>
+  <li><strong>un diccionario</strong> — <em>El lote contiene…:</em> un diccionario con cada clave apilada</li>
+  <li><strong>una cadena de texto</strong> — <em>El lote contiene…:</em> una lista de cadenas</li>
+  <li><strong>cualquier otra cosa (por ejemplo una imagen PIL)</strong> — <em>El lote contiene…:</em> <strong>error</strong> (<code>default_collate: batch must contain tensors…</code>)</li>
+</ul>
+<p>Cuando las muestras tienen tamaños distintos (por ejemplo, los subtítulos de cada película, frases de longitud variable) el apilado falla. La solución es una <code>collate_fn</code> propia que reciba la lista de muestras y las junte como quieras; lo más frecuente es <strong>rellenar</strong> (<em>padding</em>) hasta la longitud máxima del lote con <code>pad_sequence</code> y devolver también las longitudes reales (<a href="laboratorio.html#paso-9">paso 9 del laboratorio</a>). Es la técnica estándar en texto (Curso 7) y la verás de nuevo cuando trabajemos con frases.</p>
 
 <div class="callout recuerda">
   <span class="lbl">Experimento de arriba: «collate_fn: apilar muestras en un lote», con todo detalle</span>
@@ -150,7 +195,7 @@
 </div>
 
 <h3>num_workers: ayudantes que preparan lotes por adelantado</h3>
-<p>Mientras el modelo hace su paso de entrenamiento, el procesador que prepara los datos (abrir los archivos de los pósters, decodificarlos, aplicar transformaciones) se queda esperando, y viceversa. Con <code>num_workers = W &gt; 0</code> el <code>DataLoader</code> crea \( W \) <strong>procesos trabajadores</strong> que preparan lotes completos en paralelo y los dejan listos en una cola. El reparto es por turnos: el lote 0 lo prepara el trabajador 0, el 1 el trabajador 1, y así sucesivamente, y se entregan <em>en orden</em> (fragmento 17). Con <code>num_workers=0</code> (por defecto) todo se hace en el proceso principal, sin paralelismo.</p>
+<p>Mientras el modelo hace su paso de entrenamiento, el procesador que prepara los datos (abrir los archivos de los pósters, decodificarlos, aplicar transformaciones) se queda esperando, y viceversa. Con <code>num_workers = W &gt; 0</code> el <code>DataLoader</code> crea \( W \) <strong>procesos trabajadores</strong> que preparan lotes completos en paralelo y los dejan listos en una cola. El reparto es por turnos: el lote 0 lo prepara el trabajador 0, el 1 el trabajador 1, y así sucesivamente, y se entregan <em>en orden</em> (<a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>). Con <code>num_workers=0</code> (por defecto) todo se hace en el proceso principal, sin paralelismo.</p>
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico · cuánto se gana (con tiempos ficticios)</span>
   <p>Supón que preparar un lote cuesta 60 ms (leer y transformar los pósters) y que un paso del modelo con un lote cuesta 30 ms, y que hay 8 lotes. <strong>Sin trabajadores</strong>, todo va en serie: \( 8\,(60 + 30) = 720 \) ms. <strong>Con 2 trabajadores</strong>, cada uno tarda 60 ms por lote pero entre los dos entregan un lote nuevo cada 30 ms, justo el ritmo del modelo, que ya no espera: tras el primer lote (60 ms) el modelo trabaja sin parar \( 8\cdot 30 = 240 \) ms, total \( 60 + 240 = 300 \) ms. Los números exactos los calcula la simulación de abajo.</p>
@@ -164,31 +209,28 @@
 
 <div class="callout ojo">
   <span class="lbl">Ojo · num_workers &gt; 0</span>
-  <p><strong>(1)</strong> En Windows y macOS (y desde Python 3.14 también en Linux) los procesos nuevos se crean volviendo a importar tu archivo. Si no proteges el código principal con <code>if __name__ == "__main__":</code> (como en el fragmento 17), obtendrás <code>RuntimeError: An attempt has been made to start a new process before the current process has finished its bootstrapping phase</code>. <strong>(2)</strong> Cada trabajador tiene su <em>propia copia</em> del dataset: lo que guardes en <code>__init__</code> se duplica, y si <code>__getitem__</code> cambia el estado del objeto, ese cambio se pierde en el proceso principal. <strong>(3)</strong> Los lotes se pasan al proceso principal por memoria compartida; en un contenedor Docker con poca memoria compartida aparece <code>DataLoader worker (pid …) is killed by signal: Bus error</code>: baja <code>num_workers</code>. <strong>(4)</strong> No pongas más trabajadores que núcleos de CPU. <strong>(5)</strong> En Jupyter con Windows suele ser necesario <code>num_workers=0</code>. (Estos mensajes los dan las versiones actuales de PyTorch según el sistema; aquí no se pueden provocar todos.)</p>
+  <p><strong>(1)</strong> En Windows y macOS (y desde Python 3.14 también en Linux) los procesos nuevos se crean volviendo a importar tu archivo. Si no proteges el código principal con <code>if __name__ == "__main__":</code> (como en el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>), obtendrás <code>RuntimeError: An attempt has been made to start a new process before the current process has finished its bootstrapping phase</code>. <strong>(2)</strong> Cada trabajador tiene su <em>propia copia</em> del dataset: lo que guardes en <code>__init__</code> se duplica, y si <code>__getitem__</code> cambia el estado del objeto, ese cambio se pierde en el proceso principal. <strong>(3)</strong> Los lotes se pasan al proceso principal por memoria compartida; en un contenedor Docker con poca memoria compartida aparece <code>DataLoader worker (pid …) is killed by signal: Bus error</code>: baja <code>num_workers</code>. <strong>(4)</strong> No pongas más trabajadores que núcleos de CPU. <strong>(5)</strong> En Jupyter con Windows suele ser necesario <code>num_workers=0</code>. (Estos mensajes los dan las versiones actuales de PyTorch según el sistema; aquí no se pueden provocar todos.)</p>
 </div>
 
 <h3>El resto de los parámetros, de un vistazo</h3>
-<table>
-  <caption>Parámetros de <code>DataLoader</code> (firma de torch 2.14)</caption>
-  <thead><tr><th>Parámetro</th><th>Por defecto</th><th>Para qué sirve</th></tr></thead>
-  <tbody>
-    <tr><td><code>dataset</code></td><td>(obligatorio)</td><td>El <code>Dataset</code> (de estilo mapa o iterable).</td></tr>
-    <tr><td><code>batch_size</code></td><td><code>1</code></td><td>Muestras por lote. Con <code>None</code> no se agrupa (cada muestra sale tal cual).</td></tr>
-    <tr><td><code>shuffle</code></td><td><code>None</code> (como <code>False</code>)</td><td>Baraja los índices al empezar cada época.</td></tr>
-    <tr><td><code>sampler</code></td><td><code>None</code></td><td>Objeto que decide qué índices se piden y en qué orden. Excluye a <code>shuffle</code>.</td></tr>
-    <tr><td><code>batch_sampler</code></td><td><code>None</code></td><td>Decide lotes enteros de índices. Excluye <code>batch_size</code>, <code>shuffle</code>, <code>sampler</code> y <code>drop_last</code>.</td></tr>
-    <tr><td><code>num_workers</code></td><td><code>0</code></td><td>Procesos trabajadores que preparan lotes. 0 = en el proceso principal.</td></tr>
-    <tr><td><code>collate_fn</code></td><td><code>None</code> (→ <code>default_collate</code>)</td><td>Función que convierte la lista de muestras en un lote.</td></tr>
-    <tr><td><code>pin_memory</code></td><td><code>False</code></td><td>Con una GPU, deja los lotes en memoria «fijada» del ordenador para copiarlos más rápido a la GPU (se usa con <code>True</code> cuando hay GPU).</td></tr>
-    <tr><td><code>drop_last</code></td><td><code>False</code></td><td>Descarta el último lote si es incompleto.</td></tr>
-    <tr><td><code>timeout</code></td><td><code>0</code></td><td>Segundos máximos que se espera a que un trabajador entregue un lote (0 = sin límite).</td></tr>
-    <tr><td><code>worker_init_fn</code></td><td><code>None</code></td><td>Función que se ejecuta al arrancar cada trabajador (por ejemplo, para fijar sus semillas).</td></tr>
-    <tr><td><code>generator</code></td><td><code>None</code></td><td>Generador aleatorio usado para barajar y para derivar las semillas de los trabajadores.</td></tr>
-    <tr><td><code>prefetch_factor</code></td><td><code>None</code> (2 con trabajadores)</td><td>Lotes que cada trabajador prepara por adelantado.</td></tr>
-    <tr><td><code>persistent_workers</code></td><td><code>False</code></td><td>Mantiene vivos los trabajadores entre épocas (evita recrearlos).</td></tr>
-    <tr><td><code>multiprocessing_context</code>, <code>pin_memory_device</code>, <code>in_order</code></td><td>—</td><td>Opciones avanzadas (cómo se crean los procesos, en qué dispositivo se fija la memoria y si los lotes se entregan en el orden en que se piden).</td></tr>
-  </tbody>
-</table>
+<p class="tabla-lista"><strong>Parámetros de <code>DataLoader</code> (firma de torch 2.14)</strong></p>
+<ul class="tabla-lista">
+  <li><strong><code>dataset</code></strong> — <em>por defecto:</em> (obligatorio) · El <code>Dataset</code> (de estilo mapa o iterable).</li>
+  <li><strong><code>batch_size</code></strong> — <em>por defecto:</em> <code>1</code> · Muestras por lote. Con <code>None</code> no se agrupa (cada muestra sale tal cual).</li>
+  <li><strong><code>shuffle</code></strong> — <em>por defecto:</em> <code>None</code> (como <code>False</code>) · Baraja los índices al empezar cada época.</li>
+  <li><strong><code>sampler</code></strong> — <em>por defecto:</em> <code>None</code> · Objeto que decide qué índices se piden y en qué orden. Excluye a <code>shuffle</code>.</li>
+  <li><strong><code>batch_sampler</code></strong> — <em>por defecto:</em> <code>None</code> · Decide lotes enteros de índices. Excluye <code>batch_size</code>, <code>shuffle</code>, <code>sampler</code> y <code>drop_last</code>.</li>
+  <li><strong><code>num_workers</code></strong> — <em>por defecto:</em> <code>0</code> · Procesos trabajadores que preparan lotes. 0 = en el proceso principal.</li>
+  <li><strong><code>collate_fn</code></strong> — <em>por defecto:</em> <code>None</code> (→ <code>default_collate</code>) · Función que convierte la lista de muestras en un lote.</li>
+  <li><strong><code>pin_memory</code></strong> — <em>por defecto:</em> <code>False</code> · Con una GPU, deja los lotes en memoria «fijada» del ordenador para copiarlos más rápido a la GPU (se usa con <code>True</code> cuando hay GPU).</li>
+  <li><strong><code>drop_last</code></strong> — <em>por defecto:</em> <code>False</code> · Descarta el último lote si es incompleto.</li>
+  <li><strong><code>timeout</code></strong> — <em>por defecto:</em> <code>0</code> · Segundos máximos que se espera a que un trabajador entregue un lote (0 = sin límite).</li>
+  <li><strong><code>worker_init_fn</code></strong> — <em>por defecto:</em> <code>None</code> · Función que se ejecuta al arrancar cada trabajador (por ejemplo, para fijar sus semillas).</li>
+  <li><strong><code>generator</code></strong> — <em>por defecto:</em> <code>None</code> · Generador aleatorio usado para barajar y para derivar las semillas de los trabajadores.</li>
+  <li><strong><code>prefetch_factor</code></strong> — <em>por defecto:</em> <code>None</code> (2 con trabajadores) · Lotes que cada trabajador prepara por adelantado.</li>
+  <li><strong><code>persistent_workers</code></strong> — <em>por defecto:</em> <code>False</code> · Mantiene vivos los trabajadores entre épocas (evita recrearlos).</li>
+  <li><strong><code>multiprocessing_context</code>, <code>pin_memory_device</code>, <code>in_order</code></strong> — <em>por defecto:</em> — · Opciones avanzadas (cómo se crean los procesos, en qué dispositivo se fija la memoria y si los lotes se entregan en el orden en que se piden).</li>
+</ul>
 
 <div class="callout regla">
   <span class="lbl">Regla fácil</span>
@@ -197,139 +239,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<!-- ---------- Fragmento 16 ---------- -->
-<article class="snippet" data-lang="python" id="frag-collate">
-  <header>
-    <h3>16 · collate_fn: cómo se apilan las muestras</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Ver cómo el <code>DataLoader</code> convierte una lista de muestras en un lote (<em>collate</em>), qué pasa cuando las muestras tienen tamaños distintos (frases de longitud variable) y cómo se arregla con tu propia <code>collate_fn</code> que rellena (<em>padding</em>).</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch.utils.data import Dataset, DataLoader
-from torch.nn.utils.rnn import pad_sequence
-
-class Frases(Dataset):
-    def __init__(self):
-        self.frases = [[5, 2, 9], [7, 1], [3, 8, 4, 6], [2]]
-        self.etiquetas = [1, 0, 1, 0]
-
-    def __len__(self):
-        return len(self.frases)
-
-    def __getitem__(self, i):
-        return torch.tensor(self.frases[i]), self.etiquetas[i]
-
-ds = Frases()
-try:
-    next(iter(DataLoader(ds, batch_size=2)))
-except RuntimeError as error:
-    print(&quot;collate por defecto falla -&gt;&quot;, str(error).splitlines()[0])
-
-def juntar(lote):
-    secuencias = [s for s, _ in lote]
-    etiquetas = torch.tensor([e for _, e in lote])
-    longitudes = torch.tensor([len(s) for s in secuencias])
-    relleno = pad_sequence(secuencias, batch_first=True, padding_value=0)
-    return relleno, longitudes, etiquetas
-
-for relleno, longitudes, etiquetas in DataLoader(ds, batch_size=2, collate_fn=juntar):
-    print(&quot;lote:&quot;, relleno.tolist(), &quot; longitudes:&quot;, longitudes.tolist(), &quot; etiquetas:&quot;, etiquetas.tolist())
-
-class Fichas(Dataset):
-    def __len__(self):
-        return 4
-    def __getitem__(self, i):
-        return {&quot;x&quot;: torch.full((2,), float(i)), &quot;id&quot;: i}
-
-lote = next(iter(DataLoader(Fichas(), batch_size=4)))
-print(&quot;lote de diccionarios:&quot;, {clave: valor.tolist() for clave, valor in lote.items()})</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-3"><td><code>import torch …</code></td><td>Importa PyTorch, <code>Dataset</code>, <code>DataLoader</code> y <code>pad_sequence</code> (función que rellena secuencias con ceros hasta igualarlas).</td></tr>
-        <tr data-lines="5-8"><td><code>class Frases(Dataset): …</code></td><td>Un dataset de 4 «frases» ya convertidas en números, de longitudes 3, 2, 4 y 1, con una etiqueta (0 o 1) cada una.</td></tr>
-        <tr data-lines="10-11"><td><code>def __len__(self): …</code></td><td><code>__len__</code>: 4 frases.</td></tr>
-        <tr data-lines="13-14"><td><code>def __getitem__(self, i): …</code></td><td><code>__getitem__</code>: devuelve la frase como tensor de enteros y su etiqueta.</td></tr>
-        <tr data-lines="16"><td><code>ds = Frases()</code></td><td>Crea el dataset.</td></tr>
-        <tr data-lines="17-20"><td><code>try: …</code></td><td>Intenta sacar un lote de 2 con la <code>collate_fn</code> por defecto, que quiere <em>apilar</em> los tensores con <code>torch.stack</code>. Como miden 3 y 2, falla con un <code>RuntimeError</code>. Mostramos solo la primera línea del mensaje.</td></tr>
-        <tr data-lines="22-27"><td><code>def juntar(lote): …</code></td><td>Nuestra <code>collate_fn</code>: recibe <code>lote</code>, la <strong>lista</strong> de muestras que el cargador ha sacado con <code>__getitem__</code> (cada elemento es un par frase, etiqueta). Separa las frases, convierte las etiquetas en un tensor, mide cada longitud y rellena las frases con <code>pad_sequence</code> (<code>batch_first=True</code> pone el lote en la primera dimensión; <code>padding_value=0</code> es el valor de relleno). Devuelve tres tensores.</td></tr>
-        <tr data-lines="29-30"><td><code>for relleno, longitudes, etiquetas in DataLoader(ds, batch_size=2, collate_fn=juntar): …</code></td><td>Entrega la función al cargador con <code>collate_fn=juntar</code> y muestra cada lote: ahora sí funciona.</td></tr>
-        <tr data-lines="32-36"><td><code>class Fichas(Dataset): …</code></td><td>Otro dataset cuyas muestras son <strong>diccionarios</strong> (un tensor <code>x</code> de dos números y un entero <code>id</code>).</td></tr>
-        <tr data-lines="38-39"><td><code>lote = next(iter(DataLoader(Fichas(), batch_size=4))) …</code></td><td>La <code>collate_fn</code> por defecto sabe apilar diccionarios: devuelve un diccionario con los mismos nombres, cada valor ya apilado. <code>valor.tolist()</code> lo hace legible.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>collate por defecto falla -&gt; stack expects each tensor to be equal size, but got [3] at entry 0 and [2] at entry 1
-lote: [[5, 2, 9], [7, 1, 0]]  longitudes: [3, 2]  etiquetas: [1, 0]
-lote: [[3, 8, 4, 6], [2, 0, 0, 0]]  longitudes: [4, 1]  etiquetas: [1, 0]
-lote de diccionarios: {&#x27;x&#x27;: [[0.0, 0.0], [1.0, 1.0], [2.0, 2.0], [3.0, 3.0]], &#x27;id&#x27;: [0, 1, 2, 3]}</pre>
-    <p>Con la <code>collate_fn</code> por defecto, un lote con frases de longitud 3 y 2 falla: <code>stack expects each tensor to be equal size, but got [3] at entry 0 and [2] at entry 1</code>. Con <code>juntar</code> el primer lote es <code>[[5,2,9],[7,1,0]]</code> (la frase de 2 palabras se completa con un 0), con longitudes <code>[3, 2]</code> y etiquetas <code>[1, 0]</code>; el segundo es <code>[[3,8,4,6],[2,0,0,0]]</code> con longitudes <code>[4, 1]</code>. Guardar las longitudes permite que el modelo ignore el relleno. Con diccionarios, el lote es <code>{'x': [[0,0],[1,1],[2,2],[3,3]], 'id': [0,1,2,3]}</code>: cada clave se apila por separado. Esta técnica se usa muchísimo en texto (Curso 7).</p>
-  </div>
-</article>
-
-<!-- ---------- Fragmento 17 ---------- -->
-<article class="snippet" data-lang="python" id="frag-workers">
-  <header>
-    <h3>17 · num_workers: varios procesos preparando lotes</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Comprobar qué hace <code>num_workers</code>: con 0 todo se hace en el proceso principal; con 2 hay dos procesos «trabajadores» que preparan lotes por turnos mientras el modelo calcula.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch.utils.data import Dataset, DataLoader, get_worker_info
-
-class ConTrabajador(Dataset):
-    def __len__(self):
-        return 8
-
-    def __getitem__(self, i):
-        info = get_worker_info()
-        trabajador = -1 if info is None else info.id
-        return torch.tensor([i, trabajador])
-
-if __name__ == &quot;__main__&quot;:
-    for nw in (0, 2):
-        cargador = DataLoader(ConTrabajador(), batch_size=2, num_workers=nw)
-        print(f&quot;num_workers={nw}:&quot;)
-        for k, lote in enumerate(cargador):
-            print(f&quot;  lote {k}: muestras {lote[:, 0].tolist()}  generado por el trabajador {lote[:, 1].unique().tolist()}&quot;)</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch …</code></td><td>Importa PyTorch, <code>Dataset</code>, <code>DataLoader</code> y <code>get_worker_info</code> (devuelve datos del proceso trabajador actual, o <code>None</code> si estamos en el proceso principal).</td></tr>
-        <tr data-lines="4-6"><td><code>class ConTrabajador(Dataset): …</code></td><td>Dataset de 8 muestras.</td></tr>
-        <tr data-lines="8-11"><td><code>def __getitem__(self, i): …</code></td><td>Cada muestra devuelve un tensor con dos números: su índice y el número del trabajador que la ha preparado (−1 si ha sido el proceso principal).</td></tr>
-        <tr data-lines="13"><td><code>if __name__ == &quot;__main__&quot;:</code></td><td><code>if __name__ == "__main__":</code> hace que el código de abajo solo se ejecute al lanzar el archivo directamente. Es <strong>obligatorio</strong> cuando se usa <code>num_workers &gt; 0</code> en Windows y macOS, porque cada trabajador vuelve a importar el archivo y, sin esa protección, crearía más trabajadores sin fin.</td></tr>
-        <tr data-lines="14"><td><code>for nw in (0, 2):</code></td><td>Prueba dos configuraciones: 0 trabajadores y 2.</td></tr>
-        <tr data-lines="15"><td><code>cargador = DataLoader(ConTrabajador(), batch_size=2, num_workers=nw)</code></td><td>Un cargador de lotes de 2 con <code>nw</code> trabajadores.</td></tr>
-        <tr data-lines="16"><td><code>print(f&quot;num_workers={nw}:&quot;)</code></td><td>Escribe cuántos trabajadores se usan.</td></tr>
-        <tr data-lines="17-18"><td><code>for k, lote in enumerate(cargador): …</code></td><td>Recorre los lotes: <code>lote[:, 0]</code> son los índices de las muestras y <code>lote[:, 1].unique()</code> el trabajador que las preparó.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>num_workers=0:
-  lote 0: muestras [0, 1]  generado por el trabajador [-1]
-  lote 1: muestras [2, 3]  generado por el trabajador [-1]
-  lote 2: muestras [4, 5]  generado por el trabajador [-1]
-  lote 3: muestras [6, 7]  generado por el trabajador [-1]
-num_workers=2:
-  lote 0: muestras [0, 1]  generado por el trabajador [0]
-  lote 1: muestras [2, 3]  generado por el trabajador [1]
-  lote 2: muestras [4, 5]  generado por el trabajador [0]
-  lote 3: muestras [6, 7]  generado por el trabajador [1]</pre>
-    <p>Con <code>num_workers=0</code> todos los lotes los prepara el proceso principal (trabajador <code>−1</code>). Con 2 trabajadores se reparten los <em>lotes enteros</em> por turnos: el lote 0 lo prepara el trabajador 0, el lote 1 el trabajador 1, el 2 otra vez el 0 y el 3 el 1, y el <code>DataLoader</code> los entrega en orden (0, 1, 2, 3), así que la salida no cambia salvo por el nombre del trabajador. Para un dataset tan pequeño no hay ninguna ventaja (crear procesos cuesta tiempo): el beneficio llega cuando <code>__getitem__</code> es lento (leer y decodificar imágenes del disco).</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-9"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 9 · Una collate_fn con relleno para subtítulos y una simulación de cuánto ahorran los ayudantes. Pulsas ▶ y se ejecuta en tu navegador; num_workers de verdad, en el paso 11 (Colab).</span></span></a>
 </section>
 
 </div>

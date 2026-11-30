@@ -16,7 +16,7 @@ Lab.register("curso4/c4m2-ejes-imagen", function (root, api) {
   function tensorVal(ch, r, c) { return S.bad ? flat[ch * H * W + r * W + c] : PX[r][c][ch]; }
   function pxColor(v, ch, C) { return v; }
   function draw(ctx, w, h, C) {
-    var half = w / 2, small = w < 560, fs = small ? 9.5 : 11, k, r, c, ch;
+    var half = w / 2, small = w < 560, fs = small ? 10.5 : 11, k, r, c, ch;
     D.text(ctx, "array / PIL: [alto][ancho][canal]", half / 2, 14, { size: small ? 10.5 : 12, color: C.ink2, align: "center", weight: 600 });
     D.text(ctx, S.bad ? "reshape(3, 2, 3): ¡mezcla!" : "tensor: [canal][alto][ancho]", half + half / 2, 14, { size: small ? 10.5 : 12, color: S.bad ? C.terracotaInk : C.ink2, align: "center", weight: 600 });
     var cw = Math.min(120, (half - 20) / W), chh = Math.min(82, (h - 80) / H);
@@ -27,7 +27,7 @@ Lab.register("curso4/c4m2-ejes-imagen", function (root, api) {
       D.rect(ctx, x0 + c * cw + 4, y0 + r * chh + 4, 11, 11, "rgb(" + p[0] + "," + p[1] + "," + p[2] + ")", C.ink, 1);
       for (k = 0; k < 3; k++) D.text(ctx, CN[k] + " " + p[k], x0 + c * cw + cw / 2 + 4, y0 + r * chh + 16 + (k + 0.6) * (chh - 20) / 3, { size: fs, color: C.ink, align: "center", mono: true });
     }
-    D.text(ctx, "pixeles[" + S.r + ", " + S.c + "] = [" + PX[S.r][S.c].join(", ") + "]", half / 2, y0 + H * chh + 18, { size: fs, color: C.muted, align: "center", mono: true });
+    D.text(ctx, (small ? "[" + S.r + "," + S.c + "] = [" + PX[S.r][S.c].join(",") + "]" : "pixeles[" + S.r + ", " + S.c + "] = [" + PX[S.r][S.c].join(", ") + "]"), half / 2, y0 + H * chh + 18, { size: fs, color: C.muted, align: "center", mono: true });
     var pw = Math.min(70, (half - 16) / W), ph = Math.min(30, (h - 36 - 3 * 28) / (CH * H)), px0 = half + (half - pw * W) / 2, py = 28;
     for (ch = 0; ch < CH; ch++) {
       D.text(ctx, "canal " + ch + " (" + CN[ch] + ")", half + half / 2, py + 8, { size: fs, color: C.cobaltoInk, align: "center", weight: 600 });
