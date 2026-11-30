@@ -123,7 +123,7 @@ window.CURRICULUM = {
             {"n": 6, "slug": "leccion-6", "title": "Una media esconde dónde falla el modelo", "blurb": "MAE, RMSE y R² frente a un baseline, y partir los errores por grupos para ver lo que la media esconde.", "min": 4},
             {"n": 7, "slug": "leccion-7", "title": "Sin etiquetas, el algoritmo agrupa y tú pones el nombre", "blurb": "K-Means, DBSCAN, PCA, t-SNE y un recomendador por vecinos: todo es medir parecidos entre usuarios.", "min": 4},
             {"n": 8, "slug": "leccion-8", "title": "El modelo empieza a envejecer el día que sale", "blurb": "En producción el mundo cambia: vigila entradas, salidas y euros, porque el ROC-AUC puede no enterarse.", "min": 4},
-            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: el proyecto completo de StreamFlix", "blurb": "Un proyecto entero en Python con 5.000 usuarios, en 12 pasos y línea a línea: fuga, baseline, Pipeline, umbral en euros, errores, regresión, grupos, anomalías, mapas, recomendador y deriva (unos 70 min). Debajo, los otros 23 fragmentos del módulo para consultar.", "min": 70}
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿A qué clientes de StreamFlix les damos un descuento?", "blurb": "El proyecto completo con 2.000 usuarios, en 11 pasos: fuga, baseline, Pipeline, umbral en euros, regresión, grupos, recomendador y deriva con PSI. Se ejecuta en tu navegador.", "min": 55}
           ]
         }
       ]
