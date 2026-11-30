@@ -8,7 +8,7 @@ Lab.register("curso4/c4m4-entrena-1d", function (root, api) {
   var rng, hist, loop, ready = false;
 
   var view = api.view(root, { aspect: 1.9, minH: 230, maxH: 360, label: "Los 14 usuarios y la curva sigmoide que se va ajustando durante el entrenamiento" });
-  var plot = api.plot(view, { xr: [0, 9], yr: [-0.2, 1.2], xticks: 9, yticks: 7, xlabel: "días sin abrir la app", ylabel: "p (cancelar)", pad: { l: 40, r: 10, t: 10, b: 36 }, yfmt: function (v) { return (+v.toFixed(1)).toString(); } });
+  var plot = api.plot(view, { xr: [0, 9], yr: [-0.2, 1.2], xticks: 9, yticks: 7, xlabel: "días sin abrir la app", ylabel: "p (cancelar)", pad: { l: 50, r: 10, t: 10, b: 36 }, yfmt: function (v) { return (+v.toFixed(1)).toString(); } });
   var view2 = api.view(root, { aspect: 3.4, minH: 150, maxH: 230, label: "Curva de aprendizaje" });
   var plot2 = api.plot(view2, { xr: [0, 100], yr: [0, 0.8], xticks: 4, yticks: 4, xlabel: "época", ylabel: "pérdida", pad: { l: 46, r: 16, t: 10, b: 34 } });
   var ui = api.controls(root), out = api.readout(root);

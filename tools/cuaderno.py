@@ -247,6 +247,8 @@ def ipynb(meta, items):
     for it in items:
         if it["t"] == "md":
             s = re.sub(r"\s*\{#[^}]*\}", "", it["src"])
+            # fórmulas: en la fuente van como \\( … \\) (por el Markdown de la web); Colab entiende $ … $
+            s = s.replace("\\\\(", "$").replace("\\\\)", "$").replace("\\\\[", "$$").replace("\\\\]", "$$")
             s = re.sub(r'^!!! (\w+) "(.*?)"\n((?:    .*\n?|\n)*)', lambda m: "> **%s**\n" % m.group(2) + "".join("> " + l[4:] + "\n" for l in m.group(3).splitlines()), s, flags=re.M)
             if s.strip():
                 cells.append(md(s))

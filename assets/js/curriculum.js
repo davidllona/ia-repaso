@@ -424,7 +424,8 @@ window.CURRICULUM = {
             {"n": 5, "slug": "leccion-5", "title": "Mejor logits y BCEWithLogitsLoss: la misma cuenta, sin romperse", "blurb": "El modelo devuelve logits y la pérdida aplica la sigmoide por dentro con una fórmula estable. pos_weight y la doble sigmoide.", "min": 3},
             {"n": 6, "slug": "leccion-6", "title": "Cada vuelta del bucle: forward, pérdida, zero_grad, backward y step", "blurb": "Las cinco líneas de cada vuelta, un paso a mano con cinco usuarios, el learning rate, DataLoader y por qué w crece sin fin con datos separables.", "min": 3},
             {"n": 7, "slug": "leccion-7", "title": "El umbral convierte la probabilidad en decisión (y elige qué error cometes)", "blurb": "Del 0.57 a «cancela»: umbral, accuracy, falsos positivos y negativos, y por qué bajar el umbral cambia un error por otro.", "min": 2},
-            {"n": 8, "slug": "leccion-8", "title": "Con dos variables la frontera es una recta (y a veces no basta)", "blurb": "nn.Linear(2, 1) traza una valla recta en el plano; estandarizar las variables; círculos imposibles y la variable x1² + x2².", "min": 3}
+            {"n": 8, "slug": "leccion-8", "title": "Con dos variables la frontera es una recta (y a veces no basta)", "blurb": "nn.Linear(2, 1) traza una valla recta en el plano; estandarizar las variables; círculos imposibles y la variable x1² + x2².", "min": 3},
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿Cancelará este usuario su suscripción? Una regresión logística de principio a fin", "blurb": "Un cuaderno que ejecutas celda a celda: la sigmoide, el modelo y sus formas, MSE frente a entropía cruzada, la pérdida estable con logits, el bucle de entrenamiento, el umbral con la matriz de confusión y la frontera en 2D, con NumPy en tu navegador; y lo mismo con PyTorch, en Colab.", "min": 60}
           ]
         },
         {
