@@ -296,7 +296,7 @@ window.CURRICULUM = {
             {"n": 6, "slug": "leccion-6", "title": "La red solo adivina el ruido; generar es quitarlo poco a poco", "blurb": "La pérdida ‖ε − ε̂‖², el paso t como entrada, el muestreo inverso del DDPM con números y el DDIM, que se salta pasos.", "min": 4},
             {"n": 7, "slug": "leccion-7", "title": "GAN: un falsificador y un crítico que se entrenan por turnos", "blurb": "Generador contra discriminador, el equilibrio con −2 ln 2, la pérdida no saturante (−0,99 frente a −0,01) y el train_step con dos cintas.", "min": 4},
             {"n": 8, "slug": "leccion-8", "title": "Cuando la GAN se queda en dos géneros: mode collapse, y qué familia elegir", "blurb": "Ocho géneros en círculo: 8 de 8 con velocidades parejas, 2 de 8 con un D 17 veces más rápido; remedios, comparativa y errores de Keras 3.", "min": 3},
-            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: inventar dígitos y lunas con un VAE, una difusión y una GAN", "blurb": "Todo el código del módulo en 10 pasos explicados línea a línea: un VAE que dibuja e interpola dígitos, una difusión que fabrica lunas desde nieve pura y una GAN que las falsifica, hasta provocar un mode collapse.", "min": 60}
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿Puede una máquina inventar una carátula que nadie ha dibujado?", "blurb": "Un cuaderno con dígitos, dos lunas de películas y ocho géneros: el mapa latente y sus huecos, el truco z = μ + σ·ε, la KL a mano, interpolar, ensuciar con nieve y quitarla, y una GAN por turnos hasta el mode collapse. Los pasos 1 a 8 se ejecutan en tu navegador; el VAE, la difusión y la GAN de Keras, en Colab.", "min": 70}
           ]
         },
         {
