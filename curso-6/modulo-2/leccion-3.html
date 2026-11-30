@@ -20,8 +20,8 @@
     <div>
       <p class="eyebrow">Curso 6 · Módulo 2 · Lección 3 de 6</p>
       <h1>En PyTorch el bucle lo escribes tú, y train() o eval() cambian lo que hace la red</h1>
-      <p class="lead">La misma red, 89.249 parámetros, pero escrita como clase <code>nn.Module</code>. No hay <code>fit</code>: el bucle de lotes, la validación y el guardado los escribes tú, y <code>red.train()</code> / <code>red.eval()</code> deciden si Dropout sortea o no.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a></p>
+      <p class="lead">La misma red, con los mismos 89.249 parámetros, escrita en PyTorch. No hay <code>fit</code>: el bucle, la validación y el guardado los escribes tú. Y un interruptor decide si Dropout actúa o no.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
@@ -35,10 +35,41 @@
 </details>
 
 <section>
-<h2 id="idea">Tres diferencias con Keras</h2>
-<p><strong>1. El modelo es una clase.</strong> En <code>__init__</code> se crean las piezas (dos <code>nn.Sequential</code>: el cuerpo de tres bloques y la cabeza) y en <code>forward</code> se dice cómo se usan. Tres detalles: el póster entra con el <strong>canal delante</strong>, <code>(N, 3, 32, 32)</code> (<a href="../modulo-1/leccion-6.html">Keras y PyTorch, lado a lado</a>); <code>Conv2d</code> pide los canales de entrada y <code>Linear</code> el tamaño aplanado (64·4·4), que Keras deducía solo; y la red termina <strong>sin sigmoide</strong>: devuelve <em>logits</em> y la sigmoide va dentro de <code>BCEWithLogitsLoss</code>, más estable (<a href="../../curso-4/modulo-4/leccion-5.html">lo viste aquí</a>).</p>
-<p><strong>2. El bucle es tuyo.</strong> Por cada lote, las cuatro líneas de siempre (<a href="../../curso-4/modulo-3/leccion-5.html">el bucle de todo PyTorch</a>): vaciar gradientes, forward y pérdida, <code>backward</code>, <code>step</code>. Al final de cada época validas y, si la <code>val_loss</code> mejora, guardas los pesos con <code>torch.save(red.state_dict(), "mejor.pt")</code>: es tu ModelCheckpoint hecho a mano.</p>
-<p><strong>3. La red tiene dos modos.</strong> <code>red.train()</code> enciende Dropout (y BatchNorm usa el lote); <code>red.eval()</code> lo apaga (<a href="../../curso-5/modulo-2/leccion-5.html">Dropout, en detalle</a>). Aparte, <code>torch.no_grad()</code> deja de grabar operaciones para <code>backward</code>: valida más rápido y con menos memoria. Son dos cosas distintas y en validación quieres las dos. En Keras, <code>fit</code> y <code>evaluate</code> lo hacían por ti.</p>
+<h2 id="idea">1 · El modelo es una clase</h2>
+<p>Una <strong>clase</strong> es un molde para fabricar objetos con sus propias piezas. En PyTorch, toda red es una clase que hereda de <code>nn.Module</code>. Tiene dos partes: <code>__init__</code> crea las piezas (el cuerpo de tres bloques y la cabeza) y <code>forward</code> dice cómo se usan.</p>
+<table>
+  <thead><tr><th>En Keras</th><th>En PyTorch</th></tr></thead>
+  <tbody>
+    <tr><td>Canal al final: (N, 32, 32, 3)</td><td>Canal delante: (N, 3, 32, 32)</td></tr>
+    <tr><td>Deduce los tamaños solo</td><td>Los escribes: <code>Linear(64·4·4, 64)</code></td></tr>
+    <tr><td>Acaba en sigmoide</td><td>Acaba en un logit</td></tr>
+  </tbody>
+</table>
+<p>N es el número de pósters del lote (<a href="../modulo-1/leccion-6.html">Keras y PyTorch, lado a lado</a>).</p>
+</section>
+
+<section>
+<h2 id="logits">2 · Logits: la sigmoide va dentro de la pérdida</h2>
+<p>Un <strong>logit</strong> es la salida de la red antes de la sigmoide: un número cualquiera, negativo o positivo. La pérdida <code>BCEWithLogitsLoss</code> recibe ese logit y aplica la sigmoide <strong>por dentro</strong>, por un camino que no revienta (<a href="../../curso-4/modulo-4/leccion-5.html">lo viste aquí</a>).</p>
+<div class="anim-pasos" data-titulo="Por qué la red acaba en un logit">
+  <div class="paso"><p><strong>1.</strong> La sigmoide de 0 es justo 0,5. Por eso «probabilidad ≥ 0,5» es lo mismo que «logit ≥ 0».</p><span class="grande">σ(0) = 0,5</span></div>
+  <div class="paso"><p><strong>2.</strong> Un póster de animación al que la red da logit 20: está segurísima de que es acción.</p><span class="grande">logit 20</span></div>
+  <div class="paso"><p><strong>3.</strong> Con decimales de 4 bytes, su probabilidad se redondea a 1 exacto.</p><span class="grande">σ(20) → 1,0</span></div>
+  <div class="paso"><p><strong>4.</strong> La pérdida ingenua necesita ln(1 − 1) = ln 0: infinito.</p><span class="grande">−ln 0 = ∞</span></div>
+  <div class="paso"><p><strong>5.</strong> Desde el logit, sin redondear antes, sale el valor correcto.</p><span class="grande">pérdida = 20</span></div>
+</div>
+</section>
+
+<section>
+<h2 id="bucle">3 · El bucle es tuyo</h2>
+<p>Un <strong>DataLoader</strong> reparte los 800 pósters en lotes de 32, barajados. Por cada lote, las cuatro líneas de todo PyTorch (<a href="../../curso-4/modulo-3/leccion-5.html">el bucle de siempre</a>):</p>
+<div class="anim-pasos" data-titulo="Un lote, cuatro líneas">
+  <div class="paso"><p><strong>1.</strong> Borra los gradientes del lote anterior: si no, se suman.</p><span class="grande">opt.zero_grad()</span></div>
+  <div class="paso"><p><strong>2.</strong> Predice el lote y mide la pérdida.</p><span class="grande">loss = perdida(red(xb), yb)</span></div>
+  <div class="paso"><p><strong>3.</strong> Calcula el gradiente de cada peso: hacia dónde moverlo para fallar menos.</p><span class="grande">loss.backward()</span></div>
+  <div class="paso"><p><strong>4.</strong> Mueve los pesos. Es la única línea que cambia la red.</p><span class="grande">opt.step()</span></div>
+  <div class="paso"><p><strong>Fin de época.</strong> Valida y, si la <code>val_loss</code> mejora, guarda los pesos: tu ModelCheckpoint a mano.</p><span class="grande">torch.save(…, "mejor.pt")</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso6/c6m2-bucle" data-titulo="Recorre el bucle de PyTorch línea a línea">
@@ -47,30 +78,59 @@
 </figure>
 
 <section>
-<h2 id="numeros">Con números: 12 épocas, 300 pasos</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico</span>
-  <ol class="pasos">
-    <li>800 pósters en lotes de 32 son 800 / 32 = <strong>25 lotes</strong>: 25 llamadas a <code>step()</code> por época, 12 × 25 = <strong>300</strong> en total.</li>
-    <li>La <code>val_loss</code> mejor llega en la <strong>época 9</strong>: 0,076 con val_acc 0,980. Ahí se escribe <code>mejor.pt</code>; en la 10 rebota a 0,166 y no se sobrescribe.</li>
-    <li>Keras llegó a 0,068 en la época 16. No es que un framework aprenda mejor: misma red, distinta inicialización y distinto barajado. En la <a href="leccion-5.html">lección 5</a> lo medimos con varias semillas.</li>
-  </ol>
-</div>
+<h2 id="modos">4 · Dos modos y un interruptor</h2>
+<p><code>red.train()</code> enciende Dropout; <code>red.eval()</code> lo apaga (<a href="../../curso-5/modulo-2/leccion-5.html">Dropout, en detalle</a>). Aparte, <code>torch.no_grad()</code> deja de apuntar las cuentas para <code>backward</code>: valida más rápido y con menos memoria. En Keras, <code>fit</code> y <code>evaluate</code> lo hacían por ti.</p>
+<table>
+  <thead><tr><th>Momento</th><th>Modo</th><th>¿Apunta para backward?</th></tr></thead>
+  <tbody>
+    <tr><td>Entrenar</td><td><code>train()</code></td><td>Sí</td></tr>
+    <tr><td>Validar o probar</td><td><code>eval()</code></td><td>No: <code>no_grad()</code></td></tr>
+  </tbody>
+</table>
+<p>Son dos interruptores distintos. En validación quieres los dos.</p>
+</section>
+
+<section>
+<h2 id="numeros">5 · Con números: 12 épocas, 300 pasos</h2>
+<ol class="pasos">
+  <li>800 / 32 = <strong>25 lotes</strong>: 25 llamadas a <code>step()</code> por época; 12 × 25 = <strong>300</strong> en total.</li>
+  <li>La mejor <code>val_loss</code> llega en la <strong>época 9</strong>: 0,076, con val_accuracy 0,980. Ahí se escribe <code>mejor.pt</code>; en la 10 rebota a 0,166 y no se sobrescribe.</li>
+  <li>Keras llegó a 0,068 en la época 16. No aprende mejor: mismo modelo, distinto azar inicial y distinto barajado. En la <a href="leccion-5.html">lección 5</a> lo medimos con varias semillas.</li>
+</ol>
 </section>
 
 <details class="predice">
   <summary>La red devuelve logits. Para decir «acción» cuando la probabilidad es al menos 0,5, ¿qué comparación pones sobre el logit?<span class="hint"></span></summary>
   <div>
-    <p><code>logits &gt; 0</code>. La sigmoide de 0 es exactamente 0,5 y la sigmoide crece siempre, así que «probabilidad ≥ 0,5» equivale a «logit ≥ 0». Así no hace falta calcular la sigmoide para medir la accuracy.</p>
+    <p><code>logits &gt; 0</code>. La sigmoide de 0 es 0,5 y la sigmoide siempre crece, así que «probabilidad ≥ 0,5» equivale a «logit ≥ 0». No hace falta calcular la sigmoide para medir la accuracy.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Clase</dt><dd>Molde para fabricar objetos con sus piezas. <em>class RedPosters.</em></dd></div>
+  <div><dt>nn.Module</dt><dd>La base de toda red de PyTorch: guarda pesos y modos. <em>Se hereda de ella.</em></dd></div>
+  <div><dt>Init</dt><dd><code>__init__</code>: crea las piezas de la red. <em>Cuerpo y cabeza.</em></dd></div>
+  <div><dt>Forward</dt><dd>Dice cómo pasan los datos por las piezas. <em>cabeza(cuerpo(x)).</em></dd></div>
+  <div><dt>Canal delante</dt><dd>PyTorch espera (N, 3, 32, 32). <em>Keras, (N, 32, 32, 3).</em></dd></div>
+  <div><dt>Logit</dt><dd>La salida antes de la sigmoide, un número cualquiera. <em>Logit 0 = probabilidad 0,5.</em></dd></div>
+  <div><dt>BCEWithLogitsLoss</dt><dd>Pérdida que recibe logits y lleva la sigmoide dentro. <em>No revienta con logit 20.</em></dd></div>
+  <div><dt>DataLoader</dt><dd>Reparte los datos en lotes barajados. <em>25 lotes de 32.</em></dd></div>
+  <div><dt>Zero grad</dt><dd>Borra los gradientes del lote anterior. <em>Si no, se suman.</em></dd></div>
+  <div><dt>Backward</dt><dd>Calcula hacia dónde mover cada peso. <em>loss.backward().</em></dd></div>
+  <div><dt>Step</dt><dd>Mueve los pesos; la única línea que cambia la red. <em>opt.step().</em></dd></div>
+  <div><dt>Train y eval</dt><dd>Encienden y apagan Dropout. <em>eval() para validar.</em></dd></div>
+  <div><dt>No grad</dt><dd>Deja de apuntar cuentas para backward. <em>Validar más rápido.</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
     <li><code>nn.Module</code>: piezas en <code>__init__</code>, uso en <code>forward</code>; canal delante y logits sin sigmoide.</li>
     <li>Por lote: <code>zero_grad</code> → pérdida → <code>backward</code> → <code>step</code>; por época: validar y guardar si mejora.</li>
-    <li><code>train()</code>/<code>eval()</code> cambian Dropout; <code>no_grad()</code> deja de grabar. En validación, las dos.</li>
+    <li><code>train()</code>/<code>eval()</code> cambian Dropout; <code>no_grad()</code> deja de apuntar. En validación, las dos.</li>
   </ul>
 </div>
 
@@ -136,149 +196,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python">
-  <header>
-    <h3>1 · La CNN como nn.Module, con las mismas formas y parámetros</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Escribir en PyTorch la arquitectura de la lección 1 y comprobar que tiene los mismos 89.249 parámetros. Guárdalo como <code>cnn_torch.py</code>: lo importan las lecciones 3 a 6.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-
-class RedPosters(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.cuerpo = nn.Sequential(
-            nn.Conv2d(3, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-            nn.Conv2d(16, 32, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-            nn.Conv2d(32, 64, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
-        )
-        self.cabeza = nn.Sequential(
-            nn.Flatten(), nn.Linear(64 * 4 * 4, 64), nn.ReLU(),
-            nn.Dropout(0.3), nn.Linear(64, 1),
-        )
-
-    def forward(self, x):
-        return self.cabeza(self.cuerpo(x)).squeeze(1)     # logits, sin sigmoide
-
-if __name__ == "__main__":
-    red = RedPosters()
-    x = torch.rand(5, 3, 32, 32)                          # 5 pósters, canal delante
-    print("mapas tras el cuerpo:", tuple(red.cuerpo(x).shape))
-    print("salida:", tuple(red(x).shape))
-    print("parámetros:", sum(p.numel() for p in red.parameters()))</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch / from torch import nn</code></td><td>PyTorch y su módulo de capas <code>nn</code>.</td></tr>
-        <tr data-lines="4"><td><code>class RedPosters(nn.Module):</code></td><td>La red es una clase que hereda de <code>nn.Module</code>: así PyTorch encuentra sus parámetros, la guarda y la cambia de modo.</td></tr>
-        <tr data-lines="5-6"><td><code>def __init__(self): super().__init__()</code></td><td>Constructor. <code>super().__init__()</code> prepara la maquinaria de <code>nn.Module</code>; sin él, falla al asignar capas.</td></tr>
-        <tr data-lines="7-11"><td><code>self.cuerpo = nn.Sequential(…)</code></td><td>Los tres bloques: <code>Conv2d(entrada, filtros, 3, padding=1)</code> (padding 1 con filtro 3 equivale a <code>same</code>), ReLU y <code>MaxPool2d(2)</code>.</td></tr>
-        <tr data-lines="12-15"><td><code>self.cabeza = nn.Sequential(…)</code></td><td>Flatten, <code>Linear(1.024 → 64)</code>, ReLU, Dropout 0,3 y <code>Linear(64 → 1)</code>. Sin sigmoide.</td></tr>
-        <tr data-lines="17-18"><td><code>def forward(self, x): return …squeeze(1)</code></td><td>Cómo se usa: cuerpo, cabeza y <code>squeeze(1)</code> para pasar de <code>(N, 1)</code> a <code>(N,)</code>. Devuelve logits.</td></tr>
-        <tr data-lines="20-21"><td><code>if __name__ … / red = RedPosters()</code></td><td>Al ejecutar el archivo, crea una red.</td></tr>
-        <tr data-lines="22"><td><code>x = torch.rand(5, 3, 32, 32)</code></td><td>Cinco pósters de mentira, con el canal delante.</td></tr>
-        <tr data-lines="23"><td><code>print(… red.cuerpo(x).shape)</code></td><td>Forma tras los tres bloques: 64 mapas de 4×4 por póster.</td></tr>
-        <tr data-lines="24"><td><code>print(… red(x).shape)</code></td><td><code>red(x)</code> llama a <code>forward</code>: un logit por póster.</td></tr>
-        <tr data-lines="25"><td><code>sum(p.numel() for p in red.parameters())</code></td><td>Cuenta los números de todos los tensores de pesos y bias.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>mapas tras el cuerpo: (5, 64, 4, 4)
-salida: (5,)
-parámetros: 89249</pre>
-    <p><code>(5, 64, 4, 4)</code> es el <code>(None, 4, 4, 64)</code> de Keras con el canal delante. Sale un logit por póster y <strong>89.249</strong> parámetros: exactamente los de Keras, porque las capas son las mismas.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python">
-  <header>
-    <h3>2 · El bucle de entrenamiento y validación, escrito a mano</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Entrenar <code>RedPosters</code> 12 épocas con los mismos pósters que Keras, validar al final de cada época y guardar la mejor en <code>mejor.pt</code> (la usan las lecciones 4 y 6). Necesita <code>posters.py</code> y <code>cnn_torch.py</code>.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-from torch.utils.data import TensorDataset, DataLoader
-from posters import crear_posters
-from cnn_torch import RedPosters
-
-torch.manual_seed(0)
-def a_tensores(X, y):          # (N, 32, 32, 3) -&gt; (N, 3, 32, 32)
-    return torch.from_numpy(X).permute(0, 3, 1, 2), torch.from_numpy(y)
-X_tr, y_tr = a_tensores(*crear_posters(800, semilla=0))
-X_va, y_va = a_tensores(*crear_posters(200, semilla=1))
-lotes = DataLoader(TensorDataset(X_tr, y_tr), batch_size=32, shuffle=True)
-
-red = RedPosters()
-perdida = nn.BCEWithLogitsLoss()
-opt = torch.optim.Adam(red.parameters(), lr=1e-3)
-mejor = float("inf")
-for epoca in range(1, 13):
-    red.train()                                  # Dropout encendido
-    suma = 0.0
-    for xb, yb in lotes:
-        opt.zero_grad()
-        loss = perdida(red(xb), yb)
-        loss.backward()
-        opt.step()
-        suma += loss.item() * len(xb)
-    red.eval()                                   # Dropout apagado
-    with torch.no_grad():
-        logits = red(X_va)
-        val_loss = perdida(logits, y_va).item()
-        val_acc = ((logits &gt; 0).float() == y_va).float().mean().item()
-    if val_loss &lt; mejor:
-        mejor = val_loss
-        torch.save(red.state_dict(), "mejor.pt")
-    print(f"época {epoca:2d}  loss {suma/len(X_tr):.3f}  val_loss {val_loss:.3f}  val_acc {val_acc:.3f}")</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-3"><td><code>import torch / nn / TensorDataset, DataLoader</code></td><td>PyTorch, las capas y las piezas para servir lotes.</td></tr>
-        <tr data-lines="4-5"><td><code>from posters … / from cnn_torch …</code></td><td>Los pósters y la red.</td></tr>
-        <tr data-lines="7"><td><code>torch.manual_seed(0)</code></td><td>Fija la semilla de PyTorch: misma inicialización y mismo barajado.</td></tr>
-        <tr data-lines="8-9"><td><code>def a_tensores(X, y): … permute(0, 3, 1, 2) …</code></td><td>Convierte los arrays a tensores (compartiendo memoria con <code>from_numpy</code>) y pone el canal delante.</td></tr>
-        <tr data-lines="10-11"><td><code>X_tr, y_tr = a_tensores(*crear_posters(…))</code></td><td>Los mismos 800 y 200 pósters que en Keras. El <code>*</code> reparte la tupla <code>(X, y)</code> en dos argumentos.</td></tr>
-        <tr data-lines="12"><td><code>lotes = DataLoader(TensorDataset(…), batch_size=32, shuffle=True)</code></td><td>Sirve lotes de 32 parejas (póster, etiqueta), barajados en cada época.</td></tr>
-        <tr data-lines="14-16"><td><code>red = … / perdida = … / opt = …</code></td><td>La red, la pérdida para logits y Adam con learning rate 0,001 sobre todos sus parámetros.</td></tr>
-        <tr data-lines="17"><td><code>mejor = float("inf")</code></td><td>La mejor <code>val_loss</code> vista; infinito para que la primera época siempre mejore.</td></tr>
-        <tr data-lines="18"><td><code>for epoca in range(1, 13):</code></td><td>12 épocas.</td></tr>
-        <tr data-lines="19-20"><td><code>red.train() / suma = 0.0</code></td><td>Modo entrenamiento (Dropout activo) y acumulador de la pérdida.</td></tr>
-        <tr data-lines="21-25"><td><code>for xb, yb in lotes: zero_grad / loss / backward / step</code></td><td>El paso de siempre: vaciar gradientes, forward y pérdida, gradientes hacia atrás y un paso de Adam.</td></tr>
-        <tr data-lines="26"><td><code>suma += loss.item() * len(xb)</code></td><td><code>.item()</code> saca el número del tensor; se pondera por el tamaño del lote.</td></tr>
-        <tr data-lines="27-29"><td><code>red.eval() / with torch.no_grad(): logits = red(X_va)</code></td><td>Modo evaluación (Dropout apagado), sin grabar gradientes, y los 200 pósters de validación de una vez.</td></tr>
-        <tr data-lines="30-31"><td><code>val_loss = … / val_acc = ((logits &gt; 0)…).mean()</code></td><td>Pérdida de validación y accuracy: logit &gt; 0 equivale a probabilidad &gt; 0,5.</td></tr>
-        <tr data-lines="32-34"><td><code>if val_loss &lt; mejor: … torch.save(red.state_dict(), "mejor.pt")</code></td><td>Si mejora, apunta el récord y guarda los pesos: el ModelCheckpoint a mano.</td></tr>
-        <tr data-lines="35"><td><code>print(f"época …")</code></td><td>Una línea por época, en el mismo formato que la lección 2.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>época  1  loss 0.651  val_loss 0.634  val_acc 0.630
-época  2  loss 0.527  val_loss 0.548  val_acc 0.725
-época  3  loss 0.448  val_loss 0.438  val_acc 0.775
-época  4  loss 0.345  val_loss 0.336  val_acc 0.820
-época  5  loss 0.239  val_loss 0.349  val_acc 0.825
-época  6  loss 0.177  val_loss 0.141  val_acc 0.950
-época  7  loss 0.119  val_loss 0.104  val_acc 0.955
-época  8  loss 0.087  val_loss 0.124  val_acc 0.940
-época  9  loss 0.070  val_loss 0.076  val_acc 0.980
-época 10  loss 0.107  val_loss 0.166  val_acc 0.930
-época 11  loss 0.082  val_loss 0.092  val_acc 0.970
-época 12  loss 0.063  val_loss 0.120  val_acc 0.950</pre>
-    <p>La validación mejora hasta la <strong>época 9</strong> (0,076, accuracy 0,980) y luego oscila: 0,166 en la 10, 0,092 en la 11. <code>mejor.pt</code> se queda con la 9. La trayectoria no es la de Keras porque el azar inicial es otro, pero el nivel final es el mismo: entre 0,95 y 0,98 de accuracy de validación.</p>
-  </div>
-</article>
+<a class="lab-card" href="laboratorio.html#paso-6"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Pasos 6 y 9 · Logits, sigmoide y los dos modos de Dropout con NumPy (pulsas ▶ y se ejecuta en tu navegador), y la red como nn.Module con su bucle de 12 épocas (ábrelo en Colab para ejecutarlo).</span></span></a>
 </section>
 
 </div>

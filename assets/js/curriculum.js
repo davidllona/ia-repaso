@@ -555,7 +555,8 @@ window.CURRICULUM = {
             {"n": 3, "slug": "leccion-3", "title": "En PyTorch el bucle lo escribes tú, y train() o eval() cambian lo que hace la red", "blurb": "nn.Module con logits, el bucle de entrenamiento y validación, y los dos modos de la red.", "min": 3},
             {"n": 4, "slug": "leccion-4", "title": "La nota de verdad sale del test: matriz de confusión, precision y recall", "blurb": "400 pósters de test, cuatro casillas, tres preguntas y el umbral que reparte los errores.", "min": 3},
             {"n": 5, "slug": "leccion-5", "title": "Keras frente a PyTorch: misma red, mismas notas; la diferencia está en el código", "blurb": "Tres semillas, segundos por época y líneas de código: qué es diferencia y qué es ruido.", "min": 3},
-            {"n": 6, "slug": "leccion-6", "title": "Cuando la accuracy empata, el framework lo eligen los pesos del proyecto", "blurb": "Matriz de decisión, despliegue con KB y milisegundos, y una justificación defendible.", "min": 3}
+            {"n": 6, "slug": "leccion-6", "title": "Cuando la accuracy empata, el framework lo eligen los pesos del proyecto", "blurb": "Matriz de decisión, despliegue con KB y milisegundos, y una justificación defendible.", "min": 3},
+            {"n": 7, "slug": "laboratorio", "title": "Laboratorio: ¿Animación o acción? Un clasificador de pósters en NumPy, PyTorch y Keras", "blurb": "Un filtro y las cuentas de la red hechos a mano, los vigilantes del entrenamiento y la nota del test se ejecutan en tu navegador; la misma CNN en PyTorch y en Keras, en Colab.", "min": 55}
           ]
         },
         {
