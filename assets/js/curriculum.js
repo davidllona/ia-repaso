@@ -569,7 +569,8 @@ window.CURRICULUM = {
             {"n": 3, "slug": "leccion-3", "title": "Cada parche mira a todos desde el primer bloque, y por eso el ViT necesita tantos datos", "blurb": "El bloque Transformer sobre parches, el mapa de atención del CLS (57 % a la fila del título) y el sesgo inductivo que le falta.", "min": 3},
             {"n": 4, "slug": "leccion-4", "title": "Un ViT preentrenado se reutiliza en tres pasos: congelar, cambiar la cabeza y afinar", "blurb": "Keras y PyTorch lado a lado: 1.538 entrenables de 86.567.656, afinar con lr 1e-5 y 30 pósters que bastan si el cuerpo ya sabe ver.", "min": 3},
             {"n": 5, "slug": "leccion-5", "title": "En el híbrido, cada casilla del mapa de la CNN es un token", "blurb": "Cortar tu CNN tras el último pooling, (H, W, C) → H·W tokens, y por qué cortar pronto dispara la atención.", "min": 3},
-            {"n": 6, "slug": "leccion-6", "title": "Con pocos datos gana quien trae la vista de serie: CNN, ViT e híbrido en Keras y PyTorch", "blurb": "Tabla real con 100 y 800 pósters: el ViT falla con pocos datos, todos empatan con muchos y el coste decide.", "min": 3}
+            {"n": 6, "slug": "leccion-6", "title": "Con pocos datos gana quien trae la vista de serie: CNN, ViT e híbrido en Keras y PyTorch", "blurb": "Tabla real con 100 y 800 pósters: el ViT falla con pocos datos, todos empatan con muchos y el coste decide.", "min": 3},
+            {"n": 7, "slug": "laboratorio", "title": "Laboratorio: ¿Título arriba o abajo? Un Vision Transformer que lee pósters como frases", "blurb": "Parches, matriz E, CLS, posición y atención a mano con NumPy en tu navegador; después, el ViT diminuto, el preentrenado, el híbrido y la comparación con PyTorch y Keras en Colab.", "min": 55}
           ]
         },
         {

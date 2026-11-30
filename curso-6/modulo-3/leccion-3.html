@@ -21,7 +21,7 @@
       <p class="eyebrow">Curso 6 · Módulo 3 · Lección 3 de 6</p>
       <h1>Cada parche mira a todos desde el primer bloque, y por eso el ViT necesita tantos datos</h1>
       <p class="lead">Una CNN ve primero lo cercano y amplía poco a poco. En un ViT, el parche del título puede mirar al de los créditos ya en la primera capa. Esa libertad sale cara: lo que la CNN trae de serie, el ViT lo tiene que aprender.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-3.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
@@ -35,13 +35,39 @@
 </details>
 
 <section>
-<h2 id="idea">El bloque: atención entre parches y MLP</h2>
-<p>Cada bloque es el <a href="../../curso-3/modulo-3/leccion-6.html">bloque Transformer del Curso 3</a>: LayerNorm → atención de varias cabezas → atajo, y LayerNorm → MLP → atajo. Cada parche pregunta (Q), se ofrece (K) y aporta (V), y la softmax reparte su atención entre los 197 tokens. El ViT-B/16 apila <strong>12 bloques</strong> de <strong>12 cabezas</strong> con \(d = 768\): 86 millones de parámetros.</p>
-<p><strong>Por qué necesita tantos datos.</strong> Una CNN viene con dos ideas incorporadas: lo importante está <strong>cerca</strong> (filtros pequeños) y un gato es gato <strong>en cualquier sitio</strong> (el mismo filtro recorre toda la imagen). Se llaman <abbr class="t" data-def="Suposiciones que la arquitectura trae de fábrica y que no hay que aprender de los datos. En una CNN: localidad y que el mismo patrón vale en cualquier posición.">sesgo inductivo</abbr>. El ViT apenas lo tiene: debe <strong>aprender</strong> de los ejemplos que mirar cerca suele ser útil. En el artículo original, entrenado solo con ImageNet (1,3 millones de imágenes) quedaba por detrás de una ResNet de tamaño parecido; preentrenado con 14 o 300 millones, la superaba.</p>
-<div class="callout analogia">
-  <span class="lbl">Analogía</span>
-  <p>La CNN es un crítico al que le enseñaron a fijarse en la cara del protagonista. El ViT es uno que puede mirar cualquier parte del póster, pero necesita haber visto miles de películas para saber dónde está lo que importa.</p>
+<h2 id="idea">1 · Un bloque: atención y MLP, con atajos</h2>
+<p>Los 197 tokens entran en una pila de <strong>bloques</strong> iguales. Es el <a href="../../curso-3/modulo-3/leccion-6.html">bloque Transformer del Curso 3</a>, sin cambios:</p>
+<ul class="flow">
+  <li class="a">LayerNorm<small>pone los números de cada token en escala</small></li>
+  <li class="b">Atención<small>cada token mira a todos</small></li>
+  <li class="c">LayerNorm<small>otra vez</small></li>
+  <li class="d">MLP<small>dos capas densas, token a token</small></li>
+</ul>
+<p>Después de la atención y después del MLP hay un <strong>atajo</strong>: se suma lo que el token ya tenía, para no perderlo. El ViT-B/16 apila <strong>12 bloques</strong> con tokens de 768 números: 86 millones de parámetros.</p>
+</section>
+
+<section>
+<h2 id="qkv">2 · Preguntar, ofrecerse y aportar</h2>
+<p>En la atención, cada token saca tres vectores con tres tablas de pesos aprendidas: una <strong>pregunta</strong> (Q, «¿qué busco?»), una <strong>clave</strong> (K, «esto ofrezco») y un <strong>valor</strong> (V, «esto aporto»).</p>
+<div class="anim-pasos" data-titulo="El parche del título reparte su atención">
+  <div class="paso"><p><strong>1.</strong> El parche 1 (título) saca su pregunta: «busco otras partes del título».</p><span class="grande">Q₁</span></div>
+  <div class="paso"><p><strong>2.</strong> La compara con la clave de los 197 tokens: una nota por token.</p><span class="grande">Q₁ · K₀, Q₁ · K₁, … Q₁ · K₁₉₆</span></div>
+  <div class="paso"><p><strong>3.</strong> La <strong>softmax</strong> convierte las notas en un reparto que suma 1, por ejemplo:</p><span class="grande">0,30 · 0,25 · 0,02 · …</span></div>
+  <div class="paso"><p><strong>4.</strong> Se lleva la mezcla de valores según ese reparto: sobre todo lo de los otros parches del título.</p><span class="grande">0,30·V₂ + 0,25·V₃ + …</span></div>
+  <div class="paso"><p><strong>5.</strong> Lo hacen todos a la vez: una tabla de 197 × 197 pesos por cabeza. Varias <strong>cabezas</strong> repiten la jugada con tablas distintas.</p><span class="grande">197² = 38.809</span></div>
 </div>
+</section>
+
+<section>
+<h2 id="lejos">3 · Lejos desde el primer bloque</h2>
+<p>Una CNN solo junta vecinos en cada capa. En el ViT, ningún parche está «lejos»: el de arriba compara con el de abajo ya en el primer bloque.</p>
+<table>
+  <thead><tr><th></th><th>CNN</th><th>ViT</th></tr></thead>
+  <tbody>
+    <tr><td>Primera capa</td><td>Vecinos de 3×3</td><td>Todos los parches</td></tr>
+    <tr><td>Para ver lejos</td><td>Muchas capas</td><td>Una</td></tr>
+  </tbody>
+</table>
 </section>
 
 <figure class="demo" data-demo="curso6/c6m3-atencion-parches" data-titulo="Un parche mira a los demás">
@@ -50,20 +76,33 @@
 </figure>
 
 <section>
-<h2 id="numeros">Con números: a quién mira el CLS de verdad</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico</span>
-  <p>El ViT diminuto de Keras del código (2 bloques, 2 cabezas, 17 tokens) ya entrenado. Atención del CLS en el último bloque, sumada por filas de parches y media de 400 miniaturas de test:</p>
-  <table>
-    <thead><tr><th>Miniatura</th><th>Fila 1</th><th>Fila 2</th><th>Fila 3</th><th>Fila 4</th></tr></thead>
-    <tbody>
-      <tr><td>Título arriba</td><td class="res">0,57</td><td>0,18</td><td>0,17</td><td>0,07</td></tr>
-      <tr><td>Título abajo</td><td>0,11</td><td>0,26</td><td>0,26</td><td>0,11</td></tr>
-    </tbody>
-  </table>
-  <p>Con el título arriba, el 57 % de la atención va a la fila del título. Con el título abajo no hace falta mirar abajo: basta ver que arriba no hay banda (el 26 % que falta se lo queda el propio CLS).</p>
-  <p>Cada cabeza de cada bloque calcula \(17 \cdot 17 = 289\) pesos; en el ViT-B/16, \(197^2 = 38.809\).</p>
+<h2 id="sesgo">4 · Lo que la CNN trae de serie</h2>
+<p>Una CNN viene con dos ideas incorporadas: lo importante está <strong>cerca</strong> (filtros pequeños) y una cara es cara <strong>en cualquier sitio</strong> (el mismo filtro recorre toda la imagen). Se llaman <abbr class="t" data-def="Suposiciones que la arquitectura trae de fábrica y que no hay que aprender de los datos. En una CNN: localidad y que el mismo patrón vale en cualquier posición.">sesgo inductivo</abbr>: suposiciones de fábrica.</p>
+<p>El ViT casi no lo tiene. Debe <strong>aprender</strong> de los ejemplos que mirar cerca suele ser útil. Y eso pide muchas imágenes.</p>
+<div class="anim-pasos" data-titulo="El ViT frente a una CNN parecida (artículo original, 2020)">
+  <div class="paso"><p><strong>1.</strong> Entrenado con ImageNet: 1,3 millones de imágenes.</p><span class="grande">ViT &lt; CNN</span></div>
+  <div class="paso"><p><strong>2.</strong> Con 14 millones de imágenes.</p><span class="grande">ViT ≈ CNN</span></div>
+  <div class="paso"><p><strong>3.</strong> Con 300 millones: ya ha aprendido dónde mirar.</p><span class="grande">ViT &gt; CNN</span></div>
 </div>
+<div class="callout analogia">
+  <span class="lbl">Analogía</span>
+  <p>La CNN es un crítico al que le enseñaron a fijarse en la cara del protagonista. El ViT puede mirar cualquier parte del póster, pero necesita haber visto miles de películas para saber dónde está lo que importa.</p>
+</div>
+</section>
+
+<section>
+<h2 id="numeros">5 · Con números: a quién mira el CLS de verdad</h2>
+<p>El ViT diminuto del <a href="laboratorio.html#paso-7">laboratorio</a> (2 bloques, 2 cabezas, 17 tokens), ya entrenado. Atención del CLS en el último bloque, sumada por filas de parches, de media en 400 miniaturas de test:</p>
+<table>
+  <thead><tr><th>Fila de parches</th><th>Título arriba</th><th>Título abajo</th></tr></thead>
+  <tbody>
+    <tr><td>1 (arriba)</td><td class="res">0,57</td><td>0,11</td></tr>
+    <tr><td>2</td><td>0,18</td><td>0,26</td></tr>
+    <tr><td>3</td><td>0,17</td><td>0,26</td></tr>
+    <tr><td>4 (abajo)</td><td>0,07</td><td>0,11</td></tr>
+  </tbody>
+</table>
+<p>Con el título arriba, el 57 % va a la fila del título. Con el título abajo no hace falta mirar abajo: basta ver que arriba no hay banda. (Lo que falta hasta 1 se lo queda el propio CLS.)</p>
 </section>
 
 <details class="predice">
@@ -72,6 +111,20 @@
     <p>La CNN. En la <a href="leccion-6.html">lección 6</a> lo medimos: con 100 miniaturas la CNN acierta 1,000 y el ViT se queda en 0,762 (PyTorch) o 0,472 (Keras). Con 800, los dos llegan a 1,000.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Bloque Transformer</dt><dd>LayerNorm, atención, LayerNorm y MLP, con atajos. <em>12 en el ViT-B/16.</em></dd></div>
+  <div><dt>LayerNorm</dt><dd>Pone en escala los números de cada token. <em>Antes de la atención y del MLP.</em></dd></div>
+  <div><dt>Atajo</dt><dd>Sumar al token lo que ya tenía, para no perderlo. <em>t + atención(t).</em></dd></div>
+  <div><dt>MLP</dt><dd>Dos capas densas que procesan cada token por separado. <em>768 → 3.072 → 768.</em></dd></div>
+  <div><dt>Pregunta, clave, valor</dt><dd>Qué busco, qué ofrezco y qué aporto: Q, K y V. <em>Q del título frente a K de todos.</em></dd></div>
+  <div><dt>Cabeza de atención</dt><dd>Un reparto completo de atención; varias trabajan en paralelo. <em>197 × 197 pesos cada una.</em></dd></div>
+  <div><dt>Sesgo inductivo</dt><dd>Suposiciones de fábrica de la red. <em>CNN: mirar cerca, igual en todas partes.</em></dd></div>
+  <div><dt>Mapa de atención</dt><dd>A quién mira un token, en un bloque. <em>El CLS: 0,57 a la fila del título.</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -85,8 +138,8 @@
 <section class="quiz mini">
 <script type="application/json" class="quiz-data">
 {"titulo":"¿Lo tienes?","preguntas":[
- {"q":"¿Qué es el «sesgo inductivo» que tiene una CNN y no un ViT?","opciones":["Un error de la red que la hace fallar con ciertas clases","La suposición, de fábrica, de que lo importante está cerca y vale en cualquier posición","El sesgo b de cada neurona","Que la CNN solo funciona con imágenes cuadradas"],"correcta":1,"porque":"Filtros pequeños (localidad) que se reutilizan en toda la imagen (mismo patrón en cualquier sitio). El ViT tiene que aprender esas regularidades de los datos."},
- {"q":"En un bloque del ViT-B/16, ¿de qué tamaño es la matriz de pesos de atención de una cabeza?","opciones":["196 × 196","768 × 768","197 × 197","16 × 16"],"correcta":2,"porque":"Hay 197 tokens (196 parches + CLS) y cada uno reparte su atención entre los 197: una matriz 197 × 197 por cabeza. 768 es el tamaño de cada token."},
+ {"q":"¿Qué es el «sesgo inductivo» que tiene una CNN y no un ViT?","opciones":["Un error de la red que la hace fallar con ciertas clases","La suposición, de fábrica, de que lo importante está cerca y vale en cualquier posición","El sesgo b de cada neurona","Que la CNN solo funciona con imágenes cuadradas"],"correcta":1,"porque":"Filtros pequeños (mirar cerca) que se reutilizan en toda la imagen (mismo patrón en cualquier sitio). El ViT tiene que aprender esas regularidades de los datos."},
+ {"q":"En un bloque del ViT-B/16, ¿de qué tamaño es la tabla de pesos de atención de una cabeza?","opciones":["196 × 196","768 × 768","197 × 197","16 × 16"],"correcta":2,"porque":"Hay 197 tokens (196 parches + CLS) y cada uno reparte su atención entre los 197: una tabla 197 × 197 por cabeza. 768 es el tamaño de cada token."},
  {"q":"Tienes 2.000 fotos para tu proyecto. ¿Qué es más sensato?","opciones":["Entrenar un ViT-B/16 desde cero","Usar un ViT preentrenado y afinarlo, o una CNN","Quitar la posición para que aprenda antes","Usar parches de 4×4 para tener más tokens"],"correcta":1,"porque":"Con pocos miles de imágenes un ViT desde cero no aprende las regularidades básicas. Preentrenado (lección 4) o apoyado en una CNN (lección 5) sí rinde."}
 ]}
 </script>
@@ -96,18 +149,15 @@
   <summary><span>Profundizar: el bloque por dentro, mapas de atención y cómo ahorrar datos<small>Cuentas de un bloque del ViT-B/16, MultiHeadAttention en Keras y PyTorch, qué significa un mapa de atención y cómo lo hizo DeiT.</small></span></summary>
   <div class="prof-body">
     <h3>Un bloque del ViT-B/16, pieza a pieza</h3>
-    <table>
-      <thead><tr><th>Pieza</th><th>Cuenta</th><th>Parámetros</th></tr></thead>
-      <tbody>
-        <tr><td>LayerNorm 1</td><td>2 · 768</td><td>1.536</td></tr>
-        <tr><td>Q, K, V juntas</td><td>768 · 2.304 + 2.304</td><td>1.771.776</td></tr>
-        <tr><td>Proyección de salida</td><td>768 · 768 + 768</td><td>590.592</td></tr>
-        <tr><td>LayerNorm 2</td><td>2 · 768</td><td>1.536</td></tr>
-        <tr><td>MLP 768 → 3.072</td><td>768 · 3.072 + 3.072</td><td>2.362.368</td></tr>
-        <tr><td>MLP 3.072 → 768</td><td>3.072 · 768 + 768</td><td>2.360.064</td></tr>
-        <tr><td><strong>Total por bloque</strong></td><td></td><td><strong>7.087.872</strong></td></tr>
-      </tbody>
-    </table>
+    <ul>
+      <li><strong>LayerNorm 1</strong>: 2 · 768 = 1.536.</li>
+      <li><strong>Q, K y V juntas</strong>: 768 · 2.304 + 2.304 = 1.771.776.</li>
+      <li><strong>Proyección de salida</strong>: 768 · 768 + 768 = 590.592.</li>
+      <li><strong>LayerNorm 2</strong>: 2 · 768 = 1.536.</li>
+      <li><strong>MLP 768 → 3.072</strong>: 768 · 3.072 + 3.072 = 2.362.368.</li>
+      <li><strong>MLP 3.072 → 768</strong>: 3.072 · 768 + 768 = 2.360.064.</li>
+      <li><strong>Total por bloque: 7.087.872</strong>.</li>
+    </ul>
     <p>Doce bloques son 85 millones; con parches, posición, norma final y cabeza de 1.000 clases salen los 86.567.656 que imprime torchvision en la lección 4. Fíjate en que dos tercios están en el MLP, no en la atención.</p>
     <h3>Keras frente a PyTorch</h3>
     <p>En Keras, <code>layers.MultiHeadAttention(num_heads, key_dim)</code>: <code>key_dim</code> es el tamaño de <em>cada</em> cabeza, así que para repartir \(d = 32\) entre 2 cabezas se pone <code>key_dim=16</code>. Se llama con <code>(consulta, valor)</code>; para autoatención, los dos son el mismo tensor. En PyTorch, <code>nn.TransformerEncoderLayer(d_model, nhead, dim_feedforward)</code> reparte \(d\) entre las cabezas solo. Dos parámetros que hay que poner a mano para imitar al ViT: <code>batch_first=True</code> (si no, espera la secuencia delante del lote) y <code>norm_first=True</code> (LayerNorm antes de cada subcapa, no después). El ViT usa GELU en el MLP; en PyTorch, <code>activation="gelu"</code>.</p>
@@ -122,118 +172,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python">
-  <header>
-    <h3>5 · Keras: un ViT de 2 bloques construido a mano y entrenado</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Montar el ViT completo (parches, CLS y posición, 2 bloques, cabeza) y entrenarlo con 800 miniaturas. Usa la capa <code>ClsYPos</code> del fragmento 3 (lección 2): ejecútalo antes. Define <code>posters</code> y <code>crea_vit</code>, que reutilizan las lecciones 4, 5 y 6.</p>
-  </header>
-  <pre class="code"><code>import numpy as np, keras
-from keras import layers
-keras.utils.set_random_seed(0)
-
-def posters(n, seed):                                    # 1 = título arriba, 0 = título abajo
-    rng = np.random.default_rng(seed)
-    X = rng.uniform(0, 0.3, (n, 32, 32, 3)).astype("float32")
-    y = rng.integers(0, 2, n)
-    for i in range(n):
-        f = rng.integers(1, 5) + (0 if y[i] else 24)     # fila donde empieza la banda del título
-        X[i, f:f+3, 4:28] += 0.6
-        cy, cx = rng.integers(12, 21, 2)                 # «personaje» en el centro
-        X[i, cy-3:cy+3, cx-3:cx+3, rng.integers(0, 3)] += 0.6
-    return X, y
-
-def crea_vit(d=32, bloques=2, clases=2):
-    ent = keras.Input((32, 32, 3))
-    t = layers.Conv2D(d, 8, strides=8, name="parches")(ent)       # (4, 4, d)
-    t = ClsYPos()(layers.Reshape((16, d))(t))                     # (17, d)
-    for b in range(bloques):
-        a = layers.LayerNormalization()(t)
-        t = t + layers.MultiHeadAttention(2, d // 2, name=f"atencion{b}")(a, a)
-        a = layers.LayerNormalization()(t)
-        t = t + layers.Dense(d)(layers.Dense(2 * d, activation="gelu")(a))
-    cls = layers.LayerNormalization(name="norma_final")(t)[:, 0]   # solo el token CLS
-    return keras.Model(ent, layers.Dense(clases, activation="softmax", name="cabeza")(cls))
-
-Xtr, ytr = posters(800, seed=1); Xte, yte = posters(400, seed=2)
-vit = crea_vit()
-vit.compile(optimizer="adam", loss="sparse_categorical_crossentropy", metrics=["accuracy"])
-print("parámetros:", vit.count_params())
-hist = vit.fit(Xtr, ytr, epochs=10, batch_size=32, verbose=0)
-print("acierto entrenamiento por época:", np.round(hist.history["accuracy"], 2))
-print("acierto test:", round(vit.evaluate(Xte, yte, verbose=0)[1], 3))</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-3"><td><code>import …; set_random_seed(0)</code></td><td>Importa y fija todas las semillas (Python, NumPy y el motor de Keras).</td></tr>
-        <tr data-lines="5-14"><td><code>def posters(n, seed): …</code></td><td>El mismo generador del fragmento 4, pero devuelve arrays de NumPy con los canales al final, como quiere Keras.</td></tr>
-        <tr data-lines="16-17"><td><code>def crea_vit(…): ent = keras.Input((32, 32, 3))</code></td><td>Una función que construye el modelo; la entrada son miniaturas 32×32×3.</td></tr>
-        <tr data-lines="18"><td><code>layers.Conv2D(d, 8, strides=8, name="parches")</code></td><td>Parches de 8 proyectados a d = 32: un mapa de 4×4×32.</td></tr>
-        <tr data-lines="19"><td><code>ClsYPos()(layers.Reshape((16, d))(t))</code></td><td>Pone la rejilla en fila (16 tokens), añade el CLS y suma la posición: 17 tokens.</td></tr>
-        <tr data-lines="20-22"><td><code>for b …: a = LayerNormalization; t = t + MultiHeadAttention(2, d // 2)(a, a)</code></td><td>Primera mitad del bloque: normaliza, atención con 2 cabezas de 16 y atajo (<code>t +</code>).</td></tr>
-        <tr data-lines="23-24"><td><code>t = t + Dense(d)(Dense(2 * d, "gelu")(a))</code></td><td>Segunda mitad: el MLP (de 32 a 64 con GELU y vuelta a 32) con su atajo.</td></tr>
-        <tr data-lines="25"><td><code>LayerNormalization(name="norma_final")(t)[:, 0]</code></td><td>Norma final y se queda solo con el token 0, el CLS.</td></tr>
-        <tr data-lines="26"><td><code>keras.Model(ent, Dense(clases, "softmax", name="cabeza")(cls))</code></td><td>La cabeza da la probabilidad de cada clase.</td></tr>
-        <tr data-lines="28-29"><td><code>Xtr, ytr = …; vit = crea_vit()</code></td><td>800 miniaturas de entrenamiento, 400 de test y el modelo.</td></tr>
-        <tr data-lines="30"><td><code>vit.compile(optimizer="adam", …)</code></td><td>Adam, pérdida de entropía cruzada para etiquetas enteras (0/1) y acierto como métrica.</td></tr>
-        <tr data-lines="31"><td><code>print("parámetros:", vit.count_params())</code></td><td>Cuenta todos los pesos.</td></tr>
-        <tr data-lines="32-33"><td><code>hist = vit.fit(…, epochs=10); print(…)</code></td><td>Entrena 10 épocas en lotes de 32 y muestra el acierto de cada época.</td></tr>
-        <tr data-lines="34"><td><code>vit.evaluate(Xte, yte)</code></td><td>Acierto en las 400 miniaturas que no ha visto.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>parámetros: 23970
-acierto entrenamiento por época: [0.47 0.5  0.55 0.8  1.   1.   1.   1.   1.   1.  ]
-acierto test: 1.0</pre>
-    <p>23.970 parámetros. Las tres primeras épocas está a nivel de azar (0,47–0,55): todavía no ha aprendido dónde mirar. En la cuarta lo descubre y desde la quinta acierta todo. Unos 15 segundos.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python">
-  <header>
-    <h3>6 · Keras: a qué filas de parches mira el CLS</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Sacar los pesos de atención del último bloque del modelo <code>vit</code> del fragmento 5 y ver a quién atiende el CLS según dónde esté el título. Ejecuta antes el fragmento 5.</p>
-  </header>
-  <pre class="code"><code>from keras import ops
-capa = vit.get_layer("atencion1")                         # atención del último bloque
-antes = keras.Model(vit.input, capa.input[0])             # lo que le entra a esa capa
-a = antes.predict(Xte, verbose=0)
-_, pesos = capa(a, a, return_attention_scores=True)       # (400, 2 cabezas, 17, 17)
-pesos = ops.convert_to_numpy(pesos).mean(axis=1)          # media de las 2 cabezas
-for clase, nombre in [(1, "título arriba"), (0, "título abajo")]:
-    cls_mira = pesos[yte == clase, 0, 1:].mean(axis=0)    # fila del CLS, sin mirarse a sí mismo
-    print(nombre, "-&gt; atención del CLS a cada fila de parches:", cls_mira.reshape(4, 4).sum(axis=1).round(2))</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>from keras import ops</code></td><td>Operaciones de Keras, para pasar tensores a NumPy.</td></tr>
-        <tr data-lines="2"><td><code>capa = vit.get_layer("atencion1")</code></td><td>La capa de atención del segundo bloque (se numeran desde 0), por su nombre.</td></tr>
-        <tr data-lines="3"><td><code>keras.Model(vit.input, capa.input[0])</code></td><td>Un modelo auxiliar que corta justo antes de esa capa: devuelve lo que le entra.</td></tr>
-        <tr data-lines="4"><td><code>a = antes.predict(Xte)</code></td><td>Los 17 tokens normalizados de las 400 miniaturas de test.</td></tr>
-        <tr data-lines="5"><td><code>capa(a, a, return_attention_scores=True)</code></td><td>Vuelve a aplicar la capa, ya entrenada, pidiendo también los pesos: (400, 2, 17, 17).</td></tr>
-        <tr data-lines="6"><td><code>….mean(axis=1)</code></td><td>Media de las 2 cabezas: (400, 17, 17).</td></tr>
-        <tr data-lines="7"><td><code>for clase, nombre in …</code></td><td>Primero las miniaturas con el título arriba, luego abajo.</td></tr>
-        <tr data-lines="8"><td><code>pesos[yte == clase, 0, 1:].mean(axis=0)</code></td><td>Fila 0 (lo que mira el CLS), sin la columna 0 (a sí mismo), y media de esa clase: 16 pesos.</td></tr>
-        <tr data-lines="9"><td><code>reshape(4, 4).sum(axis=1)</code></td><td>Los 16 pesos como la rejilla 4×4 y suma por filas de parches.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>título arriba -&gt; atención del CLS a cada fila de parches: [0.57 0.18 0.17 0.07]
-título abajo -&gt; atención del CLS a cada fila de parches: [0.11 0.26 0.26 0.11]</pre>
-    <p>Son los números de la tabla del ejemplo. Con el título arriba, el CLS dedica el 57 % a la fila 1. Las filas no suman 1 porque falta lo que el CLS se mira a sí mismo.</p>
-  </div>
-</article>
+<a class="lab-card" href="laboratorio.html#paso-4"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 4 · La atención entre parches a mano con NumPy: preguntas, claves, valores y la tabla de 17 × 17. Sigue en el paso 5 (cabeza por contenido frente a cabeza de cercanía) y en el paso 7 (a quién mira el CLS del ViT entrenado). Pulsas ▶ y se ejecuta en tu navegador.</span></span></a>
 </section>
 
 </div>
