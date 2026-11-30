@@ -20,61 +20,100 @@
     <div>
       <p class="eyebrow">Curso 5 · Módulo 2 · Lección 3 de 8</p>
       <h1>Los gradientes se apagan capa a capa: mídelos</h1>
-      <p class="lead">En una red profunda la culpa llega a las primeras capas multiplicada por un factor por cada capa. Si esos factores son pequeños, a la entrada no llega nada. Se ve imprimiendo la norma del gradiente de cada capa.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a></p>
+      <p class="lead">En una red profunda, la culpa del error llega a las primeras capas multiplicada por un factor por cada capa. Si esos factores son pequeños, a la entrada no llega nada. Se ve midiendo el gradiente de cada capa.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Tu recomendador de 8 capas sigmoides decide «¿le gustará esta película?» y su pérdida se queda en 0,693 sin moverse. ¿Lo arreglas subiendo el learning rate?<span class="hint"></span></summary>
+  <summary>Tu recomendador de 8 capas decide «¿le gustará esta película?» y su pérdida se queda clavada en 0,693. ¿Lo arreglas dando pasos más grandes (subiendo el learning rate)?<span class="hint"></span></summary>
   <div>
-    <p><strong>Casi seguro que no.</strong> 0,693 = ln 2 es lanzar una moneda: la red no aprende nada. Si la primera capa recibe un gradiente millones de veces menor que la última, multiplicar el paso por 10 no cambia eso. Es un problema de activación, inicialización o profundidad.</p>
+    <p><strong>Casi seguro que no.</strong> 0,693 es la pérdida de lanzar una moneda: la red no aprende nada. Si la primera capa recibe un gradiente millones de veces menor que la última, multiplicar el paso por 10 no lo cambia. El problema está en la activación, en los pesos de partida o en la profundidad.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Una multiplicación muy larga</h2>
-<p>Piensa en una cola de 8 personas para entrar al cine. La última acaba de salir de la sala y susurra su opinión a la de delante, que la repite a un cuarto del volumen, y así hasta la puerta. A la primera no le llega nada. En una red, la opinión es el gradiente y la persona de la puerta es la capa 1.</p>
-<p>Cada capa multiplica el gradiente por sus pesos y por la derivada de su activación. La de la <strong>sigmoide</strong> vale como mucho 0,25; la de <strong>ReLU</strong>, 1 en las neuronas activas. Por eso la sigmoide apaga la señal en redes profundas y ReLU no.</p>
-<p>Diagnóstico: tras un <code>backward()</code>, mira <code>p.grad.norm()</code> de cada capa y divide la de la capa 1 entre la de la última. Cerca de 1, bien; por debajo de \( 10^{-3} \), se desvanece; por encima de 100, <strong>explota</strong>. Para lo segundo existe <code>clip_grad_norm_</code>, que recorta el tamaño del gradiente sin cambiar su dirección (después de <code>backward()</code> y antes de <code>step()</code>).</p>
+<h2 id="idea">1 · Una multiplicación muy larga</h2>
+<p>Una cola de 8 personas para entrar al cine. La última sale de la sala y susurra su opinión a la de delante, que la repite a un cuarto del volumen, y así hasta la puerta. A la primera no le llega nada.</p>
+<p>En una red, la opinión es el <strong>gradiente</strong> (la culpa de la lección 2) y la persona de la puerta es la capa 1. Al retroceder, cada capa multiplica la culpa por un factor:</p>
+<div class="anim-pasos" data-titulo="La opinión baja a un cuarto en cada persona">
+  <div class="paso"><p><strong>1. Sale de la sala:</strong> volumen completo.</p><span class="grande">1</span></div>
+  <div class="paso"><p><strong>2. Una capa atrás:</strong> × 0,25.</p><span class="grande">0,25</span></div>
+  <div class="paso"><p><strong>3. Dos capas:</strong> 0,25 × 0,25.</p><span class="grande">0,0625</span></div>
+  <div class="paso"><p><strong>4. Cuatro capas:</strong> 0,25⁴.</p><span class="grande">0,0039</span></div>
+  <div class="paso"><p><strong>5. Ocho capas:</strong> 0,25⁸. A la capa 1 no le llega casi nada.</p><span class="grande">0,000015</span></div>
+</div>
+</section>
+
+<section>
+<h2 id="activacion">2 · Por qué la sigmoide apaga y ReLU no</h2>
+<p>El factor de cada capa depende de sus pesos y de la <strong>pendiente</strong> de su activación (su derivada: cuánto cambia la salida si la entrada cambia un poco). La <strong>sigmoide</strong> aplasta cualquier número entre 0 y 1, y su pendiente nunca pasa de 0,25. <strong>ReLU</strong> deja pasar los positivos tal cual: pendiente 1.</p>
+<table>
+  <thead><tr><th>Activación</th><th>Pendiente máxima</th><th>Tras 8 capas</th></tr></thead>
+  <tbody>
+    <tr><td>Sigmoide</td><td>0,25</td><td class="res">0,000015</td></tr>
+    <tr><td>ReLU (encendida)</td><td>1</td><td class="res">1</td></tr>
+  </tbody>
+</table>
+<p>Y eso es el <em>mejor</em> caso de la sigmoide. Con pesos pequeños es peor.</p>
+</section>
+
+<section>
+<h2 id="medir">3 · Mídelo: el tamaño del gradiente por capa</h2>
+<p>El gradiente de una capa es una tabla de números, uno por peso. Su <strong>norma</strong> resume su tamaño en un número: la raíz de la suma de sus cuadrados. En PyTorch, tras <code>backward()</code>, es <code>p.grad.norm()</code>. Divide la norma de la capa 1 entre la de la última:</p>
+<ul class="flow">
+  <li class="b">MENOS DE 0,001<small>se desvanece</small></li>
+  <li class="a">CERCA DE 1<small>bien</small></li>
+  <li class="d">MÁS DE 100<small>explota</small></li>
+</ul>
+<p>Con 8 capas sigmoides sobre imágenes de dígitos, el cociente es 0,00000045. Con ReLU y buenos pesos de partida, ronda 2.</p>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m2-grad-capas" data-titulo="la norma del gradiente de cada capa, midiéndola de verdad">
-  <div class="haz">Con sigmoide, inicialización por defecto y 8 capas, pulsa «Entrenar». Luego cambia a ReLU + He y vuelve a entrenar.</div>
+  <div class="haz">Con sigmoide, inicialización por defecto y 8 capas, pulsa «Entrenar». Luego cambia a ReLU + He (pesos de partida pensados para ReLU, lección 4) y vuelve a entrenar.</div>
   <div class="observa">Con sigmoide la capa 1 recibe un gradiente millones de veces menor y la pérdida se queda en 0,693. Con ReLU + He las barras se igualan.</div>
 </figure>
 
 <section>
-<h2 id="numeros">Con números: 0,25 multiplicado ocho veces</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · el mejor caso de la sigmoide</span>
-  <p>Pesos de tamaño 1 y todas las sigmoides en su mejor punto (derivada 0,25):</p>
-  <table>
-    <thead><tr><th>Capas que retrocede</th><th>Factor</th></tr></thead>
-    <tbody>
-      <tr><td>1</td><td class="res">0,25</td></tr>
-      <tr><td>4</td><td class="res">0,25⁴ = 0,0039</td></tr>
-      <tr><td>8</td><td class="res">0,25⁸ ≈ 1,5·10⁻⁵</td></tr>
-    </tbody>
-  </table>
-  <p>Y eso en el <em>mejor</em> caso. Al revés, si el gradiente es demasiado grande, por ejemplo \( g=(6,\,8) \) con norma \( \sqrt{36+64}=10 \), <code>clip_grad_norm_</code> con <code>max_norm=5</code> lo multiplica por 0,5: queda <span class="res">(3, 4)</span>, la misma dirección con la mitad de tamaño.</p>
+<h2 id="explota">4 · Si explota: recortarlo</h2>
+<p>El problema contrario: factores mayores que 1. El gradiente crece capa a capa, un paso lanza los pesos lejísimos y la pérdida sale <code>nan</code> («no es un número»). El remedio es <strong>recortar</strong> el gradiente (<em>gradient clipping</em>): <code>clip_grad_norm_</code>, después de <code>backward()</code> y antes de dar el paso.</p>
+<div class="anim-pasos" data-titulo="Recortar el gradiente (6, 8) a tamaño 5">
+  <div class="paso"><p><strong>1. El gradiente</strong> de dos pesos.</p><span class="grande">g = (6, 8)</span></div>
+  <div class="paso"><p><strong>2. Su norma:</strong> raíz de 36 + 64.</p><span class="grande">10</span></div>
+  <div class="paso"><p><strong>3. El máximo</strong> permitido es 5: hay que multiplicar por 5 / 10.</p><span class="grande">× 0,5</span></div>
+  <div class="paso"><p><strong>4. Resultado:</strong> misma dirección, la mitad de tamaño.</p><span class="grande">(3, 4)</span></div>
+  <div class="paso"><p><strong>5. Si la norma ya fuera menor que 5</strong>, no se toca.</p><span class="grande">sin cambios</span></div>
 </div>
 </section>
 
 <details class="predice">
-  <summary>Añades <code>clip_grad_norm_(…, max_norm=1)</code> a la red de 8 sigmoides. ¿Deja de estar clavada en 0,693?<span class="hint"></span></summary>
+  <summary>Añades <code>clip_grad_norm_</code> con máximo 1 a la red de 8 sigmoides. ¿Deja de estar clavada en 0,693?<span class="hint"></span></summary>
   <div>
-    <p><strong>No.</strong> El clipping solo <em>encoge</em> los gradientes demasiado grandes; a uno diminuto lo deja igual. Contra el desvanecimiento sirven ReLU, una buena inicialización y BatchNorm, que verás en las próximas lecciones.</p>
+    <p><strong>No.</strong> Recortar solo <em>encoge</em> los gradientes grandes; a uno diminuto lo deja igual. Contra el desvanecimiento sirven ReLU, buenos pesos de partida y BatchNorm, que verás en las próximas lecciones.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Gradiente que se desvanece</dt><dd>Llega casi a cero a las primeras capas, que dejan de aprender.</dd></div>
+  <div><dt>Gradiente que explota</dt><dd>Crece capa a capa; la pérdida salta o sale <code>nan</code>.</dd></div>
+  <div><dt>Pendiente (derivada)</dt><dd>Cuánto cambia la salida de una activación si su entrada cambia un poco.</dd></div>
+  <div><dt>Sigmoide</dt><dd>Aplasta entre 0 y 1; pendiente máxima 0,25. <em>0,25⁸ ≈ 0,000015.</em></dd></div>
+  <div><dt>ReLU</dt><dd>Pendiente 1 si está encendida: no encoge la culpa.</dd></div>
+  <div><dt>Norma</dt><dd>Tamaño de un gradiente: raíz de la suma de cuadrados. <em>(6, 8) → 10.</em></dd></div>
+  <div><dt>Cociente capa 1 / última</dt><dd>&lt; 0,001 se desvanece; ≈ 1 bien; &gt; 100 explota.</dd></div>
+  <div><dt>clip_grad_norm_</dt><dd>Recorta la norma a un máximo sin cambiar la dirección. <em>(6, 8) → (3, 4).</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
-    <li>Cada capa multiplica el gradiente por un factor; con sigmoides (≤ 0,25) las primeras capas no reciben casi nada.</li>
-    <li>Se mide con <code>p.grad.norm()</code> por capa: cociente capa 1 / última &lt; \( 10^{-3} \) = se desvanece.</li>
+    <li>Cada capa multiplica la culpa por un factor; con sigmoides (≤ 0,25) a las primeras capas no llega casi nada.</li>
+    <li>Se mide con la norma del gradiente por capa: capa 1 / última por debajo de 0,001 = se desvanece.</li>
     <li>Si explota, <code>clip_grad_norm_</code> recorta la norma; no cura el desvanecimiento.</li>
   </ul>
 </div>
@@ -85,18 +124,18 @@
  "titulo": "¿Lo tienes?",
  "preguntas": [
   {
-   "q": "La derivada de la sigmoide vale como máximo 0,25. En el mejor de los casos, ¿por cuánto se multiplica el gradiente al retroceder por 8 capas sigmoides (ignorando los pesos)?",
+   "q": "La pendiente de la sigmoide vale como máximo 0,25. En el mejor caso, ¿por cuánto se multiplica la culpa al retroceder 8 capas sigmoides (sin contar los pesos)?",
    "opciones": [
-    "\\( 8\\cdot0{,}25=2 \\)",
-    "\\( 0{,}25\\cdot0{,}25=0{,}0625 \\)",
-    "\\( 0{,}25^8\\approx1{,}5\\cdot10^{-5} \\)",
+    "8 · 0,25 = 2",
+    "0,25 · 0,25 = 0,0625",
+    "0,25⁸ ≈ 0,000015",
     "0,25"
    ],
    "correcta": 2,
-   "porque": "Cada capa añade un factor ≤ 0,25 y los factores <strong>se multiplican</strong>: \\( 0{,}25^8=1{,}5\\cdot10^{-5} \\). Sumar (opción 1) o multiplicar solo dos veces (opción 2) no corresponde a una cadena de 8 capas. Por eso la sigmoide en redes profundas hace que las primeras capas apenas reciban gradiente."
+   "porque": "Cada capa añade un factor ≤ 0,25 y los factores <strong>se multiplican</strong>: 0,25⁸ ≈ 0,000015. Sumar (opción 1) o multiplicar solo dos veces (opción 2) no corresponde a una cadena de 8 capas."
   },
   {
-   "q": "Un gradiente vale \\( g=(6,\\,8) \\) y aplicas <code>clip_grad_norm_</code> con <code>max_norm=5</code>. ¿Qué gradiente queda?",
+   "q": "Un gradiente vale (6, 8) y lo recortas con <code>clip_grad_norm_</code> a un máximo de 5. ¿Qué gradiente queda?",
    "opciones": [
     "(6, 8): no se toca",
     "(3, 4)",
@@ -104,10 +143,10 @@
     "(0,6; 0,8)"
    ],
    "correcta": 1,
-   "porque": "La norma es \\( \\sqrt{36+64}=10 \\) &gt; 5, así que se multiplica por 5/10 = 0,5: (3, 4). Misma dirección, la mitad de tamaño. (5, 5) cambiaría la dirección; (0,6; 0,8) sería normalizar a norma 1."
+   "porque": "La norma es la raíz de 36 + 64 = 10, mayor que 5, así que se multiplica por 5/10 = 0,5: (3, 4). Misma dirección, la mitad de tamaño. (5, 5) cambiaría la dirección; (0,6; 0,8) sería dejarlo en tamaño 1."
   },
   {
-   "q": "Mides el cociente «norma del gradiente en la capa 1 / norma en la última capa» y sale \\( 4{,}5\\cdot10^{-7} \\). ¿Qué diagnóstico haces?",
+   "q": "Divides la norma del gradiente de la capa 1 entre la de la última y sale 0,00000045. ¿Qué pasa?",
    "opciones": [
     "Los gradientes explotan",
     "Todo va bien",
@@ -115,7 +154,7 @@
     "El learning rate es demasiado grande"
    ],
    "correcta": 2,
-   "porque": "Muy por debajo de \\( 10^{-3} \\): el gradiente se apaga al retroceder. Es lo que mide el fragmento 4 con sigmoide e inicialización por defecto; con ReLU + He el cociente ronda 2."
+   "porque": "Muy por debajo de 0,001: la culpa se apaga al retroceder. Es lo que sale con sigmoide y los pesos de partida por defecto; con ReLU y pesos He el cociente ronda 2. Lo mides tú en el <a href=\"laboratorio.html#paso-4\">paso 4 del laboratorio</a>."
   }
  ]
 }
@@ -169,7 +208,7 @@
 
 <h3>Medirlo en PyTorch</h3>
 
-<p>La técnica es sencilla: haz un <code>backward()</code> y mira <code>p.grad.norm()</code> de cada capa. El <a href="#frag-4">fragmento 4</a> la aplica a 5 combinaciones de activación e inicialización, con una red de 8 capas ocultas de 32 neuronas sobre los dígitos. Una regla práctica para leer el cociente «capa 1 / última capa»: cerca de 1, bien; por debajo de \( 10^{-3} \), el gradiente se está desvaneciendo; por encima de 100, está explotando.</p>
+<p>La técnica es sencilla: haz un <code>backward()</code> y mira <code>p.grad.norm()</code> de cada capa. El <a href="laboratorio.html#paso-4">paso 4 del laboratorio</a> lo hace con NumPy y el <a href="laboratorio.html#paso-10">paso 10</a> con PyTorch, para 5 combinaciones de activación e inicialización, con una red de 8 capas ocultas de 32 neuronas sobre los dígitos. Una regla práctica para leer el cociente «capa 1 / última capa»: cerca de 1, bien; por debajo de \( 10^{-3} \), el gradiente se está desvaneciendo; por encima de 100, está explotando.</p>
 
 <div class="callout regla">
   <span class="lbl">Regla fácil</span>
@@ -184,7 +223,7 @@
 
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico</span>
-  <p>Un gradiente de dos pesos del recomendador, \( g=(6,\,8) \) (cifras inventadas), tiene norma \( \sqrt{36+64}=10 \). Con <code>max_norm=5</code> se multiplica por \( 5/10=0{,}5 \) y queda \( (3,\,4) \): la misma dirección, la mitad de tamaño. Si la norma ya fuera menor que 5, no se toca. La función <strong>devuelve la norma original</strong> (10), que es una buena cifra para vigilar durante el entrenamiento (el fragmento 15 la usa).</p>
+  <p>Un gradiente de dos pesos del recomendador, \( g=(6,\,8) \) (cifras inventadas), tiene norma \( \sqrt{36+64}=10 \). Con <code>max_norm=5</code> se multiplica por \( 5/10=0{,}5 \) y queda \( (3,\,4) \): la misma dirección, la mitad de tamaño. Si la norma ya fuera menor que 5, no se toca. La función <strong>devuelve la norma original</strong> (10), que es una buena cifra para vigilar durante el entrenamiento (la receta del <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> la usa).</p>
 </div>
 
 <div class="callout ojo">
@@ -194,93 +233,12 @@
   </div>
 </details>
 
-
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-4">
-  <header>
-    <h3>4 · Medir el gradiente de cada capa (sigmoide frente a ReLU)</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Medir <em>de verdad</em> cuánto gradiente llega a cada capa de una red de 8 capas ocultas con distintas activaciones e inicializaciones, para ver el problema del gradiente que se desvanece con números.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-from sklearn.datasets import load_digits
-
-X, y = load_digits(return_X_y=True)          # 1797 dígitos de 8x8 = 64 píxeles
-X = torch.tensor(X / 16.0, dtype=torch.float32)
-y = torch.tensor(y)
-xb, yb = X[:256], y[:256]
-perdida = nn.CrossEntropyLoss()
-
-
-def construir(activacion, init, capas_ocultas=8, ancho=32):
-    torch.manual_seed(0)
-    tamanos = [64] + [ancho] * capas_ocultas + [10]
-    modulos = []
-    for i in range(len(tamanos) - 1):
-        lineal = nn.Linear(tamanos[i], tamanos[i + 1])
-        if init == "xavier":
-            nn.init.xavier_uniform_(lineal.weight)
-        elif init == "he":
-            nn.init.kaiming_normal_(lineal.weight, nonlinearity="relu")
-        modulos.append(lineal)
-        if i &lt; len(tamanos) - 2:
-            modulos.append(activacion())
-    return nn.Sequential(*modulos)
-
-
-def normas_gradiente(modelo):
-    modelo.zero_grad()
-    perdida(modelo(xb), yb).backward()
-    return [m.weight.grad.norm().item() for m in modelo if isinstance(m, nn.Linear)]
-
-
-n = normas_gradiente(construir(nn.Sigmoid, "defecto"))
-print("Sigmoide, normas por capa (1 = junto a la entrada):")
-print("  ", ["%.0e" % v for v in n])
-
-casos = [("Sigmoide + defecto", nn.Sigmoid, "defecto"), ("Sigmoide + Xavier", nn.Sigmoid, "xavier"),
-         ("Tanh + Xavier", nn.Tanh, "xavier"), ("ReLU + defecto", nn.ReLU, "defecto"),
-         ("ReLU + He", nn.ReLU, "he")]
-for nombre, act, init in casos:
-    n = normas_gradiente(construir(act, init))
-    print(f"{nombre:19s} capa 1 = {n[0]:.1e}  capa 9 = {n[-1]:.1e}  cociente = {n[0] / n[-1]:.1e}")</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-3"><td><code>import torch …</code></td><td>Importamos <code>torch</code>, <code>nn</code> y <code>load_digits</code> de scikit-learn (1797 imágenes de 8×8 píxeles; no necesita internet).</td></tr>
-        <tr data-lines="5-8"><td><code>X, y = load_digits(return_X_y=True)          # 1797 dígitos de 8x8 = 64 píxeles …</code></td><td>Cargamos los dígitos, escalamos los píxeles de 0-16 a 0-1 (<code>/ 16.0</code>), los convertimos a tensores y nos quedamos con un lote de 256 muestras (<code>xb</code>, <code>yb</code>).</td></tr>
-        <tr data-lines="9"><td><code>perdida = nn.CrossEntropyLoss()</code></td><td>Pérdida de clasificación multiclase <code>CrossEntropyLoss</code> (recibe logits y etiquetas enteras).</td></tr>
-        <tr data-lines="12-14"><td><code>def construir(activacion, init, capas_ocultas=8, ancho=32): …</code></td><td><code>construir</code> crea una red con <code>capas_ocultas</code> capas de <code>ancho</code> neuronas; <code>torch.manual_seed(0)</code> hace que todas las variantes partan de los mismos números aleatorios. <code>tamanos</code> es <code>[64, 32, …, 32, 10]</code>.</td></tr>
-        <tr data-lines="15-17"><td><code>modulos = [] …</code></td><td>Lista de módulos vacía y, para cada par de tamaños, una <code>nn.Linear</code>.</td></tr>
-        <tr data-lines="18-21"><td><code>if init == "xavier": …</code></td><td>Según <code>init</code>: <code>xavier_uniform_</code> para Xavier, <code>kaiming_normal_</code> (con <code>nonlinearity="relu"</code>) para He, y si es «defecto» no se toca (PyTorch ya inicializó la capa al crearla).</td></tr>
-        <tr data-lines="22"><td><code>modulos.append(lineal)</code></td><td>Añade la capa a la lista (con los pesos ya inicializados).</td></tr>
-        <tr data-lines="23-24"><td><code>if i &lt; len(tamanos) - 2: …</code></td><td>Si no es la última, añade una instancia de la activación elegida (<code>activacion()</code>: <code>nn.Sigmoid()</code>, <code>nn.ReLU()</code>…).</td></tr>
-        <tr data-lines="25"><td><code>return nn.Sequential(*modulos)</code></td><td>Empaqueta todo en un <code>nn.Sequential</code>.</td></tr>
-        <tr data-lines="28-31"><td><code>def normas_gradiente(modelo): …</code></td><td><code>normas_gradiente</code>: pone a cero los gradientes, calcula la pérdida del lote, hace <code>backward()</code> y devuelve la <strong>norma</strong> (tamaño) del gradiente del peso de cada capa lineal. <code>isinstance(m, nn.Linear)</code> se salta las activaciones, que no tienen pesos.</td></tr>
-        <tr data-lines="34-36"><td><code>n = normas_gradiente(construir(nn.Sigmoid, "defecto")) …</code></td><td>Primer caso: sigmoide con inicialización por defecto, e imprime las 9 normas de la capa 1 (junto a la entrada) a la 9 (la salida) en notación científica.</td></tr>
-        <tr data-lines="38-40"><td><code>casos = [("Sigmoide + defecto", nn.Sigmoid, "defecto"), ("Sigmoide + Xavier", nn.Sigmoid, "xavier"), …</code></td><td>Lista de los cinco casos que se comparan: nombre, activación e inicialización.</td></tr>
-        <tr data-lines="41-43"><td><code>for nombre, act, init in casos: …</code></td><td>Para cada caso, mide las normas e imprime la de la capa 1, la de la capa 9 y su cociente (primera entre última): si es ≪ 1, el gradiente se desvanece hacia la entrada.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>Sigmoide, normas por capa (1 = junto a la entrada):
-   ['1e-07', '3e-07', '2e-06', '1e-05', '9e-05', '7e-04', '5e-03', '3e-02', '2e-01']
-Sigmoide + defecto  capa 1 = 1.1e-07  capa 9 = 2.3e-01  cociente = 4.5e-07
-Sigmoide + Xavier   capa 1 = 7.9e-06  capa 9 = 4.9e-01  cociente = 1.6e-05
-Tanh + Xavier       capa 1 = 3.1e-01  capa 9 = 1.7e-01  cociente = 1.7e+00
-ReLU + defecto      capa 1 = 4.9e-04  capa 9 = 1.3e-02  cociente = 3.7e-02
-ReLU + He           capa 1 = 1.9e+00  capa 9 = 9.5e-01  cociente = 2.0e+00</pre>
-    <p>Con sigmoide y los pesos por defecto, la norma baja capa a capa desde \(0.2\) en la salida hasta \(10^{-7}\) en la entrada: la primera capa recibe una millonésima del gradiente de la última (cociente \(4.5\cdot10^{-7}\)). Xavier lo mejora a \(1.6\cdot10^{-5}\), pero la sigmoide sigue ahogando la señal. <code>tanh + Xavier</code> (1.7) y <code>ReLU + He</code> (2.0) mantienen gradientes del mismo orden en todas las capas. <code>ReLU + defecto</code> (0.037) queda en medio.</p>
-  </div>
-</article>
+<a class="lab-card" href="laboratorio.html#paso-4"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Pasos 4 y 10 · Medir la norma del gradiente de cada capa en una red de 8 capas con NumPy (sigmoide frente a ReLU) y recortar un gradiente; en Colab, lo mismo con PyTorch. El paso 4 se ejecuta en tu navegador con ▶; el 10, ábrelo en Colab.</span></span></a>
 </section>
-
 
 </div>
 </main>

@@ -20,8 +20,8 @@
     <div>
       <p class="eyebrow">Curso 5 · Módulo 2 · Lección 6 de 8</p>
       <h1>BatchNorm: todas las capas hablan en la misma escala</h1>
-      <p class="lead">Cada capa recibe la salida de la anterior, que cambia de escala mientras se entrena. BatchNorm la pone en media 0 y desviación 1 con los datos del lote y deja que la red elija su escala final.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a></p>
+      <p class="lead">Cada capa recibe lo que sale de la anterior, y eso cambia de escala mientras se entrena. BatchNorm lo pone en media 0 y tamaño 1 con los datos del lote, y deja que la red elija su escala final.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
@@ -30,47 +30,90 @@
 <details class="predice">
   <summary>Dos críticos puntúan las mismas cuatro películas: uno sobre 10 (2, 4, 6, 8) y otro sobre 100 (10, 20, 30, 40). Tras pasar por BatchNorm, ¿sus notas siguen en escalas distintas?<span class="hint"></span></summary>
   <div>
-    <p><strong>No: salen exactamente iguales.</strong> A cada crítico se le resta su media y se le divide por su dispersión; como el segundo es el primero multiplicado por 5 y desplazado, los dos quedan en −1,34; −0,45; 0,45; 1,34.</p>
+    <p><strong>No: salen exactamente iguales.</strong> A cada crítico se le resta su media y se le divide por su dispersión. Los dos quedan en −1,34; −0,45; 0,45; 1,34.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Una escala común para cada neurona</h2>
-<p>Una web de cine recibe notas de críticos con escalas distintas. Antes de compararlas, las pasa a una escala común: resta la media del grupo y divide por la dispersión. <strong>BatchNorm</strong> hace eso con cada neurona y cada lote, y luego reescala con dos parámetros que la red aprende, \( \gamma \) y \( \beta \): \( y=\gamma\,\hat x+\beta \).</p>
-<p>Al <em>predecir</em> puede haber una sola película: no hay lote del que sacar la media. Por eso, al entrenar, la capa va guardando <strong>medias móviles</strong> (<code>running_mean</code>, <code>running_var</code>) y en <code>model.eval()</code> usa esas. Igual que con el dropout, <code>train()</code> y <code>eval()</code> cambian lo que hace.</p>
-<p>¿Para qué? Estabiliza los gradientes, permite learning rates mayores y hace menos crítica la inicialización. Se coloca entre la capa lineal y la activación: <code>Linear → BatchNorm1d → ReLU</code>.</p>
+<h2 id="idea">1 · Una escala común</h2>
+<p>Una web de cine recibe notas de críticos con escalas distintas. Antes de compararlas, las pasa a una escala común: <strong>resta la media</strong> del grupo y <strong>divide por la dispersión</strong> (la desviación: cuánto se separan las notas de su media).</p>
+<ul class="flow">
+  <li class="a">NOTAS<small>2, 4, 6, 8</small></li>
+  <li class="b">− MEDIA<small>−3, −1, 1, 3</small></li>
+  <li class="d">÷ DISPERSIÓN<small>−1,34 … 1,34</small></li>
+</ul>
+<p>Dentro de una red pasa lo mismo: la salida de cada capa cambia de escala mientras se entrena, y la capa siguiente tiene que reajustarse sin parar.</p>
+</section>
+
+<section>
+<h2 id="lote">2 · Con la media del lote</h2>
+<p>Se entrena por <strong>lotes</strong> (grupos de ejemplos que entran juntos). <strong>BatchNorm</strong> («normalización por lotes») hace la cuenta de arriba con cada neurona, usando los números de ese lote:</p>
+<div class="anim-pasos" data-titulo="Normalizar un lote de 4 películas">
+  <div class="paso"><p><strong>1. El lote</strong> del crítico sobre 10.</p><span class="grande">2 · 4 · 6 · 8</span></div>
+  <div class="paso"><p><strong>2. Media</strong> del lote.</p><span class="grande">5</span></div>
+  <div class="paso"><p><strong>3. Varianza</strong>: la media de las distancias al cuadrado, (9 + 1 + 1 + 9) / 4.</p><span class="grande">5 → dispersión √5 ≈ 2,24</span></div>
+  <div class="paso"><p><strong>4. Normalizar:</strong> (nota − 5) / 2,24.</p><span class="grande">−1,34 · −0,45 · 0,45 · 1,34</span></div>
+  <div class="paso"><p><strong>5. El crítico sobre 100</strong> (10, 20, 30, 40) da lo mismo.</p><span class="grande">−1,34 · −0,45 · 0,45 · 1,34</span></div>
+</div>
+<p>Después, dos números que la red sí aprende devuelven la escala que le convenga: <strong>γ</strong> (gamma) multiplica y <strong>β</strong> (beta) suma. Salida = γ · normalizado + β.</p>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m2-batchnorm-batch" data-titulo="BatchNorm con estadísticas del lote y con medias móviles">
   <div class="haz">Pulsa «Procesar un lote nuevo» y luego «Procesar 20 lotes» varias veces. Mueve γ y β.</div>
-  <div class="observa">Los puntos azules (entrenamiento) siempre salen con media β y desviación γ. Los aros (evaluación) tardan unos 30 lotes en alcanzarlos.</div>
+  <div class="observa">Los puntos azules (entrenamiento) siempre salen con media β y dispersión γ. Los aros (evaluación) tardan unos 30 lotes en alcanzarlos.</div>
 </figure>
 
 <section>
-<h2 id="numeros">Con números: un lote de 4 películas</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · crítico sobre 10</span>
-  <ol class="pasos">
-    <li><strong>Lote:</strong> 2, 4, 6, 8. Media \( \mu_B=5 \), varianza \( \sigma_B^2=(9+1+1+9)/4=5 \).</li>
-    <li><strong>Normalizar:</strong> \( (-3,-1,1,3)/\sqrt5= \) <span class="res">−1,34; −0,45; 0,45; 1,34</span>. El crítico sobre 100 (10, 20, 30, 40) da las mismas cifras.</li>
-    <li><strong>Media móvil</strong> tras este lote (parte de 0, momentum 0,1): \( 0{,}9\cdot0+0{,}1\cdot5= \) <span class="res">0,5</span>, aún muy lejos de 5.</li>
-  </ol>
-  <p>En una red de 10 capas sigmoides la pérdida se queda en 2,30 sin BatchNorm; con BatchNorm baja a <span class="res">0,36</span> en 300 pasos.</p>
+<h2 id="eval">3 · Al predecir no hay lote: medias móviles</h2>
+<p>Para predecir puede llegar <strong>una sola película</strong>: no hay grupo del que sacar la media. Por eso, mientras entrena, BatchNorm va guardando una <strong>media móvil</strong>: un promedio que se actualiza un poco con cada lote.</p>
+<div class="anim-pasos" data-titulo="La media móvil, lote a lote (momentum 0,1)">
+  <div class="paso"><p><strong>1. Empieza</strong> en 0.</p><span class="grande">0</span></div>
+  <div class="paso"><p><strong>2. Llega un lote</strong> con media 5. Se queda con el 90 % de lo que tenía y el 10 % de lo nuevo: 0,9 · 0 + 0,1 · 5.</p><span class="grande">0,5</span></div>
+  <div class="paso"><p><strong>3. Aún muy lejos de 5.</strong> Por eso, recién empezado, <code>eval()</code> da cifras raras.</p><span class="grande">1,1984 en vez de −1,3416</span></div>
+  <div class="paso"><p><strong>4. Tras 100 lotes</strong> de datos con media real 3.</p><span class="grande">2,95</span></div>
 </div>
+<p>En PyTorch, como con el dropout: <code>model.train()</code> usa el lote, <code>model.eval()</code> usa las medias móviles (<code>running_mean</code>, <code>running_var</code>).</p>
+</section>
+
+<section>
+<h2 id="para-que">4 · Para qué sirve y dónde va</h2>
+<table>
+  <thead><tr><th>Red de 10 capas sigmoides</th><th>Pérdida tras 300 pasos</th></tr></thead>
+  <tbody>
+    <tr><td>Sin BatchNorm</td><td>2,30 (no aprende)</td></tr>
+    <tr><td>Con BatchNorm</td><td class="res">0,36</td></tr>
+  </tbody>
+</table>
+<p>Mantiene la señal y el gradiente de un tamaño estable, permite pasos más grandes y hace menos delicada la inicialización. Va entre la capa lineal y la activación: <code>Linear → BatchNorm1d → ReLU</code>.</p>
 </section>
 
 <details class="predice">
   <summary>Predices una sola película con el modelo en modo <code>train()</code> y una capa <code>BatchNorm1d</code>. ¿Qué pasa?<span class="hint"></span></summary>
   <div>
-    <p><strong>Error:</strong> <code>ValueError: Expected more than 1 value per channel when training</code>. Con una muestra no hay varianza que calcular. Para predecir usa <code>model.eval()</code>; al entrenar, <code>drop_last=True</code> evita un último lote diminuto.</p>
+    <p><strong>Error:</strong> <code>ValueError: Expected more than 1 value per channel when training</code> («hace falta más de un valor»). Con una muestra no hay dispersión que calcular. Para predecir usa <code>model.eval()</code>.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Normalizar</dt><dd>Restar la media y dividir por la dispersión. <em>2, 4, 6, 8 → −1,34 … 1,34.</em></dd></div>
+  <div><dt>Lote</dt><dd>Grupo de ejemplos que entran juntos en un paso.</dd></div>
+  <div><dt>BatchNorm</dt><dd>Normaliza cada neurona con la media y la dispersión del lote.</dd></div>
+  <div><dt>Gamma y beta</dt><dd>Escala y desplazamiento que la red aprende tras normalizar.</dd></div>
+  <div><dt>Media móvil</dt><dd>Promedio que se actualiza con cada lote. <em>0,9 · 0 + 0,1 · 5 = 0,5.</em></dd></div>
+  <div><dt>running_mean</dt><dd>La media móvil guardada; la usa <code>eval()</code>.</dd></div>
+  <div><dt>train() / eval()</dt><dd>Con el lote / con las medias móviles.</dd></div>
+  <div><dt>BatchNorm1d</dt><dd>La capa de PyTorch. Va entre Linear y la activación.</dd></div>
+  <div><dt>Lote de 1</dt><dd>Error en <code>train()</code>: no hay dispersión que calcular.</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
-    <li>BatchNorm resta la media y divide por la desviación del lote, y reescala con \( \gamma \) y \( \beta \), que se aprenden.</li>
-    <li>En <code>eval()</code> usa las medias móviles (momentum 0,1 en PyTorch, al revés que en Keras).</li>
+    <li>BatchNorm resta la media y divide por la dispersión del lote, y reescala con γ y β, que se aprenden.</li>
+    <li>En <code>eval()</code> usa las medias móviles (momentum 0,1 en PyTorch).</li>
     <li>Estabiliza los gradientes: rescata una red de 10 sigmoides (2,30 → 0,36). Nada de lotes de 1.</li>
   </ul>
 </div>
@@ -81,7 +124,7 @@
  "titulo": "¿Lo tienes?",
  "preguntas": [
   {
-   "q": "Una capa <code>BatchNorm1d</code> tiene <code>running_mean = 0</code>, <code>momentum = 0.1</code> y recibe un lote cuya media es 5. ¿Cuánto vale <code>running_mean</code> después?",
+   "q": "Una capa <code>BatchNorm1d</code> tiene la media móvil en 0, momentum 0,1, y recibe un lote cuya media es 5. ¿Cuánto vale la media móvil después?",
    "opciones": [
     "5",
     "0,5",
@@ -89,18 +132,18 @@
     "0,05"
    ],
    "correcta": 1,
-   "porque": "<code>running = (1 − 0,1)·running + 0,1·media_lote = 0,9·0 + 0,1·5 = 0,5</code> (el fragmento 10 da exactamente 0,5). En PyTorch el momentum es la parte que entra de la estadística nueva; en Keras es la que se conserva de la vieja."
+   "porque": "Se queda con el 90 % de lo que tenía y el 10 % de lo nuevo: 0,9 · 0 + 0,1 · 5 = 0,5. En PyTorch el momentum es la parte que entra de lo nuevo; en Keras es la que se conserva de lo viejo."
   },
   {
-   "q": "¿Cuántos parámetros <strong>entrenables</strong> tiene <code>nn.BatchNorm1d(32)</code>?",
+   "q": "¿Cuántos números que la red <strong>aprende</strong> tiene <code>nn.BatchNorm1d(32)</code>?",
    "opciones": [
     "0: solo normaliza",
     "32",
-    "64 (32 γ y 32 β)",
+    "64 (32 gammas y 32 betas)",
     "128 (contando medias y varianzas)"
    ],
    "correcta": 2,
-   "porque": "Tiene un \\( \\gamma \\) (<code>weight</code>) y un \\( \\beta \\) (<code>bias</code>) por neurona: 2·32 = 64. <code>running_mean</code> y <code>running_var</code> son <em>buffers</em>: se guardan en el <code>state_dict</code> pero no se entrenan."
+   "porque": "Un γ y un β por neurona: 2 · 32 = 64. Las medias y varianzas móviles se guardan con el modelo, pero no se aprenden: se calculan."
   },
   {
    "q": "En <code>model.eval()</code>, ¿con qué media normaliza una capa BatchNorm?",
@@ -111,7 +154,7 @@
     "Con la media del conjunto de test"
    ],
    "correcta": 1,
-   "porque": "En evaluación la predicción de una película no debe depender de con quién llegue en el lote, así que se usan las estadísticas acumuladas durante el entrenamiento."
+   "porque": "Al predecir, la nota de una película no debe depender de con quién llegue en el lote, así que se usan las medias guardadas durante el entrenamiento."
   }
  ]
 }
@@ -146,13 +189,10 @@
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico</span>
   <p>Un lote de 4 películas puntuadas por dos críticos: el primero (sobre 10) pone \( 2,\,4,\,6,\,8 \) y el segundo (sobre 100) pone \( 10,\,20,\,30,\,40 \). Cada crítico es una «característica».</p>
-  <table>
-    <thead><tr><th>Característica</th><th>\( \mu_B \)</th><th>\( \sigma_B^2 \)</th><th>Normalizada \( \hat x \)</th></tr></thead>
-    <tbody>
-      <tr><td>1ª (crítico sobre 10): 2, 4, 6, 8</td><td>5</td><td>(9+1+1+9)/4 = 5</td><td class="res">(−3, −1, 1, 3)/√5 = −1,3416 ; −0,4472 ; 0,4472 ; 1,3416</td></tr>
-      <tr><td>2ª (crítico sobre 100): 10, 20, 30, 40</td><td>25</td><td>125</td><td class="res">las mismas cifras</td></tr>
-    </tbody>
-  </table>
+  <ul>
+    <li><strong>1.ª (crítico sobre 10): 2, 4, 6, 8.</strong> \( \mu_B=5 \); \( \sigma_B^2=(9+1+1+9)/4=5 \); normalizada: (−3, −1, 1, 3)/√5 = <span class="res">−1,3416 ; −0,4472 ; 0,4472 ; 1,3416</span>.</li>
+    <li><strong>2.ª (crítico sobre 100): 10, 20, 30, 40.</strong> \( \mu_B=25 \); \( \sigma_B^2=125 \); normalizada: <span class="res">las mismas cifras</span>.</li>
+  </ul>
   <p>Las dos características tenían escalas muy distintas (la segunda era cinco veces mayor), pero tras BatchNorm los dos críticos hablan en <strong>exactamente la misma escala</strong>: media 0 y desviación 1.</p>
 </div>
 
@@ -168,7 +208,7 @@
   <ul>
     <li><code>running_mean</code> \( =0{,}9\cdot0+0{,}1\cdot5=0{,}5 \) (y \( 2{,}5 \) para la 2ª característica).</li>
     <li><code>running_var</code> \( =0{,}9\cdot1+0{,}1\cdot\tfrac{20}{3}=1{,}5667 \). Fíjate: se actualiza con la varianza <em>insesgada</em> (\( 20/3=6{,}67 \), dividiendo entre \( N-1 \)), mientras que la normalización de entrenamiento usa la sesgada (5, entre \( N \)).</li>
-    <li>En <code>eval()</code>, el primer valor (2) sale \( (2-0{,}5)/\sqrt{1{,}5667}=1{,}1984 \), muy distinto de los \( -1{,}3416 \) de entrenamiento: las medias móviles aún están lejos de la realidad. Tras 100 lotes se acercan a la media y la varianza verdaderas (en el fragmento 10: 2,95 y −1,96 frente a 3 y −2).</li>
+    <li>En <code>eval()</code>, el primer valor (2) sale \( (2-0{,}5)/\sqrt{1{,}5667}=1{,}1984 \), muy distinto de los \( -1{,}3416 \) de entrenamiento: las medias móviles aún están lejos de la realidad. Tras 100 lotes se acercan a la media y la varianza verdaderas (en el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>: 2,95 y −1,96 frente a 3 y −2).</li>
   </ul>
 </div>
 
@@ -178,10 +218,10 @@
   <p><strong>Fíjate en.</strong> Los puntos azules siempre salen con media β y desviación γ, valga lo que valga la escala de entrada. Los aros terracota (evaluación) al principio están desplazados, porque las medias móviles parten de 0 y 1 y tardan unos 30 lotes en acercarse. Con lotes minúsculos, las estadísticas de cada lote son ruidosas y la normalización cambia mucho de un lote a otro.</p>
 </div>
 
-<h3>Para qué sirve (y qué mide el fragmento 11)</h3>
+<h3>Para qué sirve (y qué mide el laboratorio)</h3>
 
 <ul>
-  <li><strong>Estabiliza los gradientes.</strong> Al reescalar cada capa, la señal y el gradiente no se encogen capa a capa. En el <a href="#frag-11">fragmento 11</a>, una red de 10 capas sigmoides sin BatchNorm tiene un cociente de gradientes de \( 9\cdot10^{-9} \) y no aprende (pérdida 2,30 constante); con BatchNorm el cociente es 1,2 y la pérdida baja a 0,36 en 300 pasos.</li>
+  <li><strong>Estabiliza los gradientes.</strong> Al reescalar cada capa, la señal y el gradiente no se encogen capa a capa. En el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>, una red de 10 capas sigmoides sin BatchNorm tiene un cociente de gradientes de \( 9\cdot10^{-9} \) y no aprende (pérdida 2,30 constante); con BatchNorm el cociente es 1,2 y la pérdida baja a 0,36 en 300 pasos.</li>
   <li><strong>Permite learning rates mayores</strong> y hace menos crítica la inicialización.</li>
   <li><strong>Regulariza un poco:</strong> como cada muestra se normaliza con las de su lote, mete un ruido parecido (más suave) al del dropout.</li>
 </ul>
@@ -190,7 +230,7 @@
 
 <ul>
   <li><code>nn.BatchNorm1d(n)</code> para entradas de forma <code>(lote, n)</code> (redes densas); <code>BatchNorm2d(canales)</code> para imágenes (próximo módulo).</li>
-  <li>Se coloca entre la capa lineal y la activación: <code>Linear → BatchNorm1d → ReLU</code>. Como \( \beta \) ya hace de sesgo, el <code>Linear</code> anterior puede llevar <code>bias=False</code> (el fragmento 15 lo hace).</li>
+  <li>Se coloca entre la capa lineal y la activación: <code>Linear → BatchNorm1d → ReLU</code>. Como \( \beta \) ya hace de sesgo, el <code>Linear</code> anterior puede llevar <code>bias=False</code> (la receta del <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> lo hace).</li>
   <li>Tiene <strong>parámetros</strong> (<code>weight</code> = γ, <code>bias</code> = β) y <strong>buffers</strong> (<code>running_mean</code>, <code>running_var</code>, <code>num_batches_tracked</code>): los buffers no se entrenan pero sí se guardan en el <code>state_dict</code>.</li>
 </ul>
 
@@ -206,170 +246,12 @@
   </div>
 </details>
 
-
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-10">
-  <header>
-    <h3>10 · <code>nn.BatchNorm1d</code>: estadísticas del lote, medias móviles y <code>eval</code></h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Abrir una capa de BatchNorm: comprobar a mano la normalización, ver qué son sus parámetros y sus <em>buffers</em>, cómo se actualizan las medias móviles y qué cambia entre <code>train()</code> y <code>eval()</code>.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-
-x = torch.tensor([[2.0, 10.0], [4.0, 20.0], [6.0, 30.0], [8.0, 40.0]])   # 4 muestras, 2 características
-bn = nn.BatchNorm1d(2)
-print("parámetros:", [n for n, _ in bn.named_parameters()], " buffers:", [n for n, _ in bn.named_buffers()])
-
-# Modo entrenamiento: estadísticas del propio lote
-y_train = bn(x)
-mu = x.mean(dim=0)
-var = x.var(dim=0, unbiased=False)                   # varianza del lote, dividiendo entre N
-a_mano = (x - mu) / torch.sqrt(var + bn.eps)
-print("media del lote:", mu.tolist(), " varianza del lote:", var.tolist())
-print("salida (columna 1):", [round(v, 4) for v in y_train[:, 0].tolist()])
-print("¿coincide con la cuenta a mano?", torch.allclose(y_train, a_mano, atol=1e-6))
-print("running_mean:", bn.running_mean.tolist(), " running_var:", [round(v, 4) for v in bn.running_var.tolist()])
-
-# Modo evaluación: usa las medias móviles, no el lote
-bn.eval()
-print("eval (columna 1):", [round(v, 4) for v in bn(x)[:, 0].tolist()])
-
-# Con muchos lotes, las medias móviles convergen a las estadísticas de los datos
-torch.manual_seed(0)
-bn2 = nn.BatchNorm1d(2)
-for _ in range(100):
-    lote = torch.randn(32, 2) * torch.tensor([1.0, 5.0]) + torch.tensor([3.0, -2.0])
-    bn2(lote)
-print("tras 100 lotes: running_mean =", [round(v, 2) for v in bn2.running_mean.tolist()],
-      " running_var =", [round(v, 2) for v in bn2.running_var.tolist()])
-print("num_batches_tracked:", bn2.num_batches_tracked.item(), " claves del state_dict:", list(bn2.state_dict().keys()))
-
-# Un lote de una sola muestra no tiene varianza
-bn2.train()
-try:
-    bn2(torch.randn(1, 2))
-except ValueError as e:
-    print("ValueError:", e)</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch …</code></td><td>Importamos <code>torch</code> y <code>nn</code>.</td></tr>
-        <tr data-lines="4"><td><code>x = torch.tensor([[2.0, 10.0], [4.0, 20.0], [6.0, 30.0], [8.0, 40.0]])   # 4 muestras, 2 características</code></td><td>Un lote de 4 muestras con 2 características (cada fila es una muestra): la segunda característica es 5 veces mayor que la primera.</td></tr>
-        <tr data-lines="5"><td><code>bn = nn.BatchNorm1d(2)</code></td><td>Una capa <code>nn.BatchNorm1d(2)</code>, para 2 características.</td></tr>
-        <tr data-lines="6"><td><code>print("parámetros:", [n for n, _ in bn.named_parameters()], " buffers:", [n for n, _ in bn.named_buffers()])</code></td><td>Lista los <strong>parámetros</strong> (<code>weight</code> = γ y <code>bias</code> = β, se entrenan) y los <strong>buffers</strong> (<code>running_mean</code>, <code>running_var</code>, <code>num_batches_tracked</code>, se guardan en el modelo pero no se entrenan).</td></tr>
-        <tr data-lines="8-9"><td><code># Modo entrenamiento: estadísticas del propio lote …</code></td><td>Una llamada <code>bn(x)</code> en modo entrenamiento (el modo por defecto): normaliza con la media y la varianza <strong>del propio lote</strong>.</td></tr>
-        <tr data-lines="10-12"><td><code>mu = x.mean(dim=0) …</code></td><td>La misma cuenta a mano: media por columna (<code>dim=0</code>), varianza dividiendo entre N (<code>unbiased=False</code>) y \((x-\mu)/\sqrt{\sigma^2+\varepsilon}\) con el <code>eps</code> de la capa (\(10^{-5}\)).</td></tr>
-        <tr data-lines="13-15"><td><code>print("media del lote:", mu.tolist(), " varianza del lote:", var.tolist()) …</code></td><td>Imprime las estadísticas del lote, la primera columna ya normalizada y una comprobación de que coincide con la cuenta a mano. Como γ = 1 y β = 0 al principio, la salida es justo \(\hat x\).</td></tr>
-        <tr data-lines="16"><td><code>print("running_mean:", bn.running_mean.tolist(), " running_var:", [round(v, 4) for v in bn.running_var.tolist()])</code></td><td>Las medias móviles se han actualizado con ese único lote.</td></tr>
-        <tr data-lines="18-20"><td><code># Modo evaluación: usa las medias móviles, no el lote …</code></td><td><code>bn.eval()</code> pasa a modo evaluación: ahora normaliza con <code>running_mean</code> y <code>running_var</code>, no con el lote.</td></tr>
-        <tr data-lines="22-24"><td><code># Con muchos lotes, las medias móviles convergen a las estadísticas de los datos …</code></td><td>Segunda capa para ver la convergencia de las medias móviles: semilla y <code>BatchNorm1d(2)</code>.</td></tr>
-        <tr data-lines="25-27"><td><code>for _ in range(100): …</code></td><td>100 lotes de 32 muestras aleatorias con media (3, −2) y desviación (1, 5); la capa los procesa en modo entrenamiento y va actualizando sus medias móviles.</td></tr>
-        <tr data-lines="28-29"><td><code>print("tras 100 lotes: running_mean =", [round(v, 2) for v in bn2.running_mean.tolist()], …</code></td><td>Imprime las medias móviles tras los 100 lotes.</td></tr>
-        <tr data-lines="30"><td><code>print("num_batches_tracked:", bn2.num_batches_tracked.item(), " claves del state_dict:", list(bn2.state_dict().keys()))</code></td><td>Muestra <code>num_batches_tracked</code> y las claves del <code>state_dict</code>: por eso los buffers se guardan con <code>torch.save</code>.</td></tr>
-        <tr data-lines="32-37"><td><code># Un lote de una sola muestra no tiene varianza …</code></td><td>Vuelve a modo entrenamiento e intenta procesar un lote de una sola muestra: no se puede calcular una varianza, y PyTorch lanza <code>ValueError</code> (capturado para imprimirlo).</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>parámetros: ['weight', 'bias']  buffers: ['running_mean', 'running_var', 'num_batches_tracked']
-media del lote: [5.0, 25.0]  varianza del lote: [5.0, 125.0]
-salida (columna 1): [-1.3416, -0.4472, 0.4472, 1.3416]
-¿coincide con la cuenta a mano? True
-running_mean: [0.5, 2.5]  running_var: [1.5667, 17.5667]
-eval (columna 1): [1.1984, 2.7963, 4.3941, 5.992]
-tras 100 lotes: running_mean = [2.95, -1.96]  running_var = [1.04, 26.42]
-num_batches_tracked: 100  claves del state_dict: ['weight', 'bias', 'running_mean', 'running_var', 'num_batches_tracked']
-ValueError: Expected more than 1 value per channel when training, got input size torch.Size([1, 2])</pre>
-    <p>La media del lote es (5, 25) y la varianza (5, 125); la primera columna normalizada queda \((-1.3416,-0.4472,0.4472,1.3416)\), que coincide con la cuenta a mano \((2-5)/\sqrt5=-1.3416\). Tras un lote, <code>running_mean</code> \(=0.9\cdot0+0.1\cdot(5,25)=(0.5,2.5)\) y <code>running_var</code> \(=0.9\cdot1+0.1\cdot(20/3)=1.5667\) (usa la varianza <em>insesgada</em>, entre N−1). En <code>eval</code>, la salida es otra: \((2-0.5)/\sqrt{1.5667}=1.1984\), porque usa las medias móviles, aún lejos de la realidad. Tras 100 lotes convergen a (2.95, −1.96) y (1.04, 26.42), cerca de los valores reales (3, −2) y (1, 25).</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-11">
-  <header>
-    <h3>11 · BatchNorm en una red de 10 capas sigmoides</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Medir el efecto de BatchNorm sobre los gradientes por capa y sobre el entrenamiento en una red con sigmoides, el peor caso para el gradiente que se desvanece.</p>
-  </header>
-  <pre class="code"><code>import torch
-import torch.nn as nn
-from sklearn.datasets import load_digits
-
-X, y = load_digits(return_X_y=True)
-X = torch.tensor(X / 16.0, dtype=torch.float32)
-y = torch.tensor(y)
-perdida = nn.CrossEntropyLoss()
-
-
-def construir(con_bn, capas_ocultas=10, ancho=32):
-    torch.manual_seed(0)
-    modulos, entrada = [], 64
-    for _ in range(capas_ocultas):
-        modulos.append(nn.Linear(entrada, ancho))
-        if con_bn:
-            modulos.append(nn.BatchNorm1d(ancho))
-        modulos.append(nn.Sigmoid())
-        entrada = ancho
-    modulos.append(nn.Linear(entrada, 10))
-    return nn.Sequential(*modulos)
-
-
-for con_bn in [False, True]:
-    modelo = construir(con_bn)
-    perdida(modelo(X[:256]), y[:256]).backward()
-    normas = [m.weight.grad.norm().item() for m in modelo if isinstance(m, nn.Linear)]
-    print(f"{'con' if con_bn else 'sin'} BatchNorm: capa 1 = {normas[0]:.1e}, capa 11 = {normas[-1]:.1e}, cociente = {normas[0] / normas[-1]:.1e}")
-
-    modelo = construir(con_bn)
-    optimizador = torch.optim.SGD(modelo.parameters(), lr=0.1)
-    g = torch.Generator().manual_seed(0)
-    historial = []
-    for paso in range(1, 301):
-        idx = torch.randint(0, 1500, (64,), generator=g)
-        optimizador.zero_grad()
-        l = perdida(modelo(X[idx]), y[idx])
-        l.backward()
-        optimizador.step()
-        if paso in (1, 50, 100, 200, 300):
-            historial.append(round(l.item(), 3))
-    print("   pérdida en los pasos 1, 50, 100, 200, 300:", historial)</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-3"><td><code>import torch …</code></td><td>Importamos <code>torch</code>, <code>nn</code> y los dígitos de scikit-learn.</td></tr>
-        <tr data-lines="5-8"><td><code>X, y = load_digits(return_X_y=True) …</code></td><td>Datos escalados a 0-1, convertidos a tensores, y la pérdida de entropía cruzada.</td></tr>
-        <tr data-lines="11-12"><td><code>def construir(con_bn, capas_ocultas=10, ancho=32): …</code></td><td><code>construir</code> crea una red con 10 capas ocultas de 32 neuronas; <code>con_bn</code> decide si se añade BatchNorm.</td></tr>
-        <tr data-lines="13-14"><td><code>modulos, entrada = [], 64 …</code></td><td>Semilla fija y lista de módulos; <code>entrada</code> empieza en 64 (los píxeles).</td></tr>
-        <tr data-lines="15"><td><code>modulos.append(nn.Linear(entrada, ancho))</code></td><td>Capa lineal.</td></tr>
-        <tr data-lines="16-17"><td><code>if con_bn: …</code></td><td>Si se pide, una <code>BatchNorm1d(ancho)</code> <strong>antes</strong> de la activación.</td></tr>
-        <tr data-lines="18-19"><td><code>modulos.append(nn.Sigmoid()) …</code></td><td>Activación sigmoide, y la salida de esta capa es la entrada de la siguiente.</td></tr>
-        <tr data-lines="20-21"><td><code>modulos.append(nn.Linear(entrada, 10)) …</code></td><td>Capa de salida (sin activación) y empaquetado en <code>Sequential</code>.</td></tr>
-        <tr data-lines="24-25"><td><code>for con_bn in [False, True]: …</code></td><td>Bucle sobre las dos versiones: construye la red (en modo entrenamiento, el modo por defecto).</td></tr>
-        <tr data-lines="26-28"><td><code>perdida(modelo(X[:256]), y[:256]).backward() …</code></td><td>Una pasada con 256 muestras, <code>backward</code> y las normas de los gradientes de las 11 capas lineales; imprime la primera, la última y el cociente.</td></tr>
-        <tr data-lines="30-31"><td><code>modelo = construir(con_bn) …</code></td><td>Vuelve a construir (pesos iguales de nuevo) y prepara un optimizador SGD con \(lr=0.1\).</td></tr>
-        <tr data-lines="32-35"><td><code>g = torch.Generator().manual_seed(0) …</code></td><td>Generador de números aleatorios con semilla para elegir lotes de 64 muestras al azar entre las primeras 1500 (<code>torch.randint</code>).</td></tr>
-        <tr data-lines="36-39"><td><code>optimizador.zero_grad() …</code></td><td>Entrenamiento: pone a cero gradientes, calcula la pérdida del lote, <code>backward</code> y <code>step</code>.</td></tr>
-        <tr data-lines="40-42"><td><code>if paso in (1, 50, 100, 200, 300): …</code></td><td>Guarda la pérdida en los pasos 1, 50, 100, 200 y 300 y la imprime.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>sin BatchNorm: capa 1 = 2.1e-09, capa 11 = 2.3e-01, cociente = 9.0e-09
-   pérdida en los pasos 1, 50, 100, 200, 300: [2.302, 2.302, 2.307, 2.303, 2.315]
-con BatchNorm: capa 1 = 4.0e-01, capa 11 = 3.3e-01, cociente = 1.2e+00
-   pérdida en los pasos 1, 50, 100, 200, 300: [2.299, 1.498, 1.153, 0.554, 0.359]</pre>
-    <p>Sin BatchNorm, la capa 1 recibe \(2\cdot10^{-9}\) frente a 0.23 de la última (cociente \(9\cdot10^{-9}\)) y la pérdida se queda en 2.30 (\(\ln10\), elegir al azar entre 10 clases): la red no aprende nada. Con BatchNorm, las dos capas reciben 0.40 y 0.33 (cociente 1.2) y la pérdida baja de 2.30 a 0.36 en 300 pasos.</p>
-  </div>
-</article>
+<a class="lab-card" href="laboratorio.html#paso-7"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Pasos 7 y 11 · Normalizar un lote a mano, la media móvil y la señal de 10 capas con y sin BatchNorm con NumPy; en Colab, nn.BatchNorm1d y la red de 10 sigmoides que aprende con él. El paso 7 se ejecuta en tu navegador con ▶; el 11, ábrelo en Colab.</span></span></a>
 </section>
-
 
 </div>
 </main>

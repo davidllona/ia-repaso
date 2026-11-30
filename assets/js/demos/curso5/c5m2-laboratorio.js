@@ -176,7 +176,7 @@ Lab.register("curso5/c5m2-laboratorio", function (root, api) {
   var vM = api.view(colA, { aspect: 1.1, minH: 230, maxH: 350, label: "Frontera de decisión de tu red entre dos géneros y películas de entrenamiento" });
   var pM = api.plot(vM, { xr: [-2, 2], yr: [-2, 2], xticks: 4, yticks: 4, pad: { l: 30, r: 8, t: 14, b: 24 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
   var vL = api.view(colB, { aspect: 1.1, minH: 230, maxH: 350, label: "Pérdida de entrenamiento y de test a lo largo del entrenamiento" });
-  var pL = api.plot(vL, { xr: [0, 500], yr: [-3, 1], xticks: 4, yticks: 4, xlabel: "pasos", pad: { l: 42, r: 8, t: 14, b: 32 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return "1e" + Math.round(v); } });
+  var pL = api.plot(vL, { xr: [0, 500], yr: [-3, 1], xticks: 4, yticks: 4, xlabel: "pasos", pad: { l: 42, r: 18, t: 14, b: 32 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return "1e" + Math.round(v); } });
   var ui = api.controls(root), out = api.readout(root);
   out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
   var cK = ui.select({ label: "Datos", value: S.kind, options: Object.keys(DS).map(function (k) { return [k, DS[k]]; }), onChange: function (v) { S.kind = v; build(); } });

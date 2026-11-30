@@ -32,8 +32,8 @@ Lab.register("curso5/c5m2-dropout-mascara", function (root, api) {
       var x = bw * i + bw * 0.14, bww = bw * 0.72, hh0 = (base - top) * H[i] / ymax, hh = (base - top) * H[i] * m[i] / ymax;
       if (m[i] === 0) { D.rect(ctx, x, base - hh0, bww, hh0, null, C.muted, 1.4); D.line(ctx, x, base - hh0, x + bww, base, C.terracota, 1.6); D.line(ctx, x + bww, base - hh0, x, base, C.terracota, 1.6); }
       else { D.rect(ctx, x, base - hh0, bww, hh0, null, C.muted, 1); D.rect(ctx, x, base - hh, bww, hh, C.cobalto, C.cobaltoInk, 1); }
-      D.text(ctx, "h" + (i + 1) + "=" + H[i].toFixed(1), x + bww / 2, h - 16, { size: w < 420 ? 9 : 10.5, mono: true, align: "center", color: C.ink2 });
-      D.text(ctx, m[i] === 0 ? "0" : (H[i] * m[i]).toFixed(2), x + bww / 2, h - 4, { size: w < 420 ? 9 : 10.5, mono: true, align: "center", color: m[i] === 0 ? C.terracotaInk : C.cobaltoInk, weight: 500 });
+      D.text(ctx, (w < 420 ? "" : "h" + (i + 1) + "=") + H[i].toFixed(1), x + bww / 2, h - 18, { size: 11, mono: true, align: "center", color: C.ink2 });
+      D.text(ctx, m[i] === 0 ? "0" : (H[i] * m[i]).toFixed(2), x + bww / 2, h - 4, { size: 11, mono: true, align: "center", color: m[i] === 0 ? C.terracotaInk : C.cobaltoInk, weight: 500 });
     }
     D.text(ctx, "arriba: entusiasmo del crítico · abajo: lo que se oye", 6, 13, { size: 10.5, color: C.muted });
   }

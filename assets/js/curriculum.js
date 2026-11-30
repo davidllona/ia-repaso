@@ -484,7 +484,8 @@ window.CURRICULUM = {
             {"n": 5, "slug": "leccion-5", "title": "Dropout: rodar cada día con medio reparto para no memorizar", "blurb": "Apagar neuronas al azar y reescalar por 1/(1−p), el panel de 8 críticos, model.train() frente a model.eval() y la trampa de F.dropout.", "min": 3},
             {"n": 6, "slug": "leccion-6", "title": "BatchNorm: todas las capas hablan en la misma escala", "blurb": "Normalizar con la media y la varianza del lote, γ y β, las medias móviles de eval(), el crítico sobre 10 frente al crítico sobre 100 y las tres trampas.", "min": 3},
             {"n": 7, "slug": "leccion-7", "title": "Momentum y Adam: el paso aprende de los pasos anteriores", "blurb": "La velocidad v = μv + g que multiplica el paso hasta por 10, Nesterov, RMSprop, Adam con corrección de sesgo (primer paso = lr), AdamW y los planificadores.", "min": 3},
-            {"n": 8, "slug": "leccion-8", "title": "La receta completa: ReLU + He dan el salto, lo demás afina", "blurb": "Una ablación de seis recetas sobre los dígitos (de 10 % a 97 %), el laboratorio para diseñar tu red, la receta de partida y la chuleta síntoma → remedio.", "min": 3}
+            {"n": 8, "slug": "leccion-8", "title": "La receta completa: ReLU + He dan el salto, lo demás afina", "blurb": "Una ablación de seis recetas sobre los dígitos (de 10 % a 97 %), el laboratorio para diseñar tu red, la receta de partida y la chuleta síntoma → remedio.", "min": 3},
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿Por qué no aprende una red profunda de carátulas, y qué receta la arregla?", "blurb": "Un cuaderno que ejecutas tú: capas y parámetros, backpropagation a mano, el gradiente de cada capa, pesos Xavier y He, dropout, BatchNorm, momentum, RMSprop, Adam y una ablación, primero con NumPy en tu navegador y luego con PyTorch en Colab.", "min": 75}
           ]
         },
         {

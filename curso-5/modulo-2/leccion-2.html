@@ -20,60 +20,117 @@
     <div>
       <p class="eyebrow">Curso 5 · Módulo 2 · Lección 2 de 8</p>
       <h1>Backpropagation: la culpa del error viaja hacia atrás multiplicando</h1>
-      <p class="lead">Entrenar es repartir la culpa del error entre todos los pesos. La regla de la cadena lo hace de la salida a la entrada, multiplicando, y <code>loss.backward()</code> es exactamente esa cuenta.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a></p>
+      <p class="lead">Entrenar es repartir la culpa del error entre todos los pesos. Se hace de la salida hacia la entrada, multiplicando, y en PyTorch lo hace <code>loss.backward()</code>.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-2.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Un mini recomendador predice que darás un <strong>1</strong> a <em>Shrek</em> y tú le pones un <strong>2</strong>. Con \( L=(\hat y-y)^2 \), ¿la derivada \( \partial L/\partial\hat y \) es positiva o negativa? ¿Qué le dice a la red?<span class="hint"></span></summary>
+  <summary>Un mini recomendador predice que darás un <strong>1</strong> a <em>Shrek</em> y tú le pones un <strong>2</strong>. ¿La red debe subir o bajar su predicción? ¿Y su «señal de culpa» será positiva o negativa?<span class="hint"></span></summary>
   <div>
-    <p><strong>Negativa: \( 2(1-2)=-2 \).</strong> Quiere decir que si la nota predicha sube, el error baja. Cada peso recibe una parte de ese −2 según cuánto empuje la salida, y el descenso los mueve para que la predicción suba hacia el 2.</p>
+    <p><strong>Subir, y la señal sale negativa: 2 · (1 − 2) = −2.</strong> Un número negativo quiere decir «si la predicción sube, el error baja». Cada peso recibe una parte de ese −2 y se mueve para que la predicción suba hacia el 2.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">La culpa se reparte multiplicando</h2>
-<p>Se estrena la película y las críticas dicen «esperábamos más». La queja viaja hacia atrás: el montador calcula su parte y pasa el resto al director de rodaje, y éste al guionista. Cada uno solo necesita <em>(a)</em> la queja que le llega y <em>(b)</em> cuánto afecta su trabajo al siguiente. Eso es la <strong>regla de la cadena</strong>.</p>
-<p>En una red, hacia delante se calcula y se <em>guarda</em> todo lo intermedio; hacia atrás, en cada capa, <strong>gradiente que llega × derivada local</strong>. La derivada de ReLU es 1 si la neurona estaba activa (\( z>0 \)) y 0 si no: una neurona apagada no deja pasar culpa.</p>
-<p>PyTorch lo hace solo. Durante el forward apunta qué operación creó cada tensor (<code>grad_fn</code>), como un «making of» del rodaje; <code>backward()</code> lo rebobina aplicando la derivada de cada paso y <strong>suma</strong> el resultado en <code>.grad</code>. Por eso cada paso de entrenamiento empieza con <code>optimizer.zero_grad()</code>: si no, se mezclan los gradientes de lotes anteriores, sin ningún error.</p>
+<h2 id="idea">1 · Entrenar es repartir la culpa</h2>
+<p>La red predice, se compara con la nota real y sale un <strong>error</strong>. Aquí lo medimos con la <strong>pérdida</strong> (<em>loss</em>): (predicción − real)². Para bajarla hay que saber, de cada peso, cuánto ha contribuido. Ese número es su <strong>gradiente</strong>: cuánto cambia la pérdida si mueves un poco ese peso.</p>
+<p>Se estrena la película y llegan quejas. La queja viaja hacia atrás por el equipo:</p>
+<ul class="flow">
+  <li class="a">QUEJA<small>el error final</small></li>
+  <li class="b">MONTADOR<small>su parte</small></li>
+  <li class="d">GUIONISTA<small>su parte</small></li>
+</ul>
+<p>Ese viaje hacia atrás se llama <strong>backpropagation</strong> («propagación hacia atrás»).</p>
+</section>
+
+<section>
+<h2 id="regla">2 · La regla: lo que llega × lo de aquí</h2>
+<p>Cada pieza necesita <strong>la culpa que le llega</strong> y <strong>cuánto afecta su trabajo a la siguiente</strong> (su derivada local). Las multiplica y pasa el resultado atrás: es la <strong>regla de la cadena</strong>.</p>
+<div class="callout regla">
+  <span class="lbl">Regla fácil</span>
+  <p>Culpa que sale = culpa que llega × derivada local. Con ReLU, la derivada local es 1 si la neurona estaba encendida (su suma era positiva) y 0 si estaba apagada: <strong>una neurona apagada no deja pasar culpa</strong>.</p>
+</div>
+</section>
+
+<section>
+<h2 id="adelante">3 · La red de Shrek, hacia delante</h2>
+<p>Red diminuta: 2 entradas (tus gustos), 2 neuronas ocultas con ReLU y 1 salida (tu nota). Todo lo calculado se <strong>guarda</strong> para el viaje de vuelta:</p>
+<div class="anim-pasos" data-titulo="Hacia delante: la nota que predice para Shrek">
+  <div class="paso"><p><strong>1. Tus gustos.</strong> Acción 1, comedia 2. Nota real que pusiste: 2.</p><span class="grande">x = (1, 2)</span></div>
+  <div class="paso"><p><strong>2. Las neuronas ocultas suman</strong> entradas × pesos + sesgo.</p><span class="grande">z = (1; 1,5)</span></div>
+  <div class="paso"><p><strong>3. ReLU.</strong> Las dos sumas son positivas: pasan igual.</p><span class="grande">h = (1; 1,5)</span></div>
+  <div class="paso"><p><strong>4. Salida:</strong> 2 · 1 − 1 · 1,5 + 0,5.</p><span class="grande">predice 1</span></div>
+  <div class="paso"><p><strong>5. Pérdida:</strong> (1 − 2)².</p><span class="grande">L = 1</span></div>
+</div>
+</section>
+
+<section>
+<h2 id="atras">4 · La red de Shrek, hacia atrás</h2>
+<div class="anim-pasos" data-titulo="Hacia atrás: la culpa de cada peso">
+  <div class="paso"><p><strong>1. En la salida:</strong> 2 · (predicción − real) = 2 · (1 − 2).</p><span class="grande">−2</span></div>
+  <div class="paso"><p><strong>2. Pesos de salida:</strong> −2 × lo que dio cada neurona oculta (1 y 1,5).</p><span class="grande">(−2; −3)</span></div>
+  <div class="paso"><p><strong>3. Neuronas ocultas:</strong> −2 × su peso de salida (2 y −1) × 1, porque las dos ReLU estaban encendidas.</p><span class="grande">δ = (−4; 2)</span></div>
+  <div class="paso"><p><strong>4. Pesos de entrada:</strong> cada δ × cada entrada (1 y 2).</p><span class="grande">[[−4, −8], [2, 4]]</span></div>
+  <div class="paso"><p><strong>5. Un paso:</strong> peso nuevo = peso − 0,01 × gradiente. Repites el cálculo hacia delante.</p><span class="grande">predice 1,69 · L = 0,098</span></div>
+</div>
+<p>Un solo paso: de 1 a 1,69, cerca del 2 real. La letra δ («delta») nombra la culpa que llega a cada neurona oculta.</p>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m2-backprop-mano" data-titulo="backpropagation paso a paso en la red 2-2-1">
-  <div class="haz">Pulsa «Paso siguiente» para recorrer el forward y luego los gradientes hacia atrás. Después baja el bias de la neurona oculta 2 por debajo de −1.</div>
-  <div class="observa">La tabla repite las cuentas de abajo. Con \( z_2&lt;0 \) la fila de la neurona 2 se queda en 0: es una neurona muerta.</div>
+  <div class="haz">Pulsa «Paso siguiente» para recorrer las cuentas hacia delante y luego hacia atrás. Después baja el sesgo (bias) de la neurona oculta 2 por debajo de −1.</div>
+  <div class="observa">La tabla repite las cuentas de arriba. Con la suma de la neurona 2 negativa, su fila se queda en 0: es una neurona muerta.</div>
 </figure>
 
 <section>
-<h2 id="numeros">Con números: la nota de Shrek</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · red 2-2-1</span>
-  <p>Gustos del usuario: acción \( x_1=1 \), comedia \( x_2=2 \). Nota real \( y=2 \). Pesos \( W_1=[[1,\ 0{,}5],[-1,\ 1]] \), \( b=(-1,\ 0{,}5) \), \( v=(2,\ -1) \), \( c=0{,}5 \).</p>
-  <ol class="pasos">
-    <li><strong>Forward.</strong> \( z=(1;\ 1{,}5) \), ReLU \( h=(1;\ 1{,}5) \), \( \hat y=2\cdot1-1\cdot1{,}5+0{,}5=1 \), \( L=(1-2)^2=1 \).</li>
-    <li><strong>Salida.</strong> \( \partial L/\partial\hat y=-2 \); \( \partial L/\partial v=-2\cdot h=(-2;\ -3) \).</li>
-    <li><strong>Capa oculta.</strong> \( \delta=-2\cdot v=(-4;\ 2) \) (las dos ReLU activas) y \( \partial L/\partial W_1=\delta\,x^{\top} \) = <span class="res">[[−4, −8], [2, 4]]</span>.</li>
-    <li><strong>Actualizar</strong> con \( lr=0{,}01 \) y repetir el forward: \( \hat y=1{,}69 \) y \( L= \) <span class="res">0,098</span>.</li>
-  </ol>
-  <p>Un solo paso y la nota que predice para <em>Shrek</em> pasa de 1 a 1,69, mucho más cerca del 2 real.</p>
+<h2 id="pytorch-solo">5 · PyTorch lo hace solo: autograd</h2>
+<p><strong>Autograd</strong>, la parte de PyTorch que calcula gradientes, apunta qué operación creó cada número, como un <em>making of</em> del rodaje:</p>
+<table>
+  <thead><tr><th>Pieza</th><th>Qué hace</th></tr></thead>
+  <tbody>
+    <tr><td><code>grad_fn</code></td><td>La nota: «me creó una suma», «una ReLU»…</td></tr>
+    <tr><td><code>loss.backward()</code></td><td>Rebobina las notas y calcula cada gradiente</td></tr>
+    <tr><td><code>.grad</code></td><td>Donde se <strong>suma</strong> el gradiente de cada peso</td></tr>
+    <tr><td><code>zero_grad()</code></td><td>Lo vacía antes de cada paso</td></tr>
+  </tbody>
+</table>
+<div class="callout ojo">
+  <span class="lbl">Ojo</span>
+  <p><code>backward()</code> <strong>suma</strong>, no sustituye. Si olvidas <code>optimizer.zero_grad()</code>, cada paso mezcla los gradientes de los lotes anteriores (4, 8, 12…) y no sale ningún error.</p>
 </div>
 </section>
 
 <details class="predice">
-  <summary>Bajas el sesgo de la neurona 2 hasta que \( z_2=-2 \). ¿Qué gradiente reciben sus dos pesos de entrada?<span class="hint"></span></summary>
+  <summary>Bajas el sesgo de la neurona 2 hasta que su suma da −2. ¿Qué gradiente reciben sus dos pesos de entrada?<span class="hint"></span></summary>
   <div>
-    <p><strong>Cero.</strong> Su ReLU da 0 y su derivada también, así que \( \delta_2=0 \) y toda su fila de \( W_1 \) recibe 0 (el fragmento 3 da <code>W1.grad = [[2, 4], [0, 0]]</code>). Si le pasa con <em>todos</em> los usuarios, la neurona no vuelve a aprender: está muerta.</p>
+    <p><strong>Cero.</strong> Su ReLU da 0 y su derivada también, así que no le llega culpa y su fila de pesos recibe [0, 0]. Si le pasa con <em>todos</em> los usuarios, la neurona no vuelve a aprender: está <strong>muerta</strong>.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Pérdida (loss)</dt><dd>Un número que mide cuánto falla la red. <em>(1 − 2)² = 1.</em></dd></div>
+  <div><dt>Gradiente</dt><dd>Cuánto cambia la pérdida si mueves un poco un peso. Dice hacia dónde moverlo.</dd></div>
+  <div><dt>Backpropagation</dt><dd>Calcular los gradientes de la salida a la entrada, reutilizando cuentas.</dd></div>
+  <div><dt>Regla de la cadena</dt><dd>Culpa que sale = culpa que llega × derivada local.</dd></div>
+  <div><dt>Derivada de ReLU</dt><dd>1 si la neurona estaba encendida, 0 si no.</dd></div>
+  <div><dt>Delta</dt><dd>La culpa que llega a una neurona antes de su activación. <em>(−4; 2) en la red de Shrek.</em></dd></div>
+  <div><dt>Neurona muerta</dt><dd>Siempre apagada: no recibe gradiente y deja de aprender.</dd></div>
+  <div><dt>Autograd</dt><dd>La parte de PyTorch que apunta las operaciones y calcula los gradientes.</dd></div>
+  <div><dt>backward()</dt><dd>Rebobina el cálculo y suma cada gradiente en <code>.grad</code>.</dd></div>
+  <div><dt>zero_grad()</dt><dd>Vacía los gradientes antes de cada paso. <em>Sin él: 4, 8, 12…</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
-    <li>Backprop = gradiente que llega × derivada local, de la salida a la entrada.</li>
-    <li>En la red de Shrek: −2 en la salida, \( \delta=(-4,\ 2) \), y un paso baja la pérdida de 1 a 0,098.</li>
-    <li>autograd graba el forward y lo rebobina; los gradientes se suman: <code>zero_grad()</code> en cada paso.</li>
+    <li>Backprop = culpa que llega × derivada local, de la salida a la entrada.</li>
+    <li>En la red de Shrek: −2 en la salida, δ = (−4; 2), y un paso baja la pérdida de 1 a 0,098.</li>
+    <li>Autograd apunta el cálculo y lo rebobina; los gradientes se suman: <code>zero_grad()</code> en cada paso.</li>
   </ul>
 </div>
 
@@ -83,7 +140,7 @@
  "titulo": "¿Lo tienes?",
  "preguntas": [
   {
-   "q": "En la red 2-2-1 del texto, \\( \\delta_1=-4 \\) y la entrada es \\( x_2=2 \\). ¿Cuánto vale \\( \\partial L/\\partial w_{12}=\\delta_1\\,x_2 \\)?",
+   "q": "En la red de Shrek, la culpa que llega a la neurona oculta 1 es δ = −4 y la entrada «comedia» vale 2. ¿Cuál es el gradiente del peso que une «comedia» con esa neurona (δ × entrada)?",
    "opciones": [
     "−8",
     "−2",
@@ -91,29 +148,29 @@
     "−4"
    ],
    "correcta": 0,
-   "porque": "El gradiente de un peso es el \\( \\delta \\) de su neurona por la entrada que multiplica: \\( -4\\cdot2=-8 \\). −4 sería \\( \\partial L/\\partial b_1 \\) (el propio \\( \\delta \\)); −2 y 8 mezclan signos o cifras."
+   "porque": "El gradiente de un peso es la culpa de su neurona por la entrada que multiplica: −4 · 2 = −8. −4 sería el gradiente del sesgo de esa neurona (el propio δ); −2 y 8 mezclan signos o cifras."
   },
   {
-   "q": "Una neurona ReLU tiene \\( z=-2 \\) para un dato concreto. ¿Qué gradiente reciben sus pesos para ese dato?",
+   "q": "Una neurona ReLU tiene una suma de −2 para un usuario concreto. ¿Qué gradiente reciben sus pesos con ese usuario?",
    "opciones": [
     "Uno positivo y pequeño",
     "Uno negativo",
-    "El mismo que si \\( z \\) valiera 2",
-    "Cero: la derivada de ReLU es 0 cuando \\( z<0 \\), y no pasa gradiente"
+    "El mismo que si la suma valiera 2",
+    "Cero: la derivada de ReLU es 0 cuando la suma es negativa, y no pasa culpa"
    ],
    "correcta": 3,
-   "porque": "\\( \\delta=\\partial L/\\partial h\\cdot\\mathbb{1}[z>0] \\) y aquí el indicador vale 0. Es lo que muestra el fragmento 3 (<code>W1.grad</code> con la segunda fila a ceros). Si una neurona está en \\( z<0 \\) para todos los datos, deja de aprender: «neurona muerta»."
+   "porque": "La culpa que llega se multiplica por la derivada de ReLU, que aquí vale 0. Es lo que muestra el <a href=\"laboratorio.html#paso-3\">paso 3 del laboratorio</a>: la fila de esa neurona queda [0, 0]. Si le pasa con todos los datos, la neurona deja de aprender: «neurona muerta»."
   },
   {
    "q": "Olvidas <code>optimizer.zero_grad()</code> en tu bucle de entrenamiento. ¿Qué pasa?",
    "opciones": [
-    "PyTorch lanza un error en el segundo paso",
-    "Los gradientes de cada lote se suman a los anteriores y el entrenamiento va mal, sin dar ningún error",
-    "Nada: <code>backward()</code> sobrescribe <code>.grad</code> cada vez",
+    "PyTorch da un error en el segundo paso",
+    "Los gradientes de cada lote se suman a los anteriores y el entrenamiento va mal, sin ningún error",
+    "Nada: <code>backward()</code> sustituye <code>.grad</code> cada vez",
     "El learning rate se duplica en cada paso"
    ],
    "correcta": 1,
-   "porque": "<code>backward()</code> <strong>suma</strong> el gradiente nuevo al que hubiera en <code>.grad</code> (en el fragmento 3, \\( \\partial(w^2)/\\partial w \\) sale 4, 8, 12). No hay error: simplemente cada paso usa un gradiente que mezcla todos los lotes anteriores."
+   "porque": "<code>backward()</code> <strong>suma</strong> el gradiente nuevo al que hubiera en <code>.grad</code>: con w² y w = 2 sale 4, 8, 12. No hay error: cada paso usa un gradiente que mezcla todos los lotes anteriores."
   }
  ]
 }
@@ -141,18 +198,27 @@
 
 <p>Es un mini recomendador (cifras inventadas para el ejemplo). Entran dos datos de un usuario: \( x_1=1 \) (cuánto le gusta la acción) y \( x_2=2 \) (cuánto le gusta la comedia). Dos neuronas ocultas combinan esos gustos y la salida \( \hat y \) es la nota que le predice a <em>Shrek</em>. La nota real que puso fue \( y=2 \).</p>
 
-<pre class="ascii">
-  entrada      capa oculta (ReLU)        salida (lineal)
-
-   x1 = 1 ──┬──▶ ( z1 = w11 x1 + w12 x2 + b1 ) ──▶ h1 ──┐
-            │                                           ├──▶ ŷ = v1 h1 + v2 h2 + c ──▶ L = (ŷ − y)²
-   x2 = 2 ──┴──▶ ( z2 = w21 x1 + w22 x2 + b2 ) ──▶ h2 ──┘
-
-   pesos:  W1 = [[ 1, 0.5], [−1, 1]]   b = [−1, 0.5]   v = [2, −1]   c = 0.5      nota real y = 2
-
-   x1 = gusto por la acción · x2 = gusto por la comedia
-   ŷ = nota que la red predice para Shrek · L = lo que se equivoca (al cuadrado)
-</pre>
+<figure class="figura">
+  <svg viewBox="0 0 480 250" role="img" aria-label="Red 2-2-1: las entradas x1 = 1 y x2 = 2 van a las dos neuronas ocultas con ReLU, h1 y h2, que van a la salida ŷ; la pérdida es L = (ŷ − y)².">
+    <g font-size="20" text-anchor="middle" class="mono">
+      <line x1="70" y1="60" x2="210" y2="60" class="stroke"/>
+      <line x1="70" y1="60" x2="210" y2="170" class="stroke"/>
+      <line x1="70" y1="170" x2="210" y2="60" class="stroke"/>
+      <line x1="70" y1="170" x2="210" y2="170" class="stroke"/>
+      <line x1="270" y1="60" x2="380" y2="115" class="stroke"/>
+      <line x1="270" y1="170" x2="380" y2="115" class="stroke"/>
+      <rect x="10" y="38" width="80" height="44" class="fill-a"/><text x="50" y="67">x1=1</text>
+      <rect x="10" y="148" width="80" height="44" class="fill-a"/><text x="50" y="177">x2=2</text>
+      <rect x="200" y="38" width="80" height="44" class="fill-b"/><text x="240" y="67">h1</text>
+      <rect x="200" y="148" width="80" height="44" class="fill-b"/><text x="240" y="177">h2</text>
+      <rect x="370" y="93" width="100" height="44" class="fill-d"/><text x="420" y="122">ŷ</text>
+      <text x="50" y="225" class="muted">gustos</text>
+      <text x="240" y="225" class="muted">ReLU</text>
+      <text x="420" y="225" class="muted">L=(ŷ−y)²</text>
+    </g>
+  </svg>
+  <figcaption>Pesos: W1 = [[1; 0,5], [−1; 1]], b = (−1; 0,5), v = (2; −1), c = 0,5. Nota real y = 2. x1 = gusto por la acción, x2 = gusto por la comedia, ŷ = nota que predice para Shrek, L = lo que se equivoca, al cuadrado.</figcaption>
+</figure>
 
 <p><strong>Paso 1 · hacia delante</strong> (se calcula y se <em>guarda</em> todo lo intermedio):</p>
 <ul>
@@ -203,9 +269,9 @@
   <p>El gradiente de una capa depende del de <strong>todas las capas que tiene por delante</strong> (cada una añade un factor a la multiplicación). Si esos factores son sistemáticamente menores que 1, el gradiente que llega a las primeras capas es minúsculo; si son mayores que 1, explota. Es el tema de la sección «Gradientes que se desvanecen».</p>
 </div>
 
-<p>En una red con capas de matrices, lo mismo se escribe con vectores: el \( \delta \) de una capa se obtiene del de la siguiente con \( \delta_l=(W_{l+1}^{\top}\delta_{l+1})\odot f'(z_l) \) y el gradiente de sus pesos es \( \partial L/\partial W_l=\delta_l\,h_{l-1}^{\top} \) (el <code>torch.outer</code> del fragmento 2). \( \odot \) significa multiplicar elemento a elemento. Fíjate en que \( \delta_{l+1} \) se multiplica por \( W_{l+1}^{\top} \): <strong>cada capa multiplica el gradiente por sus pesos y por la derivada de su activación</strong>.</p>
+<p>En una red con capas de matrices, lo mismo se escribe con vectores: el \( \delta \) de una capa se obtiene del de la siguiente con \( \delta_l=(W_{l+1}^{\top}\delta_{l+1})\odot f'(z_l) \) y el gradiente de sus pesos es \( \partial L/\partial W_l=\delta_l\,h_{l-1}^{\top} \) (el <code>np.outer</code> del <a href="laboratorio.html#paso-3">paso 3 del laboratorio</a>). \( \odot \) significa multiplicar elemento a elemento. Fíjate en que \( \delta_{l+1} \) se multiplica por \( W_{l+1}^{\top} \): <strong>cada capa multiplica el gradiente por sus pesos y por la derivada de su activación</strong>.</p>
 
-<p>El <a href="#frag-2">fragmento 2</a> calcula esta misma red con <code>loss.backward()</code>, a mano con las fórmulas y con una derivada numérica (diferencias centrales), y comprueba que las tres coinciden.</p>
+<p>El <a href="laboratorio.html#paso-3">paso 3 del laboratorio</a> calcula esta misma red a mano con las fórmulas y con una derivada numérica (diferencias centrales), y el <a href="laboratorio.html#paso-10">paso 10</a> la repite con <code>loss.backward()</code>: las tres coinciden.</p>
 
 <h2 id="autograd">Cómo lo hace PyTorch: el grafo de autograd</h2>
 
@@ -218,13 +284,13 @@
   <p>Es como grabar el «cómo se hizo» (el <em>making of</em>) mientras ruedas una película, apuntando cada escena («rodé esto», «monté aquello»). Cuando el público odia el final, rebobinas la grabación hacia atrás y cada escena te dice cuánto influyó. Si no grabaste (<code>torch.no_grad()</code>), no puedes rebobinar, pero tampoco gastas memoria.</p>
 </div>
 
-<p>El <a href="#frag-3">fragmento 3</a> imprime ese grafo para la red 2-2-1: <code>PowBackward0</code> (la pérdida) ← <code>SubBackward0</code> ← <code>DotBackward0</code> ← <code>ReluBackward0</code> ← <code>MvBackward0</code>, con los <code>AccumulateGrad</code> en las hojas (los pesos), que es donde acaban los gradientes. Lo mismo, sin los nombres, es lo que viste con <code>tf.GradientTape</code> en el <a href="../../curso-3/modulo-5/leccion-5.html#gradientes">Curso 3</a>.</p>
+<p>El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> imprime ese grafo para la red 2-2-1: <code>PowBackward0</code> (la pérdida) ← <code>SubBackward0</code> ← <code>DotBackward0</code> ← <code>ReluBackward0</code> ← <code>MvBackward0</code>, con los <code>AccumulateGrad</code> en las hojas (los pesos), que es donde acaban los gradientes. Lo mismo, sin los nombres, es lo que viste con <code>tf.GradientTape</code> en el <a href="../../curso-3/modulo-5/leccion-5.html#gradientes">Curso 3</a>.</p>
 
 <h3>Tres detalles que importan al entrenar</h3>
 
 <ul>
-  <li><strong>Los gradientes se acumulan.</strong> <code>backward()</code> <em>suma</em> el nuevo gradiente a lo que ya hubiera en <code>.grad</code>. Por eso el bucle de entrenamiento empieza cada paso con <code>optimizer.zero_grad()</code>: sin él, cada paso usaría el gradiente de todos los lotes anteriores sumados. En el fragmento 3, \( \partial(w^2)/\partial w=4 \) sale 4, 8, 12 si no lo pones a cero.</li>
-  <li><strong>La neurona muerta.</strong> Si \( z<0 \) la derivada de ReLU es 0 y no pasa ningún gradiente: ni a los pesos de esa neurona ni a lo que hay detrás de ella. Con \( z_2=-2 \), el fragmento 3 da <code>W1.grad = [[2, 4], [0, 0]]</code>: la segunda fila (la neurona 2) no aprende nada para este dato. Si una neurona queda en \( z<0 \) para <em>todos</em> los datos, está muerta para siempre.</li>
+  <li><strong>Los gradientes se acumulan.</strong> <code>backward()</code> <em>suma</em> el nuevo gradiente a lo que ya hubiera en <code>.grad</code>. Por eso el bucle de entrenamiento empieza cada paso con <code>optimizer.zero_grad()</code>: sin él, cada paso usaría el gradiente de todos los lotes anteriores sumados. En el paso 10 del laboratorio, \( \partial(w^2)/\partial w=4 \) sale 4, 8, 12 si no lo pones a cero.</li>
+  <li><strong>La neurona muerta.</strong> Si \( z<0 \) la derivada de ReLU es 0 y no pasa ningún gradiente: ni a los pesos de esa neurona ni a lo que hay detrás de ella. Con \( z_2=-2 \), el <a href="laboratorio.html#paso-3">paso 3 del laboratorio</a> da <code>W1.grad = [[2, 4], [0, 0]]</code>: la segunda fila (la neurona 2) no aprende nada para este dato. Si una neurona queda en \( z<0 \) para <em>todos</em> los datos, está muerta para siempre.</li>
   <li><strong>Evaluar sin grafo.</strong> Para medir (no entrenar) se usa <code>with torch.no_grad():</code>, que no construye el grafo y ahorra memoria.</li>
 </ul>
 
@@ -235,184 +301,12 @@
   </div>
 </details>
 
-
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-2">
-  <header>
-    <h3>2 · Backpropagation a mano frente a autograd (red 2-2-1)</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Calcular los gradientes de la red 2-2-1 del texto con la regla de la cadena, a mano en código, y comprobar que coinciden con los de <code>loss.backward()</code> y con una derivada numérica.</p>
-  </header>
-  <pre class="code"><code>import torch
-
-# La red 2-2-1 del texto: 2 entradas, 2 neuronas ocultas con ReLU, 1 salida lineal
-x = torch.tensor([1.0, 2.0])
-y = torch.tensor(2.0)
-W1 = torch.tensor([[1.0, 0.5], [-1.0, 1.0]], requires_grad=True)
-b1 = torch.tensor([-1.0, 0.5], requires_grad=True)
-v = torch.tensor([2.0, -1.0], requires_grad=True)
-c = torch.tensor(0.5, requires_grad=True)
-
-z1 = W1 @ x + b1
-h = torch.relu(z1)
-y_hat = v @ h + c
-loss = (y_hat - y) ** 2
-print("z1 =", z1.tolist(), " h =", h.tolist())
-print("y_hat =", y_hat.item(), " loss =", loss.item())
-
-# 1) Gradientes con autograd
-loss.backward()
-print("autograd  v.grad  =", v.grad.tolist(), " c.grad =", c.grad.item())
-print("autograd  W1.grad =", W1.grad.tolist(), " b1.grad =", b1.grad.tolist())
-
-# 2) Los mismos gradientes con la regla de la cadena, a mano
-with torch.no_grad():
-    d_yhat = 2 * (y_hat - y)          # dL/dy_hat
-    g_v = d_yhat * h                  # dL/dv
-    g_c = d_yhat                      # dL/dc
-    d_h = d_yhat * v                  # dL/dh
-    d_z1 = d_h * (z1 &gt; 0).float()     # dL/dz1: la derivada de ReLU es 1 o 0
-    g_W1 = torch.outer(d_z1, x)       # dL/dW1
-    g_b1 = d_z1                       # dL/db1
-    print("a mano    d_yhat =", d_yhat.item(), " d_h =", d_h.tolist(), " d_z1 =", d_z1.tolist())
-    ok = (torch.allclose(g_v, v.grad) and torch.allclose(g_c, c.grad)
-          and torch.allclose(g_W1, W1.grad) and torch.allclose(g_b1, b1.grad))
-    print("¿coinciden a mano y autograd?", ok)
-
-
-# 3) Un tercer testigo: derivada numérica de un peso (diferencias centrales, en doble precisión)
-def perdida_con(delta):
-    W = W1.detach().double().clone()
-    W[0, 0] += delta
-    h_ = torch.relu(W @ x.double() + b1.detach().double())
-    return ((v.detach().double() @ h_ + c.detach().double() - y.double()) ** 2).item()
-
-
-eps = 1e-6
-numerica = (perdida_con(eps) - perdida_con(-eps)) / (2 * eps)
-print("dL/dW1[0,0]: numérica =", round(numerica, 6), " autograd =", W1.grad[0, 0].item())</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>Importamos <code>torch</code>.</td></tr>
-        <tr data-lines="3-5"><td><code># La red 2-2-1 del texto: 2 entradas, 2 neuronas ocultas con ReLU, 1 salida lineal …</code></td><td>Los datos del ejemplo: entrada <code>x = (1, 2)</code> y valor real <code>y = 2</code>. Son tensores sin <code>requires_grad</code> porque no los vamos a entrenar.</td></tr>
-        <tr data-lines="6-7"><td><code>W1 = torch.tensor([[1.0, 0.5], [-1.0, 1.0]], requires_grad=True) …</code></td><td>Capa oculta: <code>W1</code> (2×2, una fila por neurona) y <code>b1</code>. Con <code>requires_grad=True</code> pedimos a PyTorch que apunte las operaciones donde intervienen, para poder derivar después.</td></tr>
-        <tr data-lines="8-9"><td><code>v = torch.tensor([2.0, -1.0], requires_grad=True) …</code></td><td>Capa de salida: pesos <code>v</code> y sesgo <code>c</code>, también entrenables.</td></tr>
-        <tr data-lines="11-12"><td><code>z1 = W1 @ x + b1 …</code></td><td>Pasada hacia delante de la capa oculta: <code>z1 = W1 @ x + b1</code> (<code>@</code> es el producto matriz-vector) y <code>h = relu(z1)</code>.</td></tr>
-        <tr data-lines="13-14"><td><code>y_hat = v @ h + c …</code></td><td>Salida lineal <code>y_hat = v @ h + c</code> y pérdida cuadrática <code>(y_hat - y) ** 2</code>.</td></tr>
-        <tr data-lines="15-16"><td><code>print("z1 =", z1.tolist(), " h =", h.tolist()) …</code></td><td>Imprime los números intermedios; deben coincidir con los del texto (<code>z1 = [1, 1.5]</code>, <code>y_hat = 1</code>, pérdida 1).</td></tr>
-        <tr data-lines="18-19"><td><code># 1) Gradientes con autograd …</code></td><td><code>loss.backward()</code> recorre el grafo hacia atrás aplicando la regla de la cadena y deja los gradientes en el atributo <code>.grad</code> de cada tensor con <code>requires_grad</code>.</td></tr>
-        <tr data-lines="20-21"><td><code>print("autograd  v.grad  =", v.grad.tolist(), " c.grad =", c.grad.item()) …</code></td><td>Imprime los gradientes calculados por autograd: <code>v.grad</code>, <code>c.grad</code>, <code>W1.grad</code>, <code>b1.grad</code>.</td></tr>
-        <tr data-lines="23-24"><td><code># 2) Los mismos gradientes con la regla de la cadena, a mano …</code></td><td><code>torch.no_grad()</code>: a partir de aquí hacemos cuentas normales, sin que PyTorch apunte nada para derivar.</td></tr>
-        <tr data-lines="25"><td><code>d_yhat = 2 * (y_hat - y)          # dL/dy_hat</code></td><td>\(\partial L/\partial \hat y = 2(\hat y - y)\): la derivada de un cuadrado.</td></tr>
-        <tr data-lines="26-27"><td><code>g_v = d_yhat * h                  # dL/dv …</code></td><td>Capa de salida: \(\partial L/\partial v_j = \partial L/\partial\hat y\cdot h_j\) (el gradiente que llega por la salida, multiplicado por lo que entró) y \(\partial L/\partial c=\partial L/\partial\hat y\) (la derivada de una suma es 1).</td></tr>
-        <tr data-lines="28"><td><code>d_h = d_yhat * v                  # dL/dh</code></td><td>Retroceder una capa: \(\partial L/\partial h_j = \partial L/\partial\hat y\cdot v_j\).</td></tr>
-        <tr data-lines="29"><td><code>d_z1 = d_h * (z1 &gt; 0).float()     # dL/dz1: la derivada de ReLU es 1 o 0</code></td><td>Cruzar la ReLU: se multiplica por su derivada, que vale 1 donde <code>z1 &gt; 0</code> y 0 donde no. <code>(z1 &gt; 0).float()</code> convierte los booleanos en 1.0 y 0.0.</td></tr>
-        <tr data-lines="30-31"><td><code>g_W1 = torch.outer(d_z1, x)       # dL/dW1 …</code></td><td>Capa oculta: <code>torch.outer(d_z1, x)</code> (producto exterior) da \(\partial L/\partial w_{jk}=\delta_j x_k\) para todos los pesos a la vez; el gradiente del sesgo es el propio \(\delta\).</td></tr>
-        <tr data-lines="32"><td><code>print("a mano    d_yhat =", d_yhat.item(), " d_h =", d_h.tolist(), " d_z1 =", d_z1.tolist())</code></td><td>Imprime los números del camino hacia atrás (<code>d_yhat</code>, <code>d_h</code>, <code>d_z1</code>), los mismos del cálculo escrito en el texto.</td></tr>
-        <tr data-lines="33-35"><td><code>ok = (torch.allclose(g_v, v.grad) and torch.allclose(g_c, c.grad) …</code></td><td><code>torch.allclose</code> comprueba que dos tensores son iguales salvo errores de redondeo; las cuatro comparaciones se encadenan con <code>and</code>.</td></tr>
-        <tr data-lines="38-44"><td><code># 3) Un tercer testigo: derivada numérica de un peso (diferencias centrales, en doble precisión) …</code></td><td>Tercer testigo: <code>perdida_con(delta)</code> calcula la pérdida entera sumando <code>delta</code> al peso <code>W1[0, 0]</code>. Se pasa a doble precisión (<code>.double()</code>) para que la resta de dos pérdidas casi iguales no pierda cifras, y <code>detach()</code> corta la conexión con el grafo.</td></tr>
-        <tr data-lines="46-47"><td><code>eps = 1e-6 …</code></td><td>Derivada numérica por diferencias centrales: \((L(w+\varepsilon)-L(w-\varepsilon))/(2\varepsilon)\) con \(\varepsilon=10^{-6}\). No usa la regla de la cadena: sirve de comprobación independiente.</td></tr>
-        <tr data-lines="48"><td><code>print("dL/dW1[0,0]: numérica =", round(numerica, 6), " autograd =", W1.grad[0, 0].item())</code></td><td>Imprime la derivada numérica junto a la de autograd.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>z1 = [1.0, 1.5]  h = [1.0, 1.5]
-y_hat = 1.0  loss = 1.0
-autograd  v.grad  = [-2.0, -3.0]  c.grad = -2.0
-autograd  W1.grad = [[-4.0, -8.0], [2.0, 4.0]]  b1.grad = [-4.0, 2.0]
-a mano    d_yhat = -2.0  d_h = [-4.0, 2.0]  d_z1 = [-4.0, 2.0]
-¿coinciden a mano y autograd? True
-dL/dW1[0,0]: numérica = -4.0  autograd = -4.0</pre>
-    <p>Primera línea: \(z_1=(1,1.5)\), \(\hat y=1\), pérdida \((1-2)^2=1\). Autograd da \(\partial L/\partial v=(-2,-3)\), \(\partial L/\partial c=-2\), \(\partial L/\partial W_1=\begin{pmatrix}-4&-8\\2&4\end{pmatrix}\) y \(\partial L/\partial b_1=(-4,2)\): exactamente los números que calculamos a mano en la sección de backpropagation. <code>True</code> confirma que la cuenta a mano y autograd coinciden, y la derivada numérica de \(w_{11}\) (−4.0) es el tercer testigo.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-3">
-  <header>
-    <h3>3 · El grafo de autograd, la neurona muerta y la acumulación de gradientes</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Ver el grafo que PyTorch construye al hacer el forward, comprobar que una neurona con ReLU en la zona plana no recibe gradiente y entender por qué hay que llamar a <code>zero_grad()</code>.</p>
-  </header>
-  <pre class="code"><code>import torch
-
-# 1) El grafo que PyTorch construye durante el forward
-x = torch.tensor([1.0, 2.0])
-W1 = torch.tensor([[1.0, 0.5], [-1.0, 1.0]], requires_grad=True)
-v = torch.tensor([2.0, -1.0], requires_grad=True)
-loss = ((v @ torch.relu(W1 @ x) - 2.0) ** 2)
-
-
-def cadena(fn, nivel=0):
-    print("  " * nivel + fn.name())
-    for siguiente, _ in fn.next_functions:
-        if siguiente is not None:
-            cadena(siguiente, nivel + 1)
-
-
-cadena(loss.grad_fn)
-
-# 2) Neurona muerta: con z &lt; 0 la ReLU corta el gradiente de su fila de pesos
-b1 = torch.tensor([-1.0, -3.0], requires_grad=True)     # la segunda neurona queda en z = -2
-W1.grad = None
-h = torch.relu(W1 @ x + b1)
-((v @ h + 0.5 - 2.0) ** 2).backward()
-print("z1 =", (W1 @ x + b1).tolist(), " h =", h.tolist())
-print("W1.grad =", W1.grad.tolist(), " b1.grad =", b1.grad.tolist())
-
-# 3) Los gradientes se acumulan: por eso existe zero_grad()
-w = torch.tensor(2.0, requires_grad=True)
-for i in range(3):
-    (w ** 2).backward()
-    print("tras el backward", i + 1, "-&gt; w.grad =", w.grad.item())
-w.grad.zero_()
-(w ** 2).backward()
-print("tras zero_() y otro backward -&gt; w.grad =", w.grad.item())</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>Importamos <code>torch</code>.</td></tr>
-        <tr data-lines="3-6"><td><code># 1) El grafo que PyTorch construye durante el forward …</code></td><td>Los mismos datos y pesos del fragmento anterior (<code>x</code>, <code>W1</code>, <code>v</code>), con gradiente activado en los pesos.</td></tr>
-        <tr data-lines="7"><td><code>loss = ((v @ torch.relu(W1 @ x) - 2.0) ** 2)</code></td><td>Calcula la pérdida de una sola vez: \((v\cdot \mathrm{relu}(W_1x)-2)^2\). Al hacerlo, cada operación deja una nota en el grafo.</td></tr>
-        <tr data-lines="10-14"><td><code>def cadena(fn, nivel=0): …</code></td><td><code>cadena</code> recorre el grafo hacia atrás: imprime el nombre de cada nodo (<code>fn.name()</code>) con sangría según su profundidad y baja por <code>fn.next_functions</code> (los nodos que alimentan a éste), saltando los vacíos (<code>None</code>).</td></tr>
-        <tr data-lines="17"><td><code>cadena(loss.grad_fn)</code></td><td>Empieza por <code>loss.grad_fn</code>, el nodo que produjo la pérdida: el último paso del forward.</td></tr>
-        <tr data-lines="19-20"><td><code># 2) Neurona muerta: con z &lt; 0 la ReLU corta el gradiente de su fila de pesos …</code></td><td>Nuevo sesgo <code>b1</code> con segundo valor muy negativo: la segunda neurona tendrá \(z=-1\cdot1+1\cdot2-3=-2\), por debajo de cero.</td></tr>
-        <tr data-lines="21"><td><code>W1.grad = None</code></td><td><code>W1.grad = None</code> borra los gradientes anteriores de <code>W1</code>.</td></tr>
-        <tr data-lines="22-23"><td><code>h = torch.relu(W1 @ x + b1) …</code></td><td>Forward con los nuevos sesgos y <code>backward()</code> en la misma línea; el 0.5 y el −2.0 de la pérdida son <code>c</code> e <code>y</code> del ejemplo.</td></tr>
-        <tr data-lines="24-25"><td><code>print("z1 =", (W1 @ x + b1).tolist(), " h =", h.tolist()) …</code></td><td>Imprime <code>z1</code>, <code>h</code> y los gradientes: la segunda fila de <code>W1.grad</code> y el segundo valor de <code>b1.grad</code> saldrán 0.</td></tr>
-        <tr data-lines="27-28"><td><code># 3) Los gradientes se acumulan: por eso existe zero_grad() …</code></td><td>Un peso suelto <code>w = 2</code> para ver cómo se acumulan los gradientes.</td></tr>
-        <tr data-lines="29-31"><td><code>for i in range(3): …</code></td><td>Tres veces seguidas: calcula \(w^2\), llama a <code>backward()</code> e imprime <code>w.grad</code>. La derivada de \(w^2\) en 2 es 4, pero PyTorch <strong>suma</strong> cada nuevo gradiente al anterior.</td></tr>
-        <tr data-lines="32-34"><td><code>w.grad.zero_() …</code></td><td><code>w.grad.zero_()</code> pone el gradiente a cero (el guion bajo final significa «modifica en el sitio»); un nuevo <code>backward()</code> vuelve a dar 4.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>PowBackward0
-  SubBackward0
-    DotBackward0
-      torch::autograd::AccumulateGrad
-      ReluBackward0
-        MvBackward0
-          torch::autograd::AccumulateGrad
-z1 = [1.0, -2.0]  h = [1.0, 0.0]
-W1.grad = [[2.0, 4.0], [0.0, 0.0]]  b1.grad = [2.0, 0.0]
-tras el backward 1 -&gt; w.grad = 4.0
-tras el backward 2 -&gt; w.grad = 8.0
-tras el backward 3 -&gt; w.grad = 12.0
-tras zero_() y otro backward -&gt; w.grad = 4.0</pre>
-    <p>El grafo se lee de arriba abajo: <code>PowBackward0</code> (el cuadrado) ← <code>SubBackward0</code> (la resta) ← <code>DotBackward0</code> (el producto <code>v @ h</code>), que se alimenta de <code>AccumulateGrad</code> (el peso <code>v</code>) y de <code>ReluBackward0</code> ← <code>MvBackward0</code> (<code>W1 @ x</code>) ← <code>AccumulateGrad</code> (<code>W1</code>). Con \(z=(1,-2)\), \(h=(1,0)\): la segunda neurona está «muerta» y su fila de <code>W1.grad</code> y su <code>b1.grad</code> valen 0. Y el gradiente de \(w^2\) sale 4, 8, 12 si no lo pones a cero: <strong>se acumula</strong>.</p>
-  </div>
-</article>
+<a class="lab-card" href="laboratorio.html#paso-3"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Pasos 3 y 10 · La red de Shrek hacia delante y hacia atrás con NumPy, la neurona muerta y, en Colab, lo mismo con loss.backward() y el grafo de autograd. El paso 3 se ejecuta en tu navegador con ▶; el 10, ábrelo en Colab.</span></span></a>
 </section>
-
 
 </div>
 </main>
