@@ -245,7 +245,7 @@ window.CURRICULUM = {
             {"n": 6, "slug": "leccion-6", "title": "En un grafo funcional todo se suma: gradientes compartidos y pérdidas de varias salidas", "blurb": "Una capa compartida cuenta una vez y recibe la suma de dos gradientes; con dos salidas se minimiza la suma ponderada de pérdidas.", "min": 4},
             {"n": 7, "slug": "leccion-7", "title": "Subclassing: el modelo es un programa, y training cambia lo que hace", "blurb": "Capas en __init__, cálculo en call; el modelo «sin construir»; Dropout reescala ×2 y BatchNorm cambia el lote por las medias móviles.", "min": 4},
             {"n": 8, "slug": "leccion-8", "title": "Una capa propia crea sus pesos al ver los datos y se guarda como receta", "blurb": "__init__, build, call y get_config; .keras = receta + pesos; registrar la clase o custom_objects; Lambda y safe_mode; el proyecto de las dos lunas.", "min": 4},
-            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: de un tensor a tu propio modelo guardado", "blurb": "Todo el código del módulo en un ejemplo completo, línea a línea: tensores, broadcasting, GradientTape, tf.function, las tres APIs de Keras, dos entradas y dos salidas, subclassing, capas propias y guardar y cargar modelos.", "min": 103}
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿Comedia o thriller? De un tensor a tu propio modelo guardado", "blurb": "Un cuaderno con 800 películas en dos lunas: tensores, broadcasting, derivadas y un bucle de entrenamiento a mano con NumPy, y luego GradientTape, tf.function, las tres APIs de Keras, una capa propia y guardar el modelo. Los pasos 1 a 4 se ejecutan en tu navegador; los de TensorFlow, en Colab.", "min": 60}
           ]
         },
         {

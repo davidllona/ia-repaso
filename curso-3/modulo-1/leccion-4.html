@@ -186,7 +186,7 @@
   <li><strong>Caché por firma.</strong> El grafo se guarda para una «firma»: el <em>tipo y la forma</em> de los tensores recibidos y el <em>valor</em> de los argumentos que no son tensores (un <code>int</code> de Python, por ejemplo). Si llamas con otra firma, hay que <strong>trazar otra vez</strong> y guardar otro grafo.</li>
 </ol>
 
-<p>El <a href="laboratorio.html#frag-8">fragmento 8</a> lo hace visible con un <code>print</code> dentro de la función. Estas son las llamadas, tal como salen:</p>
+<p>El <a href="laboratorio.html#paso-6">paso 6 del laboratorio</a> lo hace visible con un <code>print</code> dentro de la función. Estas son las llamadas, tal como salen:</p>
 <table>
   <thead><tr><th>Llamada</th><th>Firma</th><th>¿Traza?</th><th>Trazados hasta ahora</th></tr></thead>
   <tbody>
@@ -206,21 +206,21 @@
 </div>
 
 <h3><code>print</code> frente a <code>tf.print</code></h3>
-<p>Como el código Python solo se ejecuta al trazar, <strong>un <code>print</code> de Python dentro de una <code>tf.function</code> solo sale cuando se traza</strong>. En cambio <code>tf.print</code> es una operación de TensorFlow más: forma parte del grafo y sale <strong>en cada ejecución</strong>. Lo ves en la segunda mitad del fragmento 8: <code>cuadrado(2.0)</code> imprime el <code>print</code> de Python y el <code>tf.print</code>; <code>cuadrado(3.0)</code> reutiliza el grafo y solo imprime el <code>tf.print</code>.</p>
+<p>Como el código Python solo se ejecuta al trazar, <strong>un <code>print</code> de Python dentro de una <code>tf.function</code> solo sale cuando se traza</strong>. En cambio <code>tf.print</code> es una operación de TensorFlow más: forma parte del grafo y sale <strong>en cada ejecución</strong>. Si una función lleva los dos, <code>cuadrado(2.0)</code> imprime el <code>print</code> de Python y el <code>tf.print</code>; <code>cuadrado(3.0)</code> reutiliza el grafo y solo imprime el <code>tf.print</code>.</p>
 
 <div class="callout ojo">
   <span class="lbl">Ojo · el <code>print</code> «que desaparece» en <code>fit</code></span>
-  <p>Keras envuelve el paso de entrenamiento en una <code>tf.function</code>, así que un <code>print</code> dentro del método <code>call</code> de tu modelo se comporta como acabamos de ver. En el <a href="laboratorio.html#frag-10">fragmento 10</a> hay 12 pasos de entrenamiento (3 épocas × 4 lotes) y el <code>print</code> aparece <strong>solo 3 veces</strong>, no 12; el número exacto depende de la versión, pero nunca será «uno por lote». En cambio, una llamada directa al modelo con datos (<code>modelo(x)</code>) se ejecuta con la ejecución inmediata: dos llamadas, dos <code>print</code>. <strong>Para depurar valores dentro de un modelo usa <code>tf.print</code> (o <code>keras.ops</code> y un <code>callback</code>)</strong>, no <code>print</code>.</p>
+  <p>Keras envuelve el paso de entrenamiento en una <code>tf.function</code>, así que un <code>print</code> dentro del método <code>call</code> de tu modelo se comporta como acabamos de ver. Con 12 pasos de entrenamiento (3 épocas × 4 lotes), el <code>print</code> aparece <strong>solo 3 veces</strong>, no 12; el número exacto depende de la versión, pero nunca será «uno por lote». En cambio, una llamada directa al modelo con datos (<code>modelo(x)</code>) se ejecuta con la ejecución inmediata: dos llamadas, dos <code>print</code>. <strong>Para depurar valores dentro de un modelo usa <code>tf.print</code> (o <code>keras.ops</code> y un <code>callback</code>)</strong>, no <code>print</code>.</p>
 </div>
 
 <h3>AutoGraph: tus <code>if</code> y <code>for</code> dentro del grafo</h3>
-<p>Un grafo no puede «ejecutar Python», así que ¿qué pasa con un <code>if x &gt; 0:</code> cuando <code>x</code> es un tensor simbólico y no se sabe si será positivo? <strong>AutoGraph</strong> (se activa solo con <code>tf.function</code>) reescribe esos <code>if</code>, <code>while</code> y <code>for</code> a sus equivalentes de TensorFlow (<code>tf.cond</code>, <code>tf.while_loop</code>) <em>cuando la condición depende de un tensor</em>. En el <a href="laboratorio.html#frag-9">fragmento 9</a>:</p>
+<p>Un grafo no puede «ejecutar Python», así que ¿qué pasa con un <code>if x &gt; 0:</code> cuando <code>x</code> es un tensor simbólico y no se sabe si será positivo? <strong>AutoGraph</strong> (se activa solo con <code>tf.function</code>) reescribe esos <code>if</code>, <code>while</code> y <code>for</code> a sus equivalentes de TensorFlow (<code>tf.cond</code>, <code>tf.while_loop</code>) <em>cuando la condición depende de un tensor</em>. Por ejemplo:</p>
 <ul>
   <li>La función <code>signo</code> tiene un <code>if x &gt; 0</code> con <code>x</code> tensor y funciona: <code>signo(2.0)</code> da «positivo» y <code>signo(-2.0)</code> «no positivo» (con el mismo grafo, sin reescribir nada).</li>
   <li><code>for i in tf.range(n)</code> (con <code>tf.range</code>, no <code>range</code>) se convierte en un bucle <strong>dentro</strong> del grafo: <code>suma_hasta(5)</code> da 10 (0+1+2+3+4) y <code>suma_hasta(100)</code> da 4950, y solo hubo <strong>un trazado</strong> para los dos.</li>
   <li><code>input_signature=[tf.TensorSpec(shape=(None,), dtype=tf.float32)]</code> declara de antemano qué entradas acepta («vectores de <code>float32</code> de cualquier longitud»): se traza una sola vez y un tensor <code>int32</code> da <code>TypeError</code>.</li>
 </ul>
-<p>Y la razón de ser de todo esto, la velocidad: el fragmento mide una función que hace 100 pequeñas operaciones. El resultado es idéntico en modo inmediato y en grafo (1,0201029), pero <strong>el grafo es más de 3 veces más rápido</strong> (el fragmento lo comprueba con una comparación que sale <code>True</code>; no pegamos milisegundos porque cambian de un ordenador a otro).</p>
+<p>Y la razón de ser de todo esto, la velocidad: con una función que hace 100 pequeñas operaciones, el resultado es idéntico en modo inmediato y en grafo (1,0201029), pero <strong>el grafo es más de 3 veces más rápido</strong> (no damos milisegundos porque cambian de un ordenador a otro).</p>
 
 <div class="callout regla">
   <span class="lbl">Regla fácil</span>
@@ -232,8 +232,8 @@
 <section class="ir-lab">
 <h2 class="sin-num">Código</h2>
 <a class="lab-card" href="laboratorio.html#paso-6"><span class="lc-ico" aria-hidden="true">🧪</span>
-  <span><strong>Ver el código de esta lección en el Laboratorio</strong>
-  <span>Paso 6 · tf.function: trazados, print y tf.print. AutoGraph e input_signature, en «Más código» (fragmento 9).</span></span></a>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 6 · tf.function: seis llamadas y cuatro trazados, el print que desaparece e input_signature. Ábrelo en Colab para ejecutarlo.</span></span></a>
 </section>
 
 </div>
