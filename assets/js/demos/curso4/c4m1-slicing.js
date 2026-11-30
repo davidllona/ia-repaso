@@ -50,16 +50,16 @@ Lab.register("curso4/c4m1-slicing", function (root, api) {
     var pr = pick(0, R), pc = pick(1, Cn), pad = 10;
     var cs = Math.min(46, (w - 2 * pad - 24) / Cn, (h - 36) / R), ox = (w - Cn * cs) / 2 + 8, oy = 16, r, c;
     var rs = {}, cc = {}; pr.idx.forEach(function (k) { rs[k] = 1; }); pc.idx.forEach(function (k) { cc[k] = 1; });
-    for (c = 0; c < Cn; c++) D.text(ctx, String(c), ox + c * cs + cs / 2, oy - 4, { align: "center", size: 9.5, mono: true, color: C.muted });
+    for (c = 0; c < Cn; c++) D.text(ctx, String(c), ox + c * cs + cs / 2, oy - 4, { align: "center", size: 11, mono: true, color: C.muted });
     for (r = 0; r < R; r++) {
-      D.text(ctx, String(r), ox - 8, oy + r * cs + cs / 2 + 3, { align: "right", size: 9.5, mono: true, color: C.muted });
+      D.text(ctx, String(r), ox - 8, oy + r * cs + cs / 2 + 3, { align: "right", size: 11, mono: true, color: C.muted });
       for (c = 0; c < Cn; c++) {
         var sel = rs[r] && cc[c];
         D.rect(ctx, ox + c * cs, oy + r * cs, cs, cs, sel ? C.terracotaWash : C.surface, sel ? C.terracota : C.line, sel ? 2.2 : 1);
-        D.text(ctx, String(A[r][c]), ox + c * cs + cs / 2, oy + r * cs + cs / 2 + 4, { align: "center", size: cs < 28 ? 10 : 12.5, mono: true, color: sel ? C.terracotaInk : C.muted, weight: sel ? 700 : 400 });
+        D.text(ctx, String(A[r][c]), ox + c * cs + cs / 2, oy + r * cs + cs / 2 + 4, { align: "center", size: cs < 28 ? 11 : 12.5, mono: true, color: sel ? C.terracotaInk : C.muted, weight: sel ? 700 : 400 });
       }
     }
-    D.text(ctx, "filas = usuarios · columnas = películas", w / 2 + 8, h - 5, { align: "center", size: 10, color: C.muted });
+    D.text(ctx, "filas = usuarios · columnas = películas", w / 2 + 8, h - 5, { align: "center", size: 11, color: C.muted });
   }
   function update() {
     var pr = pick(0, R), pc = pick(1, Cn), vals = [], shape = [];

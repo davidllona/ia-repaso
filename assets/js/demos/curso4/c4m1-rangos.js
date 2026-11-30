@@ -38,7 +38,7 @@ Lab.register("curso4/c4m1-rangos", function (root, api) {
         var p = cellRect(L, b, i, j), isSel = st.sel && st.sel[0] === b && st.sel[1] === i && st.sel[2] === j;
         D.rect(ctx, p[0], p[1], L.cs, L.cs, isSel ? C.terracotaWash : (st.rank === 3 && b % 2 ? C.olivaWash : C.cobaltoWash), isSel ? C.terracota : C.ink, isSel ? 2.4 : 1);
         var txt = val(flat(b, i, j) + 1);
-        D.text(ctx, txt, p[0] + L.cs / 2, p[1] + L.cs / 2 + 4, { align: "center", size: L.cs < 24 ? 9.5 : 12, mono: true, color: C.ink, weight: 600 });
+        D.text(ctx, txt, p[0] + L.cs / 2, p[1] + L.cs / 2 + 4, { align: "center", size: L.cs < 24 ? 11 : 12, mono: true, color: C.ink, weight: 600 });
       }
     }
     var lab = st.rank === 0 ? "una sola nota, sin ejes" : st.rank === 1 ? "1 eje: " + L.cols + " notas de un usuario, en fila" : st.rank === 2 ? "2 ejes: " + L.rows + " usuarios × " + L.cols + " películas" : "3 ejes: " + L.blocks + " meses de " + L.rows + " usuarios × " + L.cols + " películas";

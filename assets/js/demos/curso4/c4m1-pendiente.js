@@ -39,8 +39,8 @@ Lab.register("curso4/c4m1-pendiente", function (root, api) {
       o.align = al; D.text(ctx, txt, x, y, o);
     }
     tag("f(x) = " + f.name, p.box.x + 6, p.box.y + 14, "left", { size: 11.5, weight: 700, mono: true });
-    tag("secante", p.box.x + p.box.w - 6, p.box.y + 14, "right", { size: 10.5, color: C.terracotaInk, weight: 600 });
-    tag("tangente", p.box.x + p.box.w - 6, p.box.y + 30, "right", { size: 10.5, color: C.olivaInk, weight: 600 });
+    tag("secante", p.box.x + p.box.w - 6, p.box.y + 14, "right", { size: 11, color: C.terracotaInk, weight: 600 });
+    tag("tangente", p.box.x + p.box.w - 6, p.box.y + 30, "right", { size: 11, color: C.olivaInk, weight: 600 });
   });
   v2.draw(function (ctx, w, hh, C) {
     var f = F[st.fn], p = p2 = api.plot(v2, { xr: [-3.2, 3.6], yr: f.dr, xticks: 6, yticks: 2, pad: { l: 40, r: 10, t: 10, b: 22 }, xfmt: function (t) { return t.toFixed(1); } });

@@ -27,7 +27,7 @@ Lab.register("curso4/c4m1-descenso", function (root, api) {
     D.path(ctx, pts, C.terracota, 1.4, [4, 3]);
     pts.forEach(function (q, i) { D.circle(ctx, q[0], q[1], i === pts.length - 1 ? 6 : 3.2, i === pts.length - 1 ? C.terracota : C.terracotaInk, i === pts.length - 1 ? C.paper : null, 1.6); });
     ctx.restore();
-    D.text(ctx, (coarse ? "usa el deslizador · " : p.box.w < 420 ? "arrastra el punto · " : "arrastra el punto de partida sobre la curva · ") + f.name, p.box.x + 6, p.box.y + 13, { size: 10.5, color: C.ink2, weight: 600 });
+    D.text(ctx, (coarse ? "usa el deslizador · " : p.box.w < 420 ? "arrastra el punto · " : "arrastra el punto de partida sobre la curva · ") + f.name, p.box.x + 6, p.box.y + 13, { size: 11, color: C.ink2, weight: 600 });
   });
   if (!coarse) view.pointer({ down: mv, drag: mv });
   function mv(px, py) { if (!p || !p.inside(px, py)) return; var f = F[st.fn]; st.w = Math.round(p.ix(px) * 20) / 20; st.path = [st.w]; update(); }

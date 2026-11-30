@@ -40,21 +40,21 @@ Lab.register("curso4/c4m1-memoria", function (root, api) {
     for (i = 0; i < 12; i++) {
       var shade = st.op === "cont" ? C.surface : (i % 2 ? C.cobaltoWash : C.paper2);
       D.rect(ctx, mx + i * ms, my, ms, ms, shade, C.ink, 1);
-      D.text(ctx, String(st.store[i]), mx + i * ms + ms / 2, my + ms / 2 + 4, { align: "center", size: ms < 24 ? 9.5 : 12, mono: true, weight: 600, color: C.ink });
-      D.text(ctx, String(i), mx + i * ms + ms / 2, my + ms + 11, { align: "center", size: 9.5, mono: true, color: C.muted });
+      D.text(ctx, String(st.store[i]), mx + i * ms + ms / 2, my + ms / 2 + 4, { align: "center", size: ms < 24 ? 11 : 12, mono: true, weight: 600, color: C.ink });
+      D.text(ctx, String(i), mx + i * ms + ms / 2, my + ms + 11, { align: "center", size: 11, mono: true, color: C.muted });
     }
     var cs = Math.min(44, (w - 2 * pad - 20) / Math.max(cols, 4), (h - my - ms - 130) / Math.max(rows, 3));
     cs = Math.max(20, cs);
     var gx = (w - cols * cs) / 2, gy = my + ms + 62;
-    D.text(ctx, o.name + "   shape " + (o.shape.length === 1 ? "(12,)" : "(" + o.shape.join(", ") + ")") + "   stride " + (o.shape.length === 1 ? "(1,)" : "(" + o.strides.join(", ") + ")"), w / 2, my + ms + 32, { align: "center", size: w < 480 ? 10.5 : 12, mono: true, color: C.ink2, weight: 600 });
+    D.text(ctx, o.name + "   shape " + (o.shape.length === 1 ? "(12,)" : "(" + o.shape.join(", ") + ")") + "   stride " + (o.shape.length === 1 ? "(1,)" : "(" + o.strides.join(", ") + ")"), w / 2, my + ms + 32, { align: "center", size: w < 480 ? 11 : 12, mono: true, color: C.ink2, weight: 600 });
     G = { gx: gx, gy: gy, cs: cs, rows: rows, cols: cols, sr: sr, sc: sc };
     var src = st.op === "cont" ? st.copy : st.store;
     for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) {
       var mem = st.op === "cont" ? r * cols + c : r * sr + c * sc;
       var v = src[mem], shade2 = st.op === "cont" ? C.olivaWash : (mem % 2 ? C.cobaltoWash : C.paper2);
       D.rect(ctx, gx + c * cs, gy + r * cs, cs, cs, shade2, C.ink, 1);
-      D.text(ctx, String(v), gx + c * cs + cs / 2, gy + r * cs + cs / 2 + 1, { align: "center", size: cs < 28 ? 10.5 : 13, mono: true, weight: 700, color: C.ink });
-      D.text(ctx, "m" + mem, gx + c * cs + cs / 2, gy + r * cs + cs - 5, { align: "center", size: 8.5, mono: true, color: C.muted });
+      D.text(ctx, String(v), gx + c * cs + cs / 2, gy + r * cs + cs / 2 + 1, { align: "center", size: cs < 28 ? 11 : 13, mono: true, weight: 700, color: C.ink });
+      D.text(ctx, "m" + mem, gx + c * cs + cs / 2, gy + r * cs + cs - 5, { align: "center", size: 11, mono: true, color: C.muted });
       if (st.op !== "cont") {
         var ax = mx + mem * ms + ms / 2, ay = my + ms + 14;
         ctx.save(); ctx.globalAlpha = 0.28; D.line(ctx, ax, ay + 2, gx + c * cs + cs / 2, gy + r * cs, C.terracota, 1); ctx.restore();

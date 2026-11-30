@@ -44,7 +44,7 @@ Lab.register("curso4/c4m1-broadcast", function (root, api) {
     var an = analyse(), n = an.n, bw = Math.min(70, (w - 150) / Math.max(n, 1)), x0 = w - 12 - n * bw - 6, lab = 70;
     var rowsY = [40, 108, 188], k;
     D.text(ctx, "eje:", 10, 24, { size: 11, color: C.muted });
-    for (k = 0; k < n; k++) D.text(ctx, String(k - n), x0 + k * bw + bw / 2, 24, { align: "center", size: 10.5, mono: true, color: C.muted });
+    for (k = 0; k < n; k++) D.text(ctx, String(k - n), x0 + k * bw + bw / 2, 24, { align: "center", size: 11, mono: true, color: C.muted });
     D.text(ctx, "A", 10, rowsY[0] + 22, { size: 13, weight: 700, mono: true });
     D.text(ctx, "B", 10, rowsY[1] + 22, { size: 13, weight: 700, mono: true });
     D.text(ctx, an.bad < 0 ? "A+B" : "A+B", 10, rowsY[2] + 22, { size: 13, weight: 700, mono: true });
@@ -59,30 +59,30 @@ Lab.register("curso4/c4m1-broadcast", function (root, api) {
       box({ k: k, y: rowsY[0] }, r.da, r.da === null ? C.paper : C.cobaltoWash, r.da === null ? C.muted : C.ink, r.da === null, r.da === null ? "1" : String(r.da), r.da === null ? C.muted : C.ink);
       box({ k: k, y: rowsY[1] }, r.db, r.db === null ? C.paper : C.terracotaWash, r.db === null ? C.muted : C.ink, r.db === null, r.db === null ? "1" : String(r.db), r.db === null ? C.muted : C.ink);
       box({ k: k, y: rowsY[2] }, r.res, r.ok ? C.olivaWash : C.terracotaWash, r.ok ? C.oliva : C.terracota, false, r.ok ? String(r.res) : "✗", r.ok ? C.olivaInk : C.terracotaInk);
-      if (r.ok && (r.da === null || stretchA)) D.text(ctx, "se estira", x0 + k * bw + bw / 2, rowsY[0] + 52, { align: "center", size: 9.5, color: C.cobaltoInk });
-      if (r.ok && (r.db === null || stretchB)) D.text(ctx, "se estira", x0 + k * bw + bw / 2, rowsY[1] + 50, { align: "center", size: 9.5, color: C.terracotaInk });
+      if (r.ok && (r.da === null || stretchA)) D.text(ctx, "se estira", x0 + k * bw + bw / 2, rowsY[0] + 52, { align: "center", size: 11, color: C.cobaltoInk });
+      if (r.ok && (r.db === null || stretchB)) D.text(ctx, "se estira", x0 + k * bw + bw / 2, rowsY[1] + 50, { align: "center", size: 11, color: C.terracotaInk });
     }
-    D.text(ctx, "recuadro punteado = eje que no existe (se rellena con 1 por la izquierda)", w / 2, h - 6, { align: "center", size: 10, color: C.muted });
+    D.text(ctx, w < 480 ? "punteado = eje que falta (cuenta como 1)" : "recuadro punteado = eje que no existe (se rellena con 1 por la izquierda)", w / 2, h - 6, { align: "center", size: 11, color: C.muted });
   }
   function drawMse(ctx, w, h, C) {
     var yr = [1, 2, 3], yp = st.p, bad = !st.fix, cs = Math.min(54, (w - 150) / 3, (h - 70) / 3), ox = (w - 3 * cs) / 2 + 30, oy = 40, i, j;
     if (bad) {
       D.text(ctx, "y_pred − y_real  →  forma (3, 3)", w / 2, 18, { align: "center", size: 12, weight: 700 });
-      for (j = 0; j < 3; j++) D.text(ctx, "real " + yr[j], ox + j * cs + cs / 2, oy - 6, { align: "center", size: 9.5, mono: true, color: C.muted });
+      for (j = 0; j < 3; j++) D.text(ctx, "real " + yr[j], ox + j * cs + cs / 2, oy - 6, { align: "center", size: 11, mono: true, color: C.muted });
       for (i = 0; i < 3; i++) {
-        D.text(ctx, "pred " + yp[i].toFixed(1), ox - 6, oy + i * cs + cs / 2 + 4, { align: "right", size: 9.5, mono: true, color: C.muted });
+        D.text(ctx, "pred " + yp[i].toFixed(1), ox - 6, oy + i * cs + cs / 2 + 4, { align: "right", size: 11, mono: true, color: C.muted });
         for (j = 0; j < 3; j++) {
           var dd = yp[i] - yr[j], diag = i === j;
           D.rect(ctx, ox + j * cs, oy + i * cs, cs, cs, diag ? C.olivaWash : C.terracotaWash, C.line, 1);
           D.text(ctx, dd.toFixed(1), ox + j * cs + cs / 2, oy + i * cs + cs / 2 + 4, { align: "center", size: 12, mono: true, color: diag ? C.olivaInk : C.terracotaInk, weight: diag ? 700 : 400 });
         }
       }
-      D.text(ctx, "verde = cada peli con su nota · naranja = con la de otras pelis", w / 2, oy + 3 * cs + 20, { align: "center", size: 10.5, color: C.muted });
+      D.text(ctx, "verde = cada peli con su nota · naranja = con la de otras pelis", w / 2, oy + 3 * cs + 20, { align: "center", size: 11, color: C.muted });
     } else {
       D.text(ctx, w < 460 ? "con reshape(-1, 1)  →  forma (3, 1)" : "y_pred − y_real.reshape(-1, 1)  →  forma (3, 1)", w / 2, 18, { align: "center", size: 12, weight: 700 });
       ox = Math.max(ox, w < 460 ? 150 : 0);
       for (i = 0; i < 3; i++) {
-        D.text(ctx, "pred " + yp[i].toFixed(1) + " − real " + yr[i], ox - 10, oy + i * cs + cs / 2 + 4, { align: "right", size: 10.5, mono: true, color: C.muted });
+        D.text(ctx, "pred " + yp[i].toFixed(1) + " − real " + yr[i], ox - 10, oy + i * cs + cs / 2 + 4, { align: "right", size: 11, mono: true, color: C.muted });
         D.rect(ctx, ox, oy + i * cs, cs, cs, C.olivaWash, C.line, 1);
         D.text(ctx, (yp[i] - yr[i]).toFixed(1), ox + cs / 2, oy + i * cs + cs / 2 + 4, { align: "center", size: 12, mono: true, color: C.olivaInk, weight: 700 });
       }

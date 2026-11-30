@@ -27,7 +27,7 @@ Lab.register("curso4/c4m1-numpy", function (root, api) {
     var M = MODES[st.mode], narrow = w < 480, bx = narrow ? 46 : 64, cw = Math.min(46, (w - bx - 40) / 4 - 4);
     var shared = M.share, tY = 52, aY = 52;
     function mem(x, y, arr, col, title) {
-      D.text(ctx, title, x + 2 * cw + 4, y - 6, { align: "center", size: 10.5, color: C.muted });
+      D.text(ctx, title, x + 2 * cw + 4, y - 6, { align: "center", size: 11, color: C.muted });
       for (var q = 0; q < 4; q++) {
         D.rect(ctx, x + q * (cw + 2), y, cw, 32, col, C.ink, 1.2);
         D.text(ctx, arr[q].toFixed(1), x + q * (cw + 2) + cw / 2, y + 20, { align: "center", size: 12, mono: true, weight: 700 });
@@ -36,7 +36,7 @@ Lab.register("curso4/c4m1-numpy", function (root, api) {
     function tag(x, y, label, sub, col, dt) {
       D.rect(ctx, x, y, bx + 54, 44, col, C.ink, 1.4);
       D.text(ctx, label, x + (bx + 54) / 2, y + 18, { align: "center", size: 12.5, mono: true, weight: 700 });
-      D.text(ctx, sub, x + (bx + 54) / 2, y + 34, { align: "center", size: 9.5, mono: true, color: C.muted });
+      D.text(ctx, sub, x + (bx + 54) / 2, y + 34, { align: "center", size: 11, mono: true, color: C.muted });
     }
     var lx = 10, mx = w - 12 - 4 * (cw + 2);
     var aDt = st.mode === "num" ? "float32" : st.mode === "cast" ? "float64" : "float64";

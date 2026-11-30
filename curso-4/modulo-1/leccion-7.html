@@ -20,31 +20,57 @@
     <div>
       <p class="eyebrow">Curso 4 · Módulo 1 · Lección 7 de 8</p>
       <h1>Autograd apunta cada operación y la recorre hacia atrás</h1>
-      <p class="lead">Con millones de pesos nadie escribe derivadas a mano. Marcas los parámetros con <code>requires_grad=True</code>, calculas, llamas a <code>backward()</code> y la derivada aparece en <code>.grad</code>.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-1.html">Índice del módulo</a></p>
+      <p class="lead">En la lección 6 derivaste a mano. Aquí PyTorch lo hace solo: apunta cada cuenta mientras calculas y luego la recorre al revés aplicando la regla de la cadena.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-1.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Una neurona predice tu afinidad con una película de acción: \( z = w\,x + b \), con \( x = 3 \) horas vistas, \( w = 2 \), \( b = 1 \). Predice 7 y la afinidad real es 10. ¿Hay que subir \( w \) o bajarlo?<span class="hint"></span></summary>
+  <summary>Una neurona predice tu afinidad con una película: z = w · x + b, con x = 3 horas vistas, w = 2, b = 1. Predice 7 y la afinidad real es 10. ¿Hay que subir w o bajarlo?<span class="hint"></span></summary>
   <div>
-    <p><strong>Subirlo.</strong> La predicción se queda corta, y como \( x = 3 \) es positivo, subir \( w \) sube \( z \). Autograd lo confirma: \( \partial L/\partial w = -18 \), negativa, así que el paso \( w - \eta \cdot (-18) \) aumenta \( w \).</p>
+    <p><strong>Subirlo.</strong> La predicción se queda corta y, como x = 3 es positivo, subir w sube z. Autograd lo confirma: la derivada del error respecto a w es −18, negativa, así que el paso aumenta w.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Una libreta de operaciones que se lee al revés</h2>
-<p>Mientras calculas hacia delante, PyTorch <strong>apunta cada operación</strong> en una libreta, el <strong>grafo de cómputo</strong>. Cuando pides la derivada, la <strong>lee hacia atrás</strong> y en cada paso multiplica por la derivada local: la regla de la cadena. Son cuatro pasos:</p>
+<h2 id="autograd-que">1 · Autograd: derivar sin papel</h2>
+<p><strong>Autograd</strong> («gradiente automático») es la parte de PyTorch que calcula derivadas por ti. Le basta con cuatro pasos:</p>
 <ul class="flow">
   <li class="a">1 · MARCAR<small>requires_grad=True</small></li>
   <li class="b">2 · CALCULAR<small>la cuenta de siempre</small></li>
   <li class="c">3 · RETROCEDER<small>L.backward()</small></li>
   <li class="d">4 · LEER<small>w.grad</small></li>
 </ul>
-<p>En el grafo hay <strong>hojas</strong> (lo que creas tú: <code>w</code>, <code>b</code>, los datos), que guardan su derivada en <code>.grad</code>, y <strong>nodos intermedios</strong>, que tienen un <code>grad_fn</code> (<code>MulBackward0</code>, <code>AddBackward0</code>…) y no guardan <code>.grad</code>. Un resultado requiere gradiente si <em>alguna</em> de sus entradas lo requiere. El grafo es <strong>dinámico</strong>: se construye al ejecutar (puedes usar <code>if</code> y <code>for</code>) y se libera tras <code>backward()</code>.</p>
-<p>Para cortarlo: <code>t.detach()</code> da los mismos números fuera del grafo (para NumPy o para tratarlos como constante), y dentro de <code>with torch.no_grad():</code> no se apunta nada (para evaluar y para actualizar pesos).</p>
+<p><code>requires_grad=True</code> significa «vigila este número: voy a querer su derivada». <code>backward()</code> («hacia atrás») calcula. <code>.grad</code> es donde la deja.</p>
+</section>
+
+<section>
+<h2 id="idea">2 · La libreta: el grafo de cálculo</h2>
+<p>Mientras calculas hacia delante, PyTorch <strong>apunta cada operación</strong> en una libreta: el <strong>grafo de cálculo</strong>. Es la lista de qué número salió de cuáles y con qué cuenta.</p>
+<p>Nuestra neurona, con su error \( L = (z - t)^2 \) (t es la afinidad real):</p>
+<ul class="flow">
+  <li class="a">w, x<small>entradas</small></li>
+  <li class="b">m = w · x<small>multiplicar</small></li>
+  <li class="b">z = m + b<small>sumar</small></li>
+  <li class="b">e = z − t<small>restar</small></li>
+  <li class="c">L = e²<small>el error</small></li>
+</ul>
+<p>El grafo es <strong>dinámico</strong>: se construye mientras el código se ejecuta. Por eso puedes usar <code>if</code> y <code>for</code> normales. Tras <code>backward()</code>, la libreta se tira.</p>
+</section>
+
+<section>
+<h2 id="numeros">3 · Ida y vuelta, con números</h2>
+<p>Hacia atrás, en cada operación se multiplica por su derivada local. Es la regla de la cadena, paso a paso.</p>
+<div class="anim-pasos" data-titulo="x = 3, t = 10, w = 2, b = 1">
+  <div class="paso"><p><strong>1.</strong> Ida.</p><span class="grande">m = 6 · z = 7 · e = −3 · L = 9</span></div>
+  <div class="paso"><p><strong>2.</strong> Vuelta por \( L = e^2 \): la derivada es 2e.</p><span class="grande">∂L/∂e = 2 · (−3) = −6</span></div>
+  <div class="paso"><p><strong>3.</strong> Por \( e = z - t \): restar t no cambia nada (× 1).</p><span class="grande">∂L/∂z = −6</span></div>
+  <div class="paso"><p><strong>4.</strong> Por \( z = m + b \): sumar pasa el valor tal cual a los dos.</p><span class="grande">∂L/∂b = −6 · ∂L/∂m = −6</span></div>
+  <div class="paso"><p><strong>5.</strong> Por \( m = w \cdot x \): se multiplica por x = 3.</p><span class="grande">∂L/∂w = −6 · 3 = −18</span></div>
+</div>
+<p>PyTorch da lo mismo: <code>w.grad</code> = −18 y <code>b.grad</code> = −6.</p>
 </section>
 
 <figure class="demo" data-demo="curso4/c4m1-grafo" data-titulo="El grafo de L = (w·x + b − t)²: requires_grad, detach y no_grad">
@@ -53,29 +79,62 @@
 </figure>
 
 <section>
-<h2 id="numeros">Con números: ida y vuelta</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico</span>
-  <p><strong>Ida</strong> con \( x = 3,\ t = 10,\ w = 2,\ b = 1 \): \( m = wx = 6 \); \( z = m + b = 7 \); \( e = z - t = -3 \); \( L = e^2 = 9 \).</p>
-  <table>
-    <thead><tr><th>Vuelta por</th><th>Cuenta</th><th>Gradiente</th></tr></thead>
-    <tbody>
-      <tr><td>\( L = e^2 \)</td><td>2 · (−3)</td><td class="res">∂L/∂e = −6</td></tr>
-      <tr><td>\( e = z - t \)</td><td>−6 · 1</td><td class="res">∂L/∂z = −6</td></tr>
-      <tr><td>\( z = m + b \)</td><td>−6 · 1</td><td class="res">∂L/∂b = −6</td></tr>
-      <tr><td>\( m = wx \)</td><td>−6 · 3</td><td class="res">∂L/∂w = −18</td></tr>
-    </tbody>
-  </table>
-  <p>Un paso con \( \eta = 0{,}05 \): \( w = 2{,}9 \), \( b = 1{,}3 \), y la nueva predicción es 2,9 · 3 + 1,3 = <strong>10</strong>.</p>
+<h2 id="hojas">4 · Hojas y nodos intermedios</h2>
+<p>En el grafo hay dos clases de números:</p>
+<table>
+  <thead><tr><th>Clase</th><th>¿Guarda <code>.grad</code>?</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Hoja</strong>: la creas tú (w, b, x)</td><td>Sí, si la marcaste</td></tr>
+    <tr><td><strong>Intermedio</strong>: sale de una cuenta (m, z, e, L)</td><td>No</td></tr>
+  </tbody>
+</table>
+<p>Cada intermedio lleva un <code>grad_fn</code>: la nota de qué cuenta lo creó (<code>MulBackward0</code> = multiplicar, <code>AddBackward0</code> = sumar). Un resultado necesita gradiente si <em>alguna</em> de sus entradas lo necesita.</p>
+</section>
+
+<section>
+<h2 id="escalar">5 · <code>backward()</code> pide un solo número</h2>
+<p><code>backward()</code> deriva <strong>un número</strong> (un escalar). Si el resultado tiene varios, da error: «grad can be implicitly created only for scalar outputs».</p>
+<p>Solución: resumirlo antes, por ejemplo con <code>.sum()</code>. En entrenamiento no pasa: la pérdida ya es un número.</p>
+</section>
+
+<section>
+<h2 id="cortar">6 · Cortar el grafo: <code>detach</code> y <code>no_grad</code></h2>
+<p>A veces no quieres que algo entre en la libreta:</p>
+<ul>
+  <li><code>t.detach()</code>: los mismos números, <strong>sin historial</strong>. Cuentan como un número fijo.</li>
+  <li><code>with torch.no_grad():</code> todo lo que va dentro del bloque <strong>no se apunta</strong>. Se usa para evaluar y para corregir los pesos.</li>
+</ul>
+<div class="anim-pasos" data-titulo="Un paso de corrección dentro de no_grad">
+  <div class="paso"><p><strong>1.</strong> Los gradientes que dio autograd.</p><span class="grande">w.grad = −18 · b.grad = −6</span></div>
+  <div class="paso"><p><strong>2.</strong> Tamaño del paso 0,05. Corregir w: menos paso por gradiente.</p><span class="grande">2 − 0,05 · (−18) = 2,9</span></div>
+  <div class="paso"><p><strong>3.</strong> Corregir b igual.</p><span class="grande">1 − 0,05 · (−6) = 1,3</span></div>
+  <div class="paso"><p><strong>4.</strong> Nueva predicción: justo la afinidad real.</p><span class="grande">2,9 · 3 + 1,3 = 10</span></div>
 </div>
 </section>
 
 <details class="predice">
   <summary><code>x = torch.tensor([1., 2., 3.], requires_grad=True)</code> y <code>z = x ** 2</code>. ¿Funciona <code>z.backward()</code>?<span class="hint"></span></summary>
   <div>
-    <p><strong>No:</strong> «grad can be implicitly created only for scalar outputs». <code>z</code> tiene 3 números y <code>backward()</code> solo deriva <em>un</em> número. Reduce antes: <code>z.sum().backward()</code> deja <code>x.grad = [2., 4., 6.]</code>. En entrenamiento la pérdida ya es un número.</p>
+    <p><strong>No.</strong> <code>z</code> tiene 3 números y <code>backward()</code> solo deriva uno. Reduce antes: <code>z.sum().backward()</code> deja <code>x.grad = [2., 4., 6.]</code>.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Autograd</dt><dd>La parte de PyTorch que deriva sola. <em>Cuatro pasos: marcar, calcular, retroceder, leer.</em></dd></div>
+  <div><dt><code>requires_grad=True</code></dt><dd>«Vigila este número». <em>Los pesos w y b.</em></dd></div>
+  <div><dt><code>backward()</code></dt><dd>Recorre el grafo al revés y calcula las derivadas. <em><code>L.backward()</code>.</em></dd></div>
+  <div><dt><code>.grad</code></dt><dd>Donde queda la derivada de cada hoja. <em><code>w.grad</code> = −18.</em></dd></div>
+  <div><dt>Grafo de cálculo</dt><dd>La libreta de qué cuenta dio cada número. <em>w, x → m → z → e → L.</em></dd></div>
+  <div><dt>Grafo dinámico</dt><dd>Se construye al ejecutar y se tira tras <code>backward()</code>. <em>Admite <code>if</code> y <code>for</code>.</em></dd></div>
+  <div><dt>Hoja</dt><dd>Número creado por ti; guarda <code>.grad</code>. <em>w, b.</em></dd></div>
+  <div><dt><code>grad_fn</code></dt><dd>Nota de qué cuenta creó un intermedio. <em><code>MulBackward0</code>.</em></dd></div>
+  <div><dt>Escalar</dt><dd>Un solo número; lo que <code>backward()</code> necesita. <em>La pérdida.</em></dd></div>
+  <div><dt><code>detach()</code></dt><dd>Los mismos números sin historial. <em>Cuenta como constante.</em></dd></div>
+  <div><dt><code>no_grad()</code></dt><dd>Bloque donde nada se apunta. <em>Para corregir pesos.</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -100,7 +159,7 @@
     "<code>None</code>"
    ],
    "correcta": 2,
-   "porque": "\\( dy/dx = 2x+2 \\), que en \\( x=3 \\) vale 8. El 15 es el valor de \\( y \\) (9 + 6), no su derivada; el 6 es solo la derivada de \\( x^2 \\) (olvida el \\( 2x \\)). No es <code>None</code> porque <code>x</code> es una hoja con <code>requires_grad=True</code> conectada a <code>y</code>."
+   "porque": "La derivada de \\( x^2 + 2x \\) es \\( 2x+2 \\), que en \\( x=3 \\) vale 8. El 15 es el valor de \\( y \\) (9 + 6); el 6 es solo la derivada de \\( x^2 \\). No es <code>None</code> porque <code>x</code> es una hoja marcada y conectada a <code>y</code>."
   },
   {
    "q": "<code>x = torch.tensor(2., requires_grad=True)</code>; <code>a = x ** 2</code>; <code>b = a.detach() * x</code>; <code>b.backward()</code>. ¿Cuánto vale <code>x.grad</code>?",
@@ -111,18 +170,18 @@
     "<code>None</code>"
    ],
    "correcta": 0,
-   "porque": "<code>detach()</code> convierte <code>a</code> en una constante (el valor 4), así que \\( b = 4\\,x \\) y \\( db/dx = 4 \\). Sin <code>detach</code>, \\( b=x^3 \\) y la derivada sería \\( 3x^2 = 12 \\). No es <code>None</code> porque <code>b</code> sigue conectado a <code>x</code> por el segundo factor."
+   "porque": "<code>detach()</code> convierte <code>a</code> en un número fijo (4), así que b = 4 · x y su derivada es 4. Sin <code>detach</code>, b = x³ y la derivada sería 3x² = 12. No es <code>None</code> porque <code>b</code> sigue conectado a <code>x</code> por el segundo factor."
   },
   {
    "q": "¿Cuál de estas afirmaciones sobre <code>backward()</code> es correcta?",
    "opciones": [
     "Devuelve los gradientes como una lista, igual que <code>tape.gradient</code> en TensorFlow",
     "Reemplaza el valor anterior de <code>.grad</code> cada vez que se llama",
-    "Hay que llamarlo sobre un resultado escalar (o dar un vector de pesos), y deja el gradiente en <code>.grad</code> de los tensores hoja con <code>requires_grad=True</code>",
-    "Guarda el gradiente en todos los tensores intermedios por defecto"
+    "Hay que llamarlo sobre un solo número, y deja la derivada en <code>.grad</code> de las hojas marcadas con <code>requires_grad=True</code>",
+    "Guarda el gradiente en todos los números intermedios"
    ],
    "correcta": 2,
-   "porque": "En PyTorch <code>backward()</code> no devuelve nada: <em>rellena</em> <code>.grad</code> de las hojas (a diferencia de <code>tape.gradient</code>, que devuelve los gradientes), y exige un escalar (si no, «grad can be implicitly created only for scalar outputs»). Además <strong>acumula</strong> en <code>.grad</code> en lugar de reemplazar, y los tensores intermedios no guardan su gradiente salvo con <code>retain_grad()</code>."
+   "porque": "<code>backward()</code> no devuelve nada: <em>rellena</em> <code>.grad</code> de las hojas, y exige un escalar. Además <strong>suma</strong> a <code>.grad</code> en lugar de reemplazar (lección 8), y los intermedios no guardan su gradiente."
   }
  ]
 }
@@ -164,20 +223,17 @@
   <span class="lbl">Ejemplo numérico · una derivada, de ida y de vuelta</span>
   <p><strong>Hacia delante:</strong> \( m = 2\cdot 3 = 6 \); \( z = 6+1 = 7 \); \( e = 7-10 = -3 \); \( L = (-3)^2 = 9 \).</p>
   <p><strong>Hacia atrás</strong> (en cada operación, el gradiente que llega se multiplica por su derivada local):</p>
-  <table>
-    <thead><tr><th>Paso</th><th>Derivada local</th><th>Cuenta</th><th>Gradiente</th></tr></thead>
-    <tbody>
-      <tr><td>Empezar en \( L \)</td><td>—</td><td>—</td><td>\( \partial L/\partial L = 1 \)</td></tr>
-      <tr><td>Pasar por \( L=e^2 \)</td><td>\( 2e \)</td><td>1 · 2 · (−3)</td><td class="res">\( \partial L/\partial e = -6 \)</td></tr>
-      <tr><td>Pasar por \( e=z-t \)</td><td>1</td><td>−6 · 1</td><td class="res">\( \partial L/\partial z = -6 \)</td></tr>
-      <tr><td>Pasar por \( z=m+b \)</td><td>1 y 1</td><td>−6 · 1</td><td class="res">\( \partial L/\partial m = -6 \) y \( \partial L/\partial b = -6 \)</td></tr>
-      <tr><td>Pasar por \( m=w\,x \)</td><td>\( x=3 \)</td><td>−6 · 3</td><td class="res">\( \partial L/\partial w = -18 \)</td></tr>
-    </tbody>
-  </table>
+  <ul>
+  <li><strong>Empezar en \( L \)</strong> — <em>Derivada local</em>: —; <em>Cuenta</em>: —; <em>Gradiente</em>: \( \partial L/\partial L = 1 \)</li>
+  <li><strong>Pasar por \( L=e^2 \)</strong> — <em>Derivada local</em>: \( 2e \); <em>Cuenta</em>: 1 · 2 · (−3); <em>Gradiente</em>: \( \partial L/\partial e = -6 \)</li>
+  <li><strong>Pasar por \( e=z-t \)</strong> — <em>Derivada local</em>: 1; <em>Cuenta</em>: −6 · 1; <em>Gradiente</em>: \( \partial L/\partial z = -6 \)</li>
+  <li><strong>Pasar por \( z=m+b \)</strong> — <em>Derivada local</em>: 1 y 1; <em>Cuenta</em>: −6 · 1; <em>Gradiente</em>: \( \partial L/\partial m = -6 \) y \( \partial L/\partial b = -6 \)</li>
+  <li><strong>Pasar por \( m=w\,x \)</strong> — <em>Derivada local</em>: \( x=3 \); <em>Cuenta</em>: −6 · 3; <em>Gradiente</em>: \( \partial L/\partial w = -18 \)</li>
+</ul>
   <p>Lectura: la predicción (7) se queda corta frente a la afinidad real (10). \( \partial L/\partial w=-18 \) es negativa, así que <strong>subir \( w \) (que la acción pese más) baja la pérdida</strong>, y mucho. Un paso de descenso con \( \eta=0{,}05 \): \( w \leftarrow 2 - 0{,}05(-18) = 2{,}9 \) y \( b \leftarrow 1 - 0{,}05(-6) = 1{,}3 \); la nueva salida es \( z = 2{,}9\cdot3+1{,}3 = 10 \), justo el objetivo, y la pérdida pasa de 9 a 0. (Que caiga exactamente en 0 es casualidad de este \( \eta \).)</p>
 </div>
 
-<p>Con PyTorch no escribes ninguna de esas derivadas: solo las cuatro líneas de arriba. El <a href="#frag-16">fragmento 16</a> deriva \( y = 3x^2+2x+1 \) (en \( x=2 \): \( y=17 \), \( dy/dx=6x+2=14 \)) y muestra los atributos <code>is_leaf</code> y <code>grad_fn</code>; el <a href="#frag-17">fragmento 17</a> reproduce el ejemplo de la tabla, incluidos los gradientes intermedios, y el <a href="leccion-8.html#frag-25">fragmento 25</a> lo ejecuta lado a lado en TensorFlow y PyTorch para que veas que dan lo mismo (−18 y −6).</p>
+<p>Con PyTorch no escribes ninguna de esas derivadas: solo las cuatro líneas de arriba. Por ejemplo, autograd deriva \( y = 3x^2+2x+1 \) (en \( x=2 \): \( y=17 \), \( dy/dx=6x+2=14 \)) y muestra los atributos <code>is_leaf</code> y <code>grad_fn</code>; el <a href="laboratorio.html#paso-8">paso 8 del laboratorio</a> hace el ejemplo de la tabla a mano y el <a href="laboratorio.html#paso-10">paso 10</a> con autograd, y TensorFlow da lo mismo (−18 y −6).</p>
 
 <div class="callout recuerda">
   <span class="lbl">Recuerda (Curso 3)</span>
@@ -185,11 +241,11 @@
 </div>
 
 <h3>Con varias variables: un solo backward() da todas las parciales</h3>
-<p>Con \( f(u,v)=u^2 v+3v \) en \( (2,1) \), una sola llamada a <code>f.backward()</code> deja las dos derivadas parciales a la vez: <code>u.grad = 4</code> y <code>v.grad = 7</code>, los valores del ejemplo a mano de arriba. Y con un vector \( x=[1,2,3] \) y \( y=\sum x_i^2 \), el gradiente tiene la forma de \( x \): \( [2x_1, 2x_2, 2x_3]=[2,4,6] \). El <a href="leccion-6.html#frag-18">fragmento 18</a> lo ejecuta.</p>
+<p>Con \( f(u,v)=u^2 v+3v \) en \( (2,1) \), una sola llamada a <code>f.backward()</code> deja las dos derivadas parciales a la vez: <code>u.grad = 4</code> y <code>v.grad = 7</code>, los valores del ejemplo a mano de arriba. Y con un vector \( x=[1,2,3] \) y \( y=\sum x_i^2 \), el gradiente tiene la forma de \( x \): \( [2x_1, 2x_2, 2x_3]=[2,4,6] \).</p>
 
 <div class="callout ojo">
   <span class="lbl">Ojo · <code>backward()</code> solo deriva escalares</span>
-  <p>Si <code>z</code> es un vector de 3 números (por ejemplo <code>x ** 2</code> sin sumar), <code>z.backward()</code> falla con <em>«grad can be implicitly created only for scalar outputs»</em>. La razón: la derivada de 3 salidas respecto a 3 entradas son 9 números (una matriz, el <em>jacobiano</em>), y <code>backward</code> solo sabe derivar un número. La solución habitual es reducir a un número (<code>.sum()</code>, <code>.mean()</code>), y en entrenamiento la pérdida ya es un número. Si de verdad quieres el jacobiano, usa <code>torch.autograd.functional.jacobian</code> (fragmento 24), o pásale un vector de pesos a <code>backward</code> (<code>z.backward(torch.ones_like(z))</code> equivale a derivar <code>z.sum()</code>).</p>
+  <p>Si <code>z</code> es un vector de 3 números (por ejemplo <code>x ** 2</code> sin sumar), <code>z.backward()</code> falla con <em>«grad can be implicitly created only for scalar outputs»</em>. La razón: la derivada de 3 salidas respecto a 3 entradas son 9 números (una matriz, el <em>jacobiano</em>), y <code>backward</code> solo sabe derivar un número. La solución habitual es reducir a un número (<code>.sum()</code>, <code>.mean()</code>), y en entrenamiento la pérdida ya es un número. Si de verdad quieres el jacobiano, usa <code>torch.autograd.functional.jacobian</code>, o pásale un vector de pesos a <code>backward</code> (<code>z.backward(torch.ones_like(z))</code> equivale a derivar <code>z.sum()</code>).</p>
 </div>
 
 <h2 id="grafo">El grafo de cómputo dinámico: hojas, grad_fn y qué recibe gradiente</h2>
@@ -204,7 +260,7 @@
 <p>Una regla importante: <strong>un resultado requiere gradiente si <em>alguna</em> de sus entradas lo requiere</strong>. Por eso <code>y = 3 * x ** 2 + 2 * x + 1</code> tiene <code>requires_grad=True</code> sin que lo hayas puesto: lo hereda de <code>x</code>.</p>
 
 <h3>Es dinámico: el grafo se construye cada vez que ejecutas</h3>
-<p>En PyTorch el grafo <strong>no se define de antemano</strong>: se construye operación a operación <em>mientras tu código se ejecuta</em> (se dice <em>define-by-run</em>) y se tira después del <code>backward()</code>. Eso permite usar <code>if</code>, <code>for</code> y funciones normales de Python dentro del cálculo. En el <a href="leccion-8.html#frag-19">fragmento 19</a> la función <code>f</code> hace \( x^2 \) si \( x>0 \) y \( -3x \) si no: con \( x=2 \) el grafo contiene una potencia y la derivada es 4; con \( x=-2 \) contiene una multiplicación y la derivada es −3. Dos grafos distintos con el mismo código. Esto es lo que lo hace tan cómodo para depurar y para modelos con estructura variable (secuencias de longitud distinta, por ejemplo).</p>
+<p>En PyTorch el grafo <strong>no se define de antemano</strong>: se construye operación a operación <em>mientras tu código se ejecuta</em> (se dice <em>define-by-run</em>) y se tira después del <code>backward()</code>. Eso permite usar <code>if</code>, <code>for</code> y funciones normales de Python dentro del cálculo. Por ejemplo, si la función <code>f</code> hace \( x^2 \) si \( x>0 \) y \( -3x \) si no: con \( x=2 \) el grafo contiene una potencia y la derivada es 4; con \( x=-2 \) contiene una multiplicación y la derivada es −3. Dos grafos distintos con el mismo código. Esto es lo que lo hace tan cómodo para depurar y para modelos con estructura variable (secuencias de longitud distinta, por ejemplo).</p>
 
 <div class="callout recuerda">
   <span class="lbl">Recuerda (Curso 3)</span>
@@ -225,15 +281,12 @@
 
 <p class="pregunta">A veces no quieres derivar: solo evaluar el modelo, dibujar sus resultados o actualizar un peso. ¿Cómo le dices a PyTorch «deja de apuntar» o «esto es un valor, no una variable»?</p>
 
-<table>
-  <thead><tr><th>Herramienta</th><th>Qué hace</th><th>Cuándo usarla</th></tr></thead>
-  <tbody>
-    <tr><td><code>t.detach()</code></td><td>Devuelve un tensor con los mismos números pero <strong>fuera del grafo</strong> (<code>requires_grad=False</code>). Comparte memoria con <code>t</code>.</td><td>Convertir a NumPy, dibujar, guardar un valor, hacer que un cálculo se trate como constante.</td></tr>
-    <tr><td><code>with torch.no_grad():</code></td><td>Dentro del bloque no se registra ninguna operación: los resultados no tienen <code>grad_fn</code>.</td><td><strong>Evaluar</strong> el modelo (ahorra memoria y tiempo) y <strong>actualizar parámetros</strong> a mano.</td></tr>
-    <tr><td><code>t.requires_grad_(False)</code></td><td>Cambia en el sitio la marca de un tensor.</td><td><strong>Congelar</strong> pesos de un modelo ya entrenado (lo verás con el transfer learning).</td></tr>
-    <tr><td><code>t.item()</code></td><td>Saca el número de Python de un tensor de un elemento (sin grafo).</td><td>Imprimir la pérdida o acumularla en una lista.</td></tr>
-  </tbody>
-</table>
+<ul>
+  <li><strong><code>t.detach()</code></strong> — <em>Qué hace</em>: Devuelve un tensor con los mismos números pero <strong>fuera del grafo</strong> (<code>requires_grad=False</code>). Comparte memoria con <code>t</code>.; <em>Cuándo usarla</em>: Convertir a NumPy, dibujar, guardar un valor, hacer que un cálculo se trate como constante.</li>
+  <li><strong><code>with torch.no_grad():</code></strong> — <em>Qué hace</em>: Dentro del bloque no se registra ninguna operación: los resultados no tienen <code>grad_fn</code>.; <em>Cuándo usarla</em>: <strong>Evaluar</strong> el modelo (ahorra memoria y tiempo) y <strong>actualizar parámetros</strong> a mano.</li>
+  <li><strong><code>t.requires_grad_(False)</code></strong> — <em>Qué hace</em>: Cambia en el sitio la marca de un tensor.; <em>Cuándo usarla</em>: <strong>Congelar</strong> pesos de un modelo ya entrenado (lo verás con el transfer learning).</li>
+  <li><strong><code>t.item()</code></strong> — <em>Qué hace</em>: Saca el número de Python de un tensor de un elemento (sin grafo).; <em>Cuándo usarla</em>: Imprimir la pérdida o acumularla en una lista.</li>
+</ul>
 
 <div class="callout ejemplo">
   <span class="lbl">Ejemplo numérico · <code>detach</code> corta el gradiente</span>
@@ -242,7 +295,7 @@
     <li><strong>Sin <code>detach</code>:</strong> \( b = x^3 \), así que \( db/dx = 3x^2 = 27 \).</li>
     <li><strong>Con <code>b = a.detach() * x</code>:</strong> el valor 9 se trata como una constante (una foto fija de <code>a</code>), así que \( b = 9\,x \) y \( db/dx = 9 \).</li>
   </ol>
-  <p>La diferencia (27 frente a 9) es el camino que pasaba por \( a \), cortado por <code>detach</code>. El <a href="leccion-8.html#frag-20">fragmento 20</a> muestra los dos resultados, además de <code>no_grad</code> y los errores siguientes.</p>
+  <p>La diferencia (27 frente a 9) es el camino que pasaba por \( a \), cortado por <code>detach</code>.</p>
 </div>
 
 <h3>Los dos errores que provocan estas reglas</h3>
@@ -257,134 +310,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<!-- ---------- Fragmento 16 ---------- -->
-<article class="snippet" data-lang="python" id="frag-16">
-  <header>
-    <h3>16 · Tu primer gradiente: requires_grad, backward y .grad</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Derivar una función con PyTorch: marcar el parámetro con <code>requires_grad=True</code>, calcular, llamar a <code>backward()</code> y leer la derivada en <code>.grad</code>. Incluye la comprobación de hoja, el <code>grad_fn</code> y el error de pedir gradientes a un entero.</p>
-  </header>
-  <pre class="code"><code>import torch
-
-x = torch.tensor(2.0, requires_grad=True)
-print(x, x.requires_grad, x.is_leaf, x.grad)
-
-y = 3 * x ** 2 + 2 * x + 1
-print(y, y.requires_grad, y.is_leaf)
-print(y.grad_fn.name())
-
-y.backward()
-print("dy/dx =", x.grad)
-
-try:
-    torch.tensor([1, 2], requires_grad=True)
-except RuntimeError as err:
-    print("Error:", err)</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>Importa PyTorch.</td></tr>
-        <tr data-lines="3"><td><code>x = torch.tensor(2.0, requires_grad=True)</code></td><td>Un tensor escalar con valor 2 y <code>requires_grad=True</code>: «sigue la pista de lo que hagas con él para poder derivar respecto a él».</td></tr>
-        <tr data-lines="4"><td><code>print(x, x.requires_grad, x.is_leaf, x.grad)</code></td><td>Se imprime el tensor, su <code>requires_grad</code>, si es una <strong>hoja</strong> (<code>is_leaf</code>: lo creaste tú, no sale de una operación) y su <code>.grad</code>, que de momento es <code>None</code>.</td></tr>
-        <tr data-lines="6"><td><code>y = 3 * x ** 2 + 2 * x + 1</code></td><td>La función \( y = 3x^2 + 2x + 1 \). Cada operación se anota en el grafo.</td></tr>
-        <tr data-lines="7"><td><code>print(y, y.requires_grad, y.is_leaf)</code></td><td><code>y</code> hereda <code>requires_grad=True</code> pero ya no es una hoja: la ha producido una operación.</td></tr>
-        <tr data-lines="8"><td><code>print(y.grad_fn.name())</code></td><td><code>y.grad_fn</code> es la <em>función hacia atrás</em> de la última operación (aquí una suma, <code>AddBackward0</code>). <code>.name()</code> devuelve su nombre.</td></tr>
-        <tr data-lines="10"><td><code>y.backward()</code></td><td><code>y.backward()</code>: recorre el grafo hacia atrás y calcula \( dy/dx \).</td></tr>
-        <tr data-lines="11"><td><code>print("dy/dx =", x.grad)</code></td><td>El resultado queda guardado en <code>x.grad</code>.</td></tr>
-        <tr data-lines="13-16"><td><code>try:
-    torch.tensor([1, 2], requires_grad=True)
-except RuntimeError as err:
-    print("Error:", err)</code></td><td>Si intentas poner <code>requires_grad=True</code> a un tensor de enteros, PyTorch lo rechaza: una derivada necesita números decimales.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>tensor(2., requires_grad=True) True True None
-tensor(17., grad_fn=&lt;AddBackward0&gt;) True False
-AddBackward0
-dy/dx = tensor(14.)
-Error: Only Tensors of floating point and complex dtype can require gradients</pre>
-    <p>En \( x = 2 \): \( y = 3·4 + 2·2 + 1 = 17 \) y su derivada \( dy/dx = 6x + 2 = 14 \), que es justo lo que queda en <code>x.grad</code> (<code>tensor(14.)</code>). Antes de <code>backward()</code>, <code>x.grad</code> es <code>None</code>; <code>x</code> es hoja y <code>y</code> no. <code>y.grad_fn</code> es <code>AddBackward0</code> porque la última operación fue una suma. Y <code>torch.tensor([1, 2], requires_grad=True)</code> da <em>«Only Tensors of floating point and complex dtype can require gradients»</em>: crea siempre los parámetros con decimales (<code>1.0</code>, <code>2.0</code>).</p>
-  </div>
-</article>
-
-<!-- ---------- Fragmento 17 ---------- -->
-<article class="snippet" data-lang="python" id="frag-17">
-  <header>
-    <h3>17 · La regla de la cadena de PyTorch: el ejemplo del texto, de principio a fin</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Reproducir con autograd el ejemplo hecho a mano (\( x=3,\ t=10,\ w=2,\ b=1 \)), mirar también los gradientes intermedios con <code>retain_grad()</code> y dar un paso de descenso del gradiente.</p>
-  </header>
-  <pre class="code"><code>import torch
-
-x = torch.tensor(3.0)
-t = torch.tensor(10.0)
-w = torch.tensor(2.0, requires_grad=True)
-b = torch.tensor(1.0, requires_grad=True)
-
-m = w * x
-z = m + b
-m.retain_grad()
-z.retain_grad()
-e = z - t
-L = e ** 2
-print("m, z, e, L =", m.item(), z.item(), e.item(), L.item())
-
-L.backward()
-print("dL/dw =", w.grad.item(), "| dL/db =", b.grad.item())
-print("dL/dm =", m.grad.item(), "| dL/dz =", z.grad.item())
-
-eta = 0.05
-with torch.no_grad():
-    w -= eta * w.grad
-    b -= eta * b.grad
-print("w, b nuevos:", round(w.item(), 4), round(b.item(), 4))
-print(f"pérdida nueva: {((w * x + b - t) ** 2).item():.4f}")</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>Importa PyTorch.</td></tr>
-        <tr data-lines="3"><td><code>x = torch.tensor(3.0)</code></td><td>El dato <code>x = 3</code>: es una constante, sin gradientes.</td></tr>
-        <tr data-lines="4"><td><code>t = torch.tensor(10.0)</code></td><td>El objetivo <code>t = 10</code>, también constante.</td></tr>
-        <tr data-lines="5"><td><code>w = torch.tensor(2.0, requires_grad=True)</code></td><td>El peso <code>w = 2</code>, un parámetro (con <code>requires_grad=True</code>).</td></tr>
-        <tr data-lines="6"><td><code>b = torch.tensor(1.0, requires_grad=True)</code></td><td>El sesgo <code>b = 1</code>, otro parámetro.</td></tr>
-        <tr data-lines="8"><td><code>m = w * x</code></td><td>\( m = w\,x \).</td></tr>
-        <tr data-lines="9"><td><code>z = m + b</code></td><td>\( z = m + b \).</td></tr>
-        <tr data-lines="10"><td><code>m.retain_grad()</code></td><td><code>retain_grad()</code> pide a PyTorch que guarde también el gradiente de <code>m</code> (que es un tensor intermedio, no una hoja).</td></tr>
-        <tr data-lines="11"><td><code>z.retain_grad()</code></td><td>Lo mismo para <code>z</code>.</td></tr>
-        <tr data-lines="12"><td><code>e = z - t</code></td><td>\( e = z - t \) (el error).</td></tr>
-        <tr data-lines="13"><td><code>L = e ** 2</code></td><td>\( L = e^2 \) (la pérdida).</td></tr>
-        <tr data-lines="14"><td><code>print("m, z, e, L =", m.item(), z.item(), e.item(), L.item())</code></td><td>Valores calculados hacia delante, con <code>.item()</code> para verlos como números.</td></tr>
-        <tr data-lines="16"><td><code>L.backward()</code></td><td>Se recorre el grafo hacia atrás.</td></tr>
-        <tr data-lines="17"><td><code>print("dL/dw =", w.grad.item(), "| dL/db =", b.grad.item())</code></td><td>Los gradientes de los dos parámetros.</td></tr>
-        <tr data-lines="18"><td><code>print("dL/dm =", m.grad.item(), "| dL/dz =", z.grad.item())</code></td><td>Los gradientes de los dos intermedios que pedimos guardar.</td></tr>
-        <tr data-lines="20"><td><code>eta = 0.05</code></td><td>Una tasa de aprendizaje de 0,05.</td></tr>
-        <tr data-lines="21"><td><code>with torch.no_grad():</code></td><td><code>with torch.no_grad():</code>: dentro de este bloque PyTorch no anota operaciones. Es obligatorio al <em>modificar</em> los parámetros.</td></tr>
-        <tr data-lines="22"><td><code>    w -= eta * w.grad</code></td><td>\( w \leftarrow w - \eta\,\partial L/\partial w \) en el sitio (<code>-=</code> modifica el tensor).</td></tr>
-        <tr data-lines="23"><td><code>    b -= eta * b.grad</code></td><td>Lo mismo para <code>b</code>.</td></tr>
-        <tr data-lines="24"><td><code>print("w, b nuevos:", round(w.item(), 4), round(b.item(), 4))</code></td><td>Los parámetros nuevos, redondeados.</td></tr>
-        <tr data-lines="25"><td><code>print(f"pérdida nueva: {((w * x + b - t) ** 2).item():.4f}")</code></td><td>La pérdida con los parámetros nuevos, calculada fuera de <code>no_grad</code> pero solo para imprimirla.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>m, z, e, L = 6.0 7.0 -3.0 9.0
-dL/dw = -18.0 | dL/db = -6.0
-dL/dm = -6.0 | dL/dz = -6.0
-w, b nuevos: 2.9 1.3
-pérdida nueva: 0.0000</pre>
-    <p>Los valores hacia delante son los de la tabla a mano: \( m=6,\ z=7,\ e=-3,\ L=9 \). Hacia atrás: \( \partial L/\partial w = -18 \), \( \partial L/\partial b = -6 \), \( \partial L/\partial m = \partial L/\partial z = -6 \). El paso de descenso lleva a \( w = 2{,}9 \) y \( b = 1{,}3 \) y la nueva pérdida es <code>0.0000</code> (en realidad ≈ 10⁻¹², ruido de redondeo de <code>float32</code>). Es exactamente el mismo cálculo que hace <code>tf.GradientTape</code> en el módulo 1 del Curso 3.</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-8"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 8 · La ida y vuelta de la neurona a mano (−18 y −6) y comprobada sin derivar. En el paso 10, lo mismo con autograd de PyTorch. Pulsas ▶ y se ejecuta en tu navegador; el paso 10, ábrelo en Colab.</span></span></a>
 </section>
 
 </div>

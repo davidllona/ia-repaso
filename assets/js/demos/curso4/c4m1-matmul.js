@@ -45,10 +45,10 @@ Lab.register("curso4/c4m1-matmul", function (root, api) {
         }
         if (q === 2 && !ok) fill = C.terracotaWash;
         D.rect(ctx, xs[q] + c * cs, oy + r * cs, cs, cs, fill, hot ? C.ink : C.line, hot ? 2 : 1);
-        D.text(ctx, String(txt), xs[q] + c * cs + cs / 2, oy + r * cs + cs / 2 + 4, { align: "center", size: cs < 24 ? 10 : 12.5, mono: true, color: C.ink, weight: hot ? 700 : 400 });
+        D.text(ctx, String(txt), xs[q] + c * cs + cs / 2, oy + r * cs + cs / 2 + 4, { align: "center", size: cs < 24 ? 11 : 12.5, mono: true, color: C.ink, weight: hot ? 700 : 400 });
       }
     });
-    D.text(ctx, w < 480 ? "A: usuarios × géneros · B: géneros × películas" : "A: gustos de cada usuario por género · B: géneros de cada película · C: afinidad", w / 2, h - 5, { align: "center", size: 10, color: C.muted });
+    D.text(ctx, w < 480 ? "A: usuarios × géneros · B: géneros × películas" : "A: gustos de cada usuario por género · B: géneros de cada película · C: afinidad", w / 2, h - 5, { align: "center", size: 11, color: C.muted });
     D.text(ctx, "@", xs[0] + st.n * cs + gap / 2, oy + st.m * cs / 2 + 5, { align: "center", size: 16, weight: 700, color: C.ink });
     D.text(ctx, "=", xs[1] + st.k * cs + gap / 2, oy + st.m * cs / 2 + 5, { align: "center", size: 16, weight: 700, color: C.ink });
   }

@@ -43,8 +43,8 @@ Lab.register("curso4/c4m1-dtypes", function (root, api) {
     function box(x, label, name, fill) {
       D.rect(ctx, x, y, bw, 64, fill, C.ink, 1.5);
       D.text(ctx, label, x + bw / 2, y + 20, { align: "center", size: 12, weight: 700, mono: true });
-      D.text(ctx, name, x + bw / 2, y + 40, { align: "center", size: bw < 90 ? 10.5 : 12, mono: true });
-      D.text(ctx, BYTES[name] + " B/elem", x + bw / 2, y + 56, { align: "center", size: 9.5, color: C.muted });
+      D.text(ctx, name, x + bw / 2, y + 40, { align: "center", size: bw < 90 ? 11 : 12, mono: true });
+      D.text(ctx, BYTES[name] + " B/elem", x + bw / 2, y + 56, { align: "center", size: 11, color: C.muted });
     }
     box(x0, "A", st.a, C.cobaltoWash);
     D.text(ctx, st.op, x0 + bw + 20, y + 40, { align: "center", size: 20, weight: 700 });

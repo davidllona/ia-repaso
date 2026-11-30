@@ -40,8 +40,8 @@ Lab.register("curso4/c4m1-gradiente2d", function (root, api) {
     D.arrow(ctx, px, py, px, py - clampv(gy * sc), C.olivaInk, 2.2);
     D.arrow(ctx, px, py, px + clampv(gx * sc), py - clampv(gy * sc), C.ink, 3);
     D.circle(ctx, px, py, 6, C.paper, C.ink, 2.5);
-    D.text(ctx, "∂f/∂x", Math.min(b.x + b.w - 34, Math.max(b.x + 8, px + clampv(gx * sc) / 2)), py + (gy >= 0 ? 14 : -6), { align: "center", size: 10.5, color: C.cobaltoInk, weight: 700 });
-    D.text(ctx, "∂f/∂y", px + (gx >= 0 ? -8 : 8), py - clampv(gy * sc) / 2, { align: gx >= 0 ? "right" : "left", size: 10.5, color: C.olivaInk, weight: 700 });
+    D.text(ctx, "∂f/∂x", Math.min(b.x + b.w - 34, Math.max(b.x + 8, px + clampv(gx * sc) / 2)), py + (gy >= 0 ? 14 : -6), { align: "center", size: 11, color: C.cobaltoInk, weight: 700 });
+    D.text(ctx, "∂f/∂y", px + (gx >= 0 ? -8 : 8), py - clampv(gy * sc) / 2, { align: gx >= 0 ? "right" : "left", size: 11, color: C.olivaInk, weight: 700 });
     D.text(ctx, "∇f", px + clampv(gx * sc) + (gx >= 0 ? 6 : -6), py - clampv(gy * sc) + (gy >= 0 ? -6 : 14), { align: gx >= 0 ? "left" : "right", size: 11, weight: 700 });
   }
   view.draw(draw);

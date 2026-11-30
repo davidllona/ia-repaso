@@ -45,8 +45,8 @@ Lab.register("curso4/c4m1-acumula", function (root, api) {
     trace(P.bad, C.terracota, -5); trace(P.ok, C.oliva, 5);
     ctx.restore();
     D.text(ctx, "L(w) = (w − 3)²", p.box.x + 6, p.box.y + 14, { size: 11, mono: true, weight: 700 });
-    D.text(ctx, "● con zero_grad (correcto)", p.box.x + p.box.w - 6, p.box.y + 14, { size: 10.5, align: "right", color: C.olivaInk, weight: 600 });
-    D.text(ctx, "● sin zero_grad (acumula)", p.box.x + p.box.w - 6, p.box.y + 28, { size: 10.5, align: "right", color: C.terracotaInk, weight: 600 });
+    D.text(ctx, "● con zero_grad (correcto)", p.box.x + p.box.w - 6, p.box.y + 14, { size: 11, align: "right", color: C.olivaInk, weight: 600 });
+    D.text(ctx, "● sin zero_grad (acumula)", p.box.x + p.box.w - 6, p.box.y + 28, { size: 11, align: "right", color: C.terracotaInk, weight: 600 });
   }
   view.draw(function (ctx, w, h, C) { if (st.mode === "acum") drawAcum(ctx, w, h, C); else drawBucle(ctx, w, h, C); });
   function update() {

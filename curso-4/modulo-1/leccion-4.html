@@ -20,29 +20,82 @@
     <div>
       <p class="eyebrow">Curso 4 · Módulo 1 · Lección 4 de 8</p>
       <h1>Broadcasting: se alinea por la derecha y solo se estira el 1</h1>
-      <p class="lead">El sesgo <code>(10,)</code> se suma a una salida <code>(32, 10)</code> sin que lo copies 32 veces. La misma regla que lo permite convierte una resta inocente en una pérdida equivocada, sin ningún error.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-1.html">Índice del módulo</a></p>
+      <p class="lead">Sumar tensores de formas distintas es posible si encajan. Dos reglas lo deciden. Y hay una trampa que no da error pero calcula mal la pérdida.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-1.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Ana, Luis y Eva tienen un extra de interés <code>[[1], [2], [3]]</code>, forma <code>(3, 1)</code>, y cuatro películas tienen puntos base <code>[10, 20, 30, 40]</code>, forma <code>(4,)</code>. Al sumarlos, ¿sale un error, 3 números, 4 o 12?<span class="hint"></span></summary>
+  <summary>Ana, Luis y Eva tienen un extra de interés [[1], [2], [3]], forma (3, 1). Cuatro películas tienen puntos base [10, 20, 30, 40], forma (4,). Al sumarlos, ¿sale un error, 3 números, 4 o 12?<span class="hint"></span></summary>
   <div>
-    <p><strong>12 números</strong>, una tabla <code>(3, 4)</code>: cada usuario con cada película. La columna se estira hacia la derecha y la fila hacia abajo, y la casilla (i, j) es el extra del usuario i más los puntos de la película j (Ana con <em>Toy Story</em>: 1 + 10 = 11).</p>
+    <p><strong>12 números</strong>, una tabla (3, 4): cada usuario con cada película. Ana con <em>Toy Story</em>: 1 + 10 = 11.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Estirar el pequeño sin copiar nada</h2>
-<p>Cuando dos tensores tienen formas distintas, PyTorch intenta <strong>estirar el más pequeño</strong>, repitiéndolo las veces necesarias para que encaje (sin copiar memoria de verdad). Es el <strong>broadcasting</strong>, con dos reglas:</p>
+<h2 id="idea">1 · Formas distintas: estirar el pequeño</h2>
+<p>Si dos tensores tienen formas distintas, PyTorch intenta <strong>estirar el pequeño</strong>: lo repite las veces necesarias para que encaje. No copia memoria de verdad; solo lo lee varias veces. Eso es el <strong>broadcasting</strong> (en inglés, «difundir»).</p>
+<div class="anim-pasos" data-titulo="Usuarios (3, 1) + películas (4,)">
+  <div class="paso"><p><strong>1.</strong> Una columna con el extra de cada usuario y una fila con los puntos de cada película.</p><span class="grande">[[1], [2], [3]] + [10, 20, 30, 40]</span></div>
+  <div class="paso"><p><strong>2.</strong> La fila no tiene eje de filas: se le pone uno de tamaño 1 por la izquierda.</p><span class="grande">(3, 1) y (1, 4)</span></div>
+  <div class="paso"><p><strong>3.</strong> La columna se estira hacia la derecha: 4 copias de cada extra.</p><span class="grande">(3, 1) → (3, 4)</span></div>
+  <div class="paso"><p><strong>4.</strong> La fila se estira hacia abajo: 3 copias.</p><span class="grande">(1, 4) → (3, 4)</span></div>
+  <div class="paso"><p><strong>5.</strong> Ahora se suma casilla a casilla. Ana + <em>Toy Story</em>; Eva + la cuarta.</p><span class="grande">1 + 10 = 11 · 3 + 40 = 43</span></div>
+</div>
+</section>
+
+<section>
+<h2 id="reglas">2 · Las dos reglas</h2>
 <ol class="pasos">
-  <li><strong>Alinea las formas por la derecha.</strong> Al que tiene menos ejes se le añaden unos de tamaño 1 por la izquierda: <code>(4,)</code> se trata como <code>(1, 4)</code>.</li>
-  <li><strong>Eje a eje, los tamaños deben ser iguales o uno de ellos 1.</strong> El 1 se estira. Dos tamaños distintos sin ningún 1: error.</li>
+  <li><strong>Alinea las formas por la derecha.</strong> Si a una le faltan ejes, se rellenan con 1 por la izquierda.</li>
+  <li><strong>Eje a eje, los tamaños son iguales o uno vale 1.</strong> El 1 se estira. Dos tamaños distintos sin ningún 1: error.</li>
 </ol>
-<p>Lo usas en cada capa: <code>X @ W</code> mide <code>(32, 10)</code> y el sesgo <code>(10,)</code>. Alineados, <code>(32, 10)</code> y <code>(1, 10)</code>: el sesgo se repite en las 32 filas. En cambio <code>(2, 3) + (2,)</code> falla: el vector se alinea con el eje de 3 y 3 ≠ 2 («The size of tensor a (3) must match the size of tensor b (2) at non-singleton dimension 1»). Se arregla dándole forma de columna: <code>v[:, None]</code> o <code>v.unsqueeze(1)</code>, forma <code>(2, 1)</code>.</p>
-<p>Lo peligroso no es el error, sino cuando <strong>no</strong> hay error. Una capa con una salida devuelve <code>(N, 1)</code>, pero las etiquetas suelen venir como <code>(N,)</code>. Al restarlas, <code>(N, 1) − (1, N)</code> da una matriz <code>(N, N)</code>: todas las predicciones contra todas las etiquetas.</p>
+<table>
+  <thead><tr><th>Suma</th><th>Alineadas</th><th>Resultado</th></tr></thead>
+  <tbody>
+    <tr><td>(3, 1) + (4,)</td><td>(3, 1) y (1, 4)</td><td>(3, 4)</td></tr>
+    <tr><td>(32, 10) + (10,)</td><td>(32, 10) y (1, 10)</td><td>(32, 10)</td></tr>
+    <tr><td>(2, 3) + (2,)</td><td>(2, 3) y (1, 2)</td><td>Error: 3 ≠ 2</td></tr>
+  </tbody>
+</table>
+</section>
+
+<section>
+<h2 id="sesgo">3 · Lo usas en cada capa: el sesgo</h2>
+<p>En una capa de red, <code>X @ W</code> da una fila por película. Con 32 películas y 10 salidas, mide (32, 10).</p>
+<p>El <strong>sesgo</strong> es un ajuste por salida: 10 números, forma (10,). El broadcasting lo repite en las 32 filas sin escribir ningún bucle.</p>
+<ul class="flow">
+  <li class="a">X @ W<small>(32, 10)</small></li>
+  <li class="d">+ sesgo<small>(10,) → (1, 10) → (32, 10)</small></li>
+  <li class="c">salida<small>(32, 10)</small></li>
+</ul>
+</section>
+
+<section>
+<h2 id="columna">4 · Si no encaja: dale forma de columna</h2>
+<p>Quieres sumar un número <em>por fila</em> a una tabla (2, 3), con <code>v = [1, 2]</code>. Así falla: <code>v</code> se alinea con las 3 columnas.</p>
+<div class="anim-pasos" data-titulo="Arreglar (2, 3) + (2,)">
+  <div class="paso"><p><strong>1.</strong> Alineadas por la derecha.</p><span class="grande">(2, 3) y (1, 2)</span></div>
+  <div class="paso"><p><strong>2.</strong> Último eje: 3 frente a 2, y ninguno vale 1.</p><span class="grande">Error: «size … (3) must match … (2)»</span></div>
+  <div class="paso"><p><strong>3.</strong> Pon <code>v</code> de pie, como columna: <code>v[:, None]</code>, <code>v.unsqueeze(1)</code> o <code>v.reshape(2, 1)</code>.</p><span class="grande">(2,) → (2, 1)</span></div>
+  <div class="paso"><p><strong>4.</strong> Ahora: 2 con 2 coincide; 1 con 3 se estira.</p><span class="grande">(2, 3) + (2, 1) → (2, 3)</span></div>
+</div>
+<p><code>unsqueeze</code> significa «añade un eje de tamaño 1 en esta posición».</p>
+</section>
+
+<section>
+<h2 id="numeros">5 · La trampa: no hay error, pero está mal</h2>
+<p>Una red con una salida devuelve las predicciones como columna, (N, 1). Las notas reales suelen venir como fila, (N,). Al restarlas no hay error: sale una tabla (N, N), <strong>todas contra todas</strong>.</p>
+<p>El <strong>MSE</strong> (error cuadrático medio) es la media de los errores al cuadrado. Con predicciones perfectas debe dar 0.</p>
+<div class="anim-pasos" data-titulo="Tres películas, predicciones perfectas">
+  <div class="paso"><p><strong>1.</strong> Notas reales (3,) y predicciones (3, 1). Son iguales.</p><span class="grande">[1, 2, 3] y [[1], [2], [3]]</span></div>
+  <div class="paso"><p><strong>2.</strong> La resta se estira a (3, 3): cada predicción contra cada nota.</p><span class="grande">[[0, −1, −2], [1, 0, −1], [2, 1, 0]]</span></div>
+  <div class="paso"><p><strong>3.</strong> Al cuadrado y sumado.</p><span class="grande">0+1+4 + 1+0+1 + 4+1+0 = 12</span></div>
+  <div class="paso"><p><strong>4.</strong> Media de 9 casillas, en vez de 0.</p><span class="grande">12 / 9 = 1,3333</span></div>
+  <div class="paso"><p><strong>5.</strong> Arreglo: las dos en columna con <code>y_real.reshape(-1, 1)</code>. Resta par a par.</p><span class="grande">MSE = 0</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso4/c4m1-broadcast" data-titulo="Broadcasting: formas compatibles y la trampa de la pérdida">
@@ -50,33 +103,34 @@
   <div class="observa">Se compara eje a eje desde la derecha. Sin <code>reshape</code>, las celdas naranja no deberían existir y el MSE no es 0.</div>
 </figure>
 
-<section>
-<h2 id="numeros">Con números: una pérdida mal calculada</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico</span>
-  <p>Notas reales de tres películas <code>y_real = [1, 2, 3]</code>, forma <code>(3,)</code>. La red acierta todas: <code>y_pred = [[1], [2], [3]]</code>, forma <code>(3, 1)</code>. La pérdida debería ser 0.</p>
-  <ol class="pasos">
-    <li>La resta da <code>(3, 3)</code>; la celda (i, j) es <code>i − j</code>: <code>[[0, −1, −2], [1, 0, −1], [2, 1, 0]]</code>.</li>
-    <li>Cuadrados: <code>[[0, 1, 4], [1, 0, 1], [4, 1, 0]]</code>, que suman <strong>12</strong>.</li>
-    <li>Media de 9 celdas: 12 / 9 = <strong>1,3333</strong> en vez de 0.</li>
-  </ol>
-  <p>Con <code>y_real.reshape(-1, 1)</code> las dos miden <code>(3, 1)</code>, la resta es par a par y la media da <strong>0</strong>.</p>
-</div>
-</section>
-
 <details class="predice">
-  <summary>¿Qué forma tiene <code>(5, 1, 4) + (3, 1)</code>: error, <code>(5, 3, 4)</code> o <code>(5, 1, 4)</code>?<span class="hint"></span></summary>
+  <summary>¿Qué forma tiene (5, 1, 4) + (3, 1): error, (5, 3, 4) o (5, 1, 4)?<span class="hint"></span></summary>
   <div>
-    <p><strong><code>(5, 3, 4)</code></strong>. Alineadas por la derecha: <code>(5, 1, 4)</code> y <code>(1, 3, 1)</code>. Eje a eje: 5 con 1 → 5; 1 con 3 → 3; 4 con 1 → 4. En cada eje uno vale 1, así que todo se estira.</p>
+    <p><strong>(5, 3, 4)</strong>. Alineadas: (5, 1, 4) y (1, 3, 1). Eje a eje: 5 con 1 → 5; 1 con 3 → 3; 4 con 1 → 4.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Broadcasting</dt><dd>Estirar el tensor pequeño, sin copiar, para operar con el grande. <em>(3, 1) + (4,) → (3, 4).</em></dd></div>
+  <div><dt>Regla 1</dt><dd>Alinear por la derecha; los ejes que faltan valen 1. <em>(4,) se lee (1, 4).</em></dd></div>
+  <div><dt>Regla 2</dt><dd>Eje a eje: iguales o uno vale 1. <em>3 frente a 2: error.</em></dd></div>
+  <div><dt>Sesgo</dt><dd>Un ajuste por salida, repetido en todas las filas. <em>(32, 10) + (10,).</em></dd></div>
+  <div><dt><code>unsqueeze</code></dt><dd>Añade un eje de tamaño 1. <em><code>v.unsqueeze(1)</code>: (2,) → (2, 1).</em></dd></div>
+  <div><dt><code>v[:, None]</code></dt><dd>Lo mismo, escrito con corchetes. <em>Pone el vector de pie.</em></dd></div>
+  <div><dt>MSE</dt><dd>Media de los errores al cuadrado. <em>Predicciones perfectas → 0.</em></dd></div>
+  <div><dt>La trampa (N, 1) − (N,)</dt><dd>Sale (N, N) sin error. <em>MSE 1,3333 en vez de 0.</em></dd></div>
+  <div><dt><code>reshape(-1, 1)</code></dt><dd>Convierte en columna y arregla la trampa. <em>(3,) → (3, 1).</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
     <li>Broadcasting alinea por la derecha y estira los ejes que valen 1 (o faltan).</li>
-    <li><code>(32, 10) + (10,)</code> es el sesgo de una capa; <code>(2, 3) + (2,)</code> falla: usa <code>(2, 1)</code>.</li>
-    <li><code>(N, 1) − (N,)</code> da <code>(N, N)</code> sin avisar: iguala las formas antes de restar.</li>
+    <li>(32, 10) + (10,) es el sesgo de una capa; (2, 3) + (2,) falla: usa (2, 1).</li>
+    <li>(N, 1) − (N,) da (N, N) sin avisar: iguala las formas antes de restar.</li>
   </ul>
 </div>
 
@@ -94,29 +148,29 @@
     "4.0"
    ],
    "correcta": 1,
-   "porque": "<code>(2, 1) − (2,)</code> hace broadcasting y da una matriz <code>(2, 2)</code> con todas las diferencias cruzadas: <code>[[0, −2], [2, 0]]</code>. Sus cuadrados son 0, 4, 4, 0: suman 8, y 8 / 4 celdas = 2.0. Con predicciones perfectas debería salir 0, pero no hay ningún error que lo avise. Con <code>y_real.reshape(-1, 1)</code> saldría 0."
+   "porque": "(2, 1) − (2,) se estira a una tabla (2, 2) con todas las diferencias cruzadas: [[0, −2], [2, 0]]. Sus cuadrados son 0, 4, 4, 0: suman 8, y 8 / 4 casillas = 2.0. Debería salir 0, y nada lo avisa. Con <code>y_real.reshape(-1, 1)</code> saldría 0."
   },
   {
-   "q": "¿Qué forma tiene la suma de un tensor <code>(32, 10)</code> y un sesgo <code>(10,)</code>?",
+   "q": "¿Qué forma tiene la suma de un tensor (32, 10) y un sesgo (10,)?",
    "opciones": [
     "Error: 32 ≠ 10",
-    "<code>(32, 10)</code>",
-    "<code>(10, 32)</code>",
-    "<code>(32, 10, 10)</code>"
+    "(32, 10)",
+    "(10, 32)",
+    "(32, 10, 10)"
    ],
    "correcta": 1,
-   "porque": "Alineadas por la derecha son <code>(32, 10)</code> y <code>(1, 10)</code>: el último eje coincide (10) y el primero vale 1 en el sesgo, así que se estira a 32 filas. Así suma su sesgo cualquier capa lineal."
+   "porque": "Alineadas por la derecha son (32, 10) y (1, 10): el último eje coincide (10) y el primero vale 1 en el sesgo, así que se estira a 32 filas. Así suma su sesgo cualquier capa."
   },
   {
    "q": "¿Cuál de estas sumas es <strong>imposible</strong> por broadcasting?",
    "opciones": [
-    "<code>(3, 1) + (4,)</code>",
-    "<code>(2, 3) + (3,)</code>",
-    "<code>(2, 3) + (2,)</code>",
-    "<code>(2, 3) + (2, 1)</code>"
+    "(3, 1) + (4,)",
+    "(2, 3) + (3,)",
+    "(2, 3) + (2,)",
+    "(2, 3) + (2, 1)"
    ],
    "correcta": 2,
-   "porque": "En <code>(2, 3) + (2,)</code> el vector se alinea con el último eje: 3 frente a 2 y ninguno vale 1, error. Las demás funcionan: <code>(3, 4)</code>, <code>(2, 3)</code> y <code>(2, 3)</code>. Para sumar un número por fila hay que usar <code>(2, 1)</code>, como en la última opción."
+   "porque": "En (2, 3) + (2,) el vector se alinea con el último eje: 3 frente a 2 y ninguno vale 1, error. Las demás funcionan: (3, 4), (2, 3) y (2, 3). Para sumar un número por fila hay que usar (2, 1), como en la última opción."
   }
  ]
 }
@@ -144,14 +198,11 @@
     <li><strong>Eje 1:</strong> 1 frente a 4 → vale (se estira la columna); resultado 4. <strong>Eje 0:</strong> 3 frente a 1 → vale (se estira la fila); resultado 3. Forma del resultado: <code>(3, 4)</code>.</li>
     <li><strong>Sumar casilla a casilla</strong> con las copias estiradas: la casilla (i, j) es <code>col[i] + fila[j]</code>, el extra del usuario i más los puntos base de la película j.</li>
   </ol>
-  <table>
-    <thead><tr><th></th><th>Toy Story (10)</th><th>Shrek (20)</th><th>Titanic (30)</th><th>Matrix (40)</th></tr></thead>
-    <tbody>
-      <tr><th scope="row">Ana (1)</th><td class="res">11</td><td class="res">21</td><td class="res">31</td><td class="res">41</td></tr>
-      <tr><th scope="row">Luis (2)</th><td class="res">12</td><td class="res">22</td><td class="res">32</td><td class="res">42</td></tr>
-      <tr><th scope="row">Eva (3)</th><td class="res">13</td><td class="res">23</td><td class="res">33</td><td class="res">43</td></tr>
-    </tbody>
-  </table>
+  <ul>
+  <li><strong>Ana (1)</strong> — <em>Toy Story (10)</em>: 11; <em>Shrek (20)</em>: 21; <em>Titanic (30)</em>: 31; <em>Matrix (40)</em>: 41</li>
+  <li><strong>Luis (2)</strong> — <em>Toy Story (10)</em>: 12; <em>Shrek (20)</em>: 22; <em>Titanic (30)</em>: 32; <em>Matrix (40)</em>: 42</li>
+  <li><strong>Eva (3)</strong> — <em>Toy Story (10)</em>: 13; <em>Shrek (20)</em>: 23; <em>Titanic (30)</em>: 33; <em>Matrix (40)</em>: 43</li>
+</ul>
 </div>
 
 <p>Esto explica el sesgo de una capa: <code>(32, 10) + (10,)</code> se alinea como <code>(32, 10)</code> y <code>(1, 10)</code>; el vector de 10 sesgos se repite en cada una de las 32 filas. Y explica el fallo: <code>(2, 3) + (2,)</code> se alinea como <code>(2, 3)</code> y <code>(1, 2)</code>, y en el último eje 3 ≠ 2 y ninguno es 1: <em>«The size of tensor a (3) must match the size of tensor b (2) at non-singleton dimension 1»</em>. La solución es darle al vector forma de columna: <code>v[:, None]</code> o <code>v.reshape(2, 1)</code> (forma <code>(2, 1)</code>) y se estira hacia la derecha.</p>
@@ -166,7 +217,7 @@
     <li><strong>Cuadrados:</strong> <code>[[0, 1, 4], [1, 0, 1], [4, 1, 0]]</code>, que suman 0+1+4+1+0+1+4+1+0 = <strong>12</strong>.</li>
     <li><strong>Media de las 9 celdas:</strong> 12 / 9 = <strong>1,3333</strong> en lugar de 0.</li>
   </ol>
-  <p>La corrección: <code>y_real.reshape(-1, 1)</code> pone las dos en forma <code>(3, 1)</code> y la resta es par a par; la media da 0. El <a href="#frag-11">fragmento 11</a> lo ejecuta y da exactamente 1,3333 y 0.</p>
+  <p>La corrección: <code>y_real.reshape(-1, 1)</code> pone las dos en forma <code>(3, 1)</code> y la resta es par a par; la media da 0. El <a href="laboratorio.html#paso-5">paso 5 del laboratorio</a> lo ejecuta y da exactamente 1,3333 y 0.</p>
 </div>
 
 <div class="callout recuerda">
@@ -182,145 +233,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<!-- ---------- Fragmento 11 ---------- -->
-<article class="snippet" data-lang="python" id="frag-11">
-  <header>
-    <h3>11 · Broadcasting: sumar formas distintas y la trampa de la pérdida</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Ver cuándo PyTorch estira un tensor para que encaje con otro, qué error da cuando no es posible y cómo una resta entre formas <code>(3, 1)</code> y <code>(3,)</code> produce silenciosamente una pérdida equivocada.</p>
-  </header>
-  <pre class="code"><code>import torch
-
-col = torch.tensor([[1.0], [2.0], [3.0]])
-fila = torch.tensor([10.0, 20.0, 30.0, 40.0])
-print((col + fila).shape)
-print(col + fila)
-
-M = torch.arange(6.0).reshape(2, 3)
-print(M + torch.tensor([10.0, 20.0, 30.0]))
-v = torch.tensor([1.0, 2.0])
-try:
-    M + v
-except RuntimeError as err:
-    print("Error:", err)
-print(M + v[:, None])
-print(M + v.reshape(2, 1))
-
-y_real = torch.tensor([1.0, 2.0, 3.0])
-y_pred = torch.tensor([[1.0], [2.0], [3.0]])
-print((y_pred - y_real).shape)
-print("MSE mal :", ((y_pred - y_real) ** 2).mean())
-print("MSE bien:", ((y_pred - y_real.reshape(-1, 1)) ** 2).mean())</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>Importa PyTorch.</td></tr>
-        <tr data-lines="3"><td><code>col = torch.tensor([[1.0], [2.0], [3.0]])</code></td><td><code>col</code>: una columna, forma <code>(3, 1)</code>.</td></tr>
-        <tr data-lines="4"><td><code>fila = torch.tensor([10.0, 20.0, 30.0, 40.0])</code></td><td><code>fila</code>: un vector, forma <code>(4,)</code>.</td></tr>
-        <tr data-lines="5"><td><code>print((col + fila).shape)</code></td><td>La forma del resultado: <code>(3, 4)</code>. Alineadas por la derecha: <code>(3, 1)</code> y <code>(1, 4)</code>.</td></tr>
-        <tr data-lines="6"><td><code>print(col + fila)</code></td><td>La tabla resultante: cada fila de <code>col</code> se suma a toda la fila.</td></tr>
-        <tr data-lines="8"><td><code>M = torch.arange(6.0).reshape(2, 3)</code></td><td>Una matriz 2×3 con los números 0…5.</td></tr>
-        <tr data-lines="9"><td><code>print(M + torch.tensor([10.0, 20.0, 30.0]))</code></td><td>Sumar un vector de 3 elementos a una matriz (2, 3): el vector se repite en cada fila.</td></tr>
-        <tr data-lines="10"><td><code>v = torch.tensor([1.0, 2.0])</code></td><td>Un vector de 2 elementos.</td></tr>
-        <tr data-lines="11-14"><td><code>try:
-    M + v
-except RuntimeError as err:
-    print("Error:", err)</code></td><td>Intentar sumarlo a la matriz (2, 3) falla: alineado por la derecha, 3 se compara con 2.</td></tr>
-        <tr data-lines="15"><td><code>print(M + v[:, None])</code></td><td>La solución: darle forma de columna con <code>v[:, None]</code> (el <code>None</code> inserta un eje nuevo)…</td></tr>
-        <tr data-lines="16"><td><code>print(M + v.reshape(2, 1))</code></td><td>… o con <code>reshape(2, 1)</code>. Ahora el vector se estira hacia la derecha.</td></tr>
-        <tr data-lines="18"><td><code>y_real = torch.tensor([1.0, 2.0, 3.0])</code></td><td>Valores reales, forma <code>(3,)</code>.</td></tr>
-        <tr data-lines="19"><td><code>y_pred = torch.tensor([[1.0], [2.0], [3.0]])</code></td><td>Predicciones perfectas, pero con forma <code>(3, 1)</code> (como las que daría una capa con una sola salida).</td></tr>
-        <tr data-lines="20"><td><code>print((y_pred - y_real).shape)</code></td><td>La resta no tiene forma <code>(3,)</code> ni <code>(3, 1)</code>: ¡es <code>(3, 3)</code>!</td></tr>
-        <tr data-lines="21"><td><code>print("MSE mal :", ((y_pred - y_real) ** 2).mean())</code></td><td>La pérdida cuadrática media «mala»: promedia los 9 pares «todos contra todos».</td></tr>
-        <tr data-lines="22"><td><code>print("MSE bien:", ((y_pred - y_real.reshape(-1, 1)) ** 2).mean())</code></td><td>La buena: <code>y_real.reshape(-1, 1)</code> pone las dos en forma <code>(3, 1)</code> y la resta es par a par.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>torch.Size([3, 4])
-tensor([[11., 21., 31., 41.],
-        [12., 22., 32., 42.],
-        [13., 23., 33., 43.]])
-tensor([[10., 21., 32.],
-        [13., 24., 35.]])
-Error: The size of tensor a (3) must match the size of tensor b (2) at non-singleton dimension 1
-tensor([[1., 2., 3.],
-        [5., 6., 7.]])
-tensor([[1., 2., 3.],
-        [5., 6., 7.]])
-torch.Size([3, 3])
-MSE mal : tensor(1.3333)
-MSE bien: tensor(0.)</pre>
-    <p>La suma columna + fila produce una tabla de 3×4 en la que la celda (i, j) es <code>col[i] + fila[j]</code> (la primera fila es <code>11, 21, 31, 41</code>). Sumar un vector de 2 elementos a una matriz de 3 columnas da <em>«The size of tensor a (3) must match the size of tensor b (2) at non-singleton dimension 1»</em>. Y la trampa: con predicciones <strong>perfectas</strong> la pérdida «mala» sale <strong>1.3333</strong> (suma de cuadrados 12 entre 9 celdas) y la correcta <strong>0</strong>. No hay ningún error ni aviso: solo un entrenamiento que no mejora. Por eso, al escribir una pérdida a mano, imprime siempre las formas.</p>
-  </div>
-</article>
-
-<!-- ---------- Fragmento 6 ---------- -->
-<article class="snippet" data-lang="python" id="frag-6">
-  <header>
-    <h3>6 · Transponer, permutar, añadir ejes y unir tensores</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Reordenar ejes (<code>T</code>, <code>transpose</code>, <code>permute</code>), añadir o quitar ejes de tamaño 1 (<code>unsqueeze</code>, <code>squeeze</code>) y juntar tensores con <code>cat</code> y <code>stack</code>.</p>
-  </header>
-  <pre class="code"><code>import torch
-
-m = torch.arange(1, 7).reshape(2, 3)
-print(m.T)
-print(m.transpose(0, 1).shape)
-
-lote = torch.zeros(2, 3, 4, 5)
-print(lote.permute(0, 2, 3, 1).shape)
-
-print(m.unsqueeze(0).shape, m.unsqueeze(-1).shape)
-print(torch.zeros(1, 3, 1).squeeze().shape, torch.zeros(1, 3, 1).squeeze(0).shape)
-
-a = torch.tensor([[1, 2, 3], [4, 5, 6]])
-b = torch.tensor([[7, 8, 9], [10, 11, 12]])
-print(torch.cat([a, b], dim=0).shape, torch.cat([a, b], dim=1).shape)
-print(torch.stack([a, b]).shape, torch.stack([a, b], dim=2).shape)
-print(a.flatten(), a.view(-1).shape)</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>Importa PyTorch.</td></tr>
-        <tr data-lines="3"><td><code>m = torch.arange(1, 7).reshape(2, 3)</code></td><td>Una matriz 2×3 con los enteros del 1 al 6 (<code>arange(1, 7)</code> y <code>reshape</code>).</td></tr>
-        <tr data-lines="4"><td><code>print(m.T)</code></td><td><code>m.T</code>: la transpuesta, de forma <code>(3, 2)</code>.</td></tr>
-        <tr data-lines="5"><td><code>print(m.transpose(0, 1).shape)</code></td><td><code>transpose(0, 1)</code> intercambia los ejes 0 y 1: lo mismo que <code>.T</code> en una matriz.</td></tr>
-        <tr data-lines="7"><td><code>lote = torch.zeros(2, 3, 4, 5)</code></td><td>Un tensor de 4 ejes con la forma de un lote de imágenes en el orden de PyTorch: (lote 2, canales 3, alto 4, ancho 5).</td></tr>
-        <tr data-lines="8"><td><code>print(lote.permute(0, 2, 3, 1).shape)</code></td><td><code>permute(0, 2, 3, 1)</code> reordena <em>todos</em> los ejes a la vez: ahora (lote, alto, ancho, canales), el orden de Keras/TensorFlow.</td></tr>
-        <tr data-lines="10"><td><code>print(m.unsqueeze(0).shape, m.unsqueeze(-1).shape)</code></td><td><code>unsqueeze(k)</code> inserta un eje nuevo de tamaño 1 en la posición <code>k</code> (<code>-1</code> = al final).</td></tr>
-        <tr data-lines="11"><td><code>print(torch.zeros(1, 3, 1).squeeze().shape, torch.zeros(1, 3, 1).squeeze(0).shape)</code></td><td><code>squeeze()</code> elimina <em>todos</em> los ejes de tamaño 1; <code>squeeze(0)</code> solo el eje 0.</td></tr>
-        <tr data-lines="13"><td><code>a = torch.tensor([[1, 2, 3], [4, 5, 6]])</code></td><td>Dos matrices 2×3 de enteros.</td></tr>
-        <tr data-lines="14"><td><code>b = torch.tensor([[7, 8, 9], [10, 11, 12]])</code></td><td>Segunda matriz.</td></tr>
-        <tr data-lines="15"><td><code>print(torch.cat([a, b], dim=0).shape, torch.cat([a, b], dim=1).shape)</code></td><td><code>torch.cat([a, b], dim=0)</code> pega a lo largo de un eje que <strong>ya existe</strong>: por filas da (4, 3), por columnas (<code>dim=1</code>) da (2, 6).</td></tr>
-        <tr data-lines="16"><td><code>print(torch.stack([a, b]).shape, torch.stack([a, b], dim=2).shape)</code></td><td><code>torch.stack([a, b])</code> apila en un eje <strong>nuevo</strong> (<code>dim=0</code> por defecto): (2, 2, 3); con <code>dim=2</code> el eje nuevo va al final: (2, 3, 2).</td></tr>
-        <tr data-lines="17"><td><code>print(a.flatten(), a.view(-1).shape)</code></td><td><code>flatten()</code> aplana todo en un eje; <code>view(-1)</code> hace lo mismo calculando la longitud solo.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>tensor([[1, 4],
-        [2, 5],
-        [3, 6]])
-torch.Size([3, 2])
-torch.Size([2, 4, 5, 3])
-torch.Size([1, 2, 3]) torch.Size([2, 3, 1])
-torch.Size([3]) torch.Size([3, 1])
-torch.Size([4, 3]) torch.Size([2, 6])
-torch.Size([2, 2, 3]) torch.Size([2, 3, 2])
-tensor([1, 2, 3, 4, 5, 6]) torch.Size([6])</pre>
-    <p>Las formas lo cuentan todo. <code>permute(0, 2, 3, 1)</code> convierte <code>(2, 3, 4, 5)</code> en <code>(2, 4, 5, 3)</code>: el eje de canales (3) viaja al final. <code>squeeze()</code> convierte <code>(1, 3, 1)</code> en <code>(3,)</code> mientras que <code>squeeze(0)</code> solo quita el primero y deja <code>(3, 1)</code>. Diferencia a recordar: <code>cat</code> mantiene el número de ejes (<code>(2,3)+(2,3)</code> → <code>(4,3)</code>), <code>stack</code> lo aumenta en uno (→ <code>(2,2,3)</code>). Estas operaciones de forma son las que arreglarán el 90 % de tus errores de «shapes cannot be multiplied».</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-5"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 5 · Usuarios más películas en una tabla, el sesgo de una capa, el error de (2, 3) + (2,) y la pérdida que da 1,3333 con predicciones perfectas. Pulsas ▶ y se ejecuta en tu navegador.</span></span></a>
 </section>
 
 </div>

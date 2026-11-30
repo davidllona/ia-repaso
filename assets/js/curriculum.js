@@ -373,7 +373,8 @@ window.CURRICULUM = {
             {"n": 5, "slug": "leccion-5", "title": "from_numpy comparte memoria; torch.tensor copia", "blurb": "Una lista de reproducción compartida o copiada: from_numpy, torch.tensor, .numpy(), el float64 de NumPy, tablas de Pandas y .detach() para dibujar.", "min": 2},
             {"n": 6, "slug": "leccion-6", "title": "La derivada es una pendiente, y el gradiente una flecha cuesta arriba", "blurb": "De la secante a la tangente: (x²)' = 2x, la regla de la cadena, derivadas parciales y el gradiente que apunta cuesta arriba.", "min": 3},
             {"n": 7, "slug": "leccion-7", "title": "Autograd apunta cada operación y la recorre hacia atrás", "blurb": "Marcar, calcular, backward() y leer .grad: ∂L/∂w = −18 a mano y con PyTorch, el grafo dinámico, detach y no_grad.", "min": 3},
-            {"n": 8, "slug": "leccion-8", "title": "El bucle que aprende: backward suma, así que vacía el cubo en cada paso", "blurb": "backward() suma a .grad (4, 8, 12…), el orden del bucle, w -= lr * w.grad en no_grad, el factor (1 − 2η) y la recta que encuentra el descenso.", "min": 3}
+            {"n": 8, "slug": "leccion-8", "title": "El bucle que aprende: backward suma, así que vacía el cubo en cada paso", "blurb": "backward() suma a .grad (4, 8, 12…), el orden del bucle, w -= lr * w.grad en no_grad, el factor (1 − 2η) y la recta que encuentra el descenso.", "min": 3},
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿qué película recomendar? Tensores y derivadas, a mano y con PyTorch", "blurb": "Un cuaderno que ejecutas tú: la tabla de notas como tensor, formas, recortes, productos, broadcasting y un bucle que aprende una recta, primero con NumPy en tu navegador y luego con PyTorch en Colab.", "min": 50}
           ]
         },
         {

@@ -27,7 +27,7 @@ Lab.register("curso4/c4m1-grafo", function (root, api) {
   }
   function f1(v) { return (Math.round(v * 100) / 100).toString().replace("-", "−"); }
   function draw(ctx, w, h, C) {
-    var M = model(), narrow = w < 480, cw = w / 5, bwid = Math.min(86, cw - (narrow ? 8 : 12)), bh = narrow ? 66 : 70, ym = h * 0.40, yb = h * 0.78, ytop = h * 0.15, ybot = h * 0.60;
+    var M = model(), narrow = w < 480, cw = w / 5, bwid = Math.min(86, cw - (narrow ? 4 : 12)), bh = narrow ? 66 : 70, ym = h * 0.40, yb = h * 0.78, ytop = h * 0.15, ybot = h * 0.60;
     var P = {
       w: [cw * 0.5, ytop + 10, "w", S.w, "leaf", S.rgW], x: [cw * 0.5, ybot - 4, "x", S.x, "leaf", S.rgX],
       m: [cw * 1.5, ym, "m", M.v.m, "Mul", M.rg.m], z: [cw * 2.5, ym, "z", M.v.z, "Add", M.rg.z], b: [cw * 2.5, yb, "b", S.b, "leaf", S.rgB],
@@ -53,19 +53,19 @@ Lab.register("curso4/c4m1-grafo", function (root, api) {
       var p = P[k], leaf = p[4] === "leaf", rg = p[5], gv = M.g[k];
       var fill = leaf ? (rg ? C.cobaltoWash : C.paper) : (rg ? C.terracotaWash : C.paper);
       D.rect(ctx, p[0] - bwid / 2, p[1] - bh / 2, bwid, bh, fill, C.ink, rg ? 2 : 1.1);
-      var fs = narrow ? 9 : 10;
-      D.text(ctx, p[2] + " = " + f1(p[3]), p[0], p[1] - bh / 2 + 15, { align: "center", size: narrow ? 10 : 11.5, weight: 700, mono: true });
+      var fs = 11;
+      D.text(ctx, p[2] + " = " + f1(p[3]), p[0], p[1] - bh / 2 + 15, { align: "center", size: narrow ? 11 : 11.5, weight: 700, mono: true });
       D.text(ctx, "rg=" + (rg ? "True" : "False"), p[0], p[1] - bh / 2 + 29, { align: "center", size: fs, mono: true, color: rg ? C.cobaltoInk : C.muted });
-      var fn = leaf ? "hoja" : (rg ? p[4] + "Bwd" : "grad_fn=None");
+      var fn = leaf ? "hoja" : (rg ? p[4] + "Bwd" : (narrow ? "fn=None" : "grad_fn=None"));
       if (k === "m" && S.detach) fn = "detach()";
       D.text(ctx, fn, p[0], p[1] - bh / 2 + 42, { align: "center", size: fs, mono: true, color: C.ink2 });
       if (S.done) {
         var has = gv !== null && gv !== undefined;
-        if (k === "e" || k === "L" || k === "t") { if (k === "L" && M.ok) D.text(ctx, "∂=1", p[0], p[1] - bh / 2 + 57, { align: "center", size: fs, mono: true, weight: 700, color: C.terracotaInk }); else if (k === "t") D.text(ctx, "grad=None", p[0], p[1] - bh / 2 + 57, { align: "center", size: fs, mono: true, color: C.muted }); }
-        else D.text(ctx, has ? ".grad=" + f1(gv) : ".grad=None", p[0], p[1] - bh / 2 + 57, { align: "center", size: fs, mono: true, weight: has ? 700 : 400, color: has ? C.terracotaInk : C.muted });
+        if (k === "e" || k === "L" || k === "t") { if (k === "L" && M.ok) D.text(ctx, "∂=1", p[0], p[1] - bh / 2 + 57, { align: "center", size: fs, mono: true, weight: 700, color: C.terracotaInk }); else if (k === "t") D.text(ctx, narrow ? "g=None" : "grad=None", p[0], p[1] - bh / 2 + 57, { align: "center", size: fs, mono: true, color: C.muted }); }
+        else D.text(ctx, (narrow ? "g=" : ".grad=") + (has ? f1(gv) : "None"), p[0], p[1] - bh / 2 + 57, { align: "center", size: fs, mono: true, weight: has ? 700 : 400, color: has ? C.terracotaInk : C.muted });
       }
     });
-    D.text(ctx, S.done ? "tras L.backward(): flechas naranja = por dónde viajó el gradiente" : "pulsa L.backward() para recorrer el grafo hacia atrás", w / 2, h - 6, { align: "center", size: 10.5, color: C.ink2, weight: 600 });
+    D.text(ctx, S.done ? (narrow ? "naranja = camino del gradiente · g = .grad" : "tras L.backward(): flechas naranja = por dónde viajó el gradiente") : (narrow ? "pulsa L.backward()" : "pulsa L.backward() para recorrer el grafo hacia atrás"), w / 2, h - 6, { align: "center", size: 11, color: C.ink2, weight: 600 });
   }
   view.draw(draw);
   function gs(v) { return v === null ? "None" : "tensor(" + f1(v) + ")"; }
