@@ -5,7 +5,7 @@ Lab.register("curso5/c5m1-parametros", function (root, api) {
   var S = { din: 64, h: 16, dout: 10, n: 32 };
   var PRESETS = [["XOR 2-2-1", 2, 2, 1, 4], ["Lunas 2-8-1", 2, 8, 1, 32], ["Dígitos 64-16-10", 64, 16, 10, 32], ["MNIST 784-100-10", 784, 100, 10, 100]];
 
-  var view = api.view(root, { aspect: 3.6, minH: 110, maxH: 150, label: "Barra con la parte de los parámetros que corresponde a cada tensor" });
+  var view = api.view(root, { aspect: 3.6, minH: 130, maxH: 150, label: "Barra con la parte de los parámetros que corresponde a cada tensor" });
   var ui = api.controls(root), out = api.readout(root);
   var sIn, sH, sOut, sN;
   sIn = ui.slider({ label: "d_in (rasgos de cada película o usuario)", min: 1, max: 784, step: 1, value: S.din, fmt: function (v) { return v; }, onInput: function (v) { S.din = v; update(); } });
@@ -28,7 +28,7 @@ Lab.register("curso5/c5m1-parametros", function (root, api) {
   view.draw(function (ctx, w, h, C) {
     var P = parts(), tot = P.reduce(function (s, q) { return s + q.n; }, 0), x = 10, bw = w - 20, y = 34, bh = 34;
     var fills = [C.cobalto, C.cobaltoWash, C.terracota, C.terracotaWash];
-    D.text(ctx, "Cada color es un tensor de parámetros; el ancho es proporcional a cuántos números tiene", w / 2, 18, { size: 11, align: "center", color: C.muted });
+    D.text(ctx, w < 520 ? "Ancho de cada color = nº de parámetros" : "Cada color es un tensor de parámetros; el ancho es proporcional a cuántos números tiene", w / 2, 18, { size: 11, align: "center", color: C.muted });
     P.forEach(function (q, i) {
       var pw = bw * q.n / tot;
       D.rect(ctx, x, y, Math.max(pw, 1.5), bh, fills[i], C.ink, 1);
@@ -38,13 +38,13 @@ Lab.register("curso5/c5m1-parametros", function (root, api) {
     var lastEnd = -100, row = 0;
     P.forEach(function (q, i) {
       var label = q.t + " = " + fmtN(q.n), cx = q.x + q.w / 2;
-      ctx.save(); ctx.font = "500 10.5px 'IBM Plex Mono',monospace"; var tw = ctx.measureText(label).width; ctx.restore();
+      ctx.save(); ctx.font = "500 11px 'IBM Plex Mono',monospace"; var tw = ctx.measureText(label).width; ctx.restore();
       var left = Math.max(4, Math.min(w - tw - 4, cx - tw / 2));
       if (left < lastEnd + 6) row = (row + 1) % 3; else row = 0;
       lastEnd = left + tw;
       var yy = y + bh + 16 + row * 15;
       D.line(ctx, cx, y + bh, cx, yy - 10, C.muted, 1);
-      D.text(ctx, label, left, yy, { size: 10.5, mono: true, weight: 500, color: i < 2 ? C.cobaltoInk : C.terracotaInk });
+      D.text(ctx, label, left, yy, { size: 11, mono: true, weight: 500, color: i < 2 ? C.cobaltoInk : C.terracotaInk });
     });
   });
 

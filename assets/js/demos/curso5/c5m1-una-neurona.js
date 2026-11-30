@@ -1,6 +1,6 @@
 /* Experimento: una sola neurona (w1, w2, b + sigmoide) frente a AND, OR y XOR.
    Se pueden mover los tres números a mano, pedir la mejor recta posible (búsqueda exhaustiva)
-   o entrenar con descenso del gradiente y entropía cruzada binaria, como en el fragmento 1. */
+   o entrenar con descenso del gradiente y entropía cruzada binaria, como en el paso 2 del laboratorio. */
 Lab.register("curso5/c5m1-una-neurona", function (root, api) {
   var D = api.d, M = api.math;
   var PTS = [[0, 0], [0, 1], [1, 0], [1, 1]];

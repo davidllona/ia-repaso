@@ -1,4 +1,4 @@
-/* Experimento: un paso de entrenamiento número a número en la red 2-2-1 del ejemplo a mano (la del fragmento 6).
+/* Experimento: un paso de entrenamiento número a número en la red 2-2-1 del ejemplo a mano (la del paso 6 del laboratorio).
    Hacia delante → pérdida → gradientes (las fórmulas de la sección) → descenso del gradiente. Cada pulsación da un paso. */
 Lab.register("curso5/c5m1-paso-entrenamiento", function (root, api) {
   var D = api.d, M = api.math;
@@ -37,7 +37,7 @@ Lab.register("curso5/c5m1-paso-entrenamiento", function (root, api) {
   ui.button("Reiniciar pesos", function () { reset(); update(); }, "warm");
 
   function v2(a) { return "[" + a.map(n4).join(", ") + "]"; }
-  function m2(m) { return "[" + m.map(v2).join(", ") + "]"; }
+  function m2(m) { return m.map(v2).join("<br>"); }
   view.draw(function (ctx, w, h, C) {
     var H = S.hist, xmax = Math.max(20, H.length - 1);
     plot.xr = [0, xmax]; plot.axes(ctx); ctx.save(); plot.clip(ctx);
@@ -51,7 +51,7 @@ Lab.register("curso5/c5m1-paso-entrenamiento", function (root, api) {
   });
   function update() {
     var c = calc();
-    tb.set([
+    var filas = [
       ["z<sub>1</sub> = W1·x + b1", v2(c.z1)],
       ["h = σ(z<sub>1</sub>)", v2(c.h)],
       ["z<sub>2</sub> = W2·h + b2", n4(c.z2)],
@@ -64,9 +64,12 @@ Lab.register("curso5/c5m1-paso-entrenamiento", function (root, api) {
       ["dW1 = dz<sub>1</sub>·xᵀ", m2(c.dW1)],
       ["W1 actual", m2(S.W1)],
       ["W2 actual", v2(S.W2)]
-    ]);
+    ];
+    // en pantallas estrechas, solo el nombre (la fórmula está en la lección)
+    if ((root.clientWidth || 600) < 480) filas.forEach(function (f) { f[0] = f[0].replace(/ = .*$/, "").replace(" actual", ""); });
+    tb.set(filas);
     out.set("Pasos dados: <b>" + (S.hist.length - 1) + "</b> · p = <b>" + n4(c.p) + "</b> · pérdida = <b>" + n4(c.L) + "</b><br>Cada paso hace W ← W − η·dW con η = <b>" + S.lr.toFixed(1) + "</b>." +
-      (S.hist.length === 1 && S.y === 1 && S.lr === 1 ? "<br>Primer paso con η = 1: p debería pasar de 0.4125 a <b>0.7249</b> (el fragmento 6 da el mismo número)." : "") +
+      (S.hist.length === 1 && S.y === 1 && S.lr === 1 ? "<br>Primer paso con η = 1: p debería pasar de 0.4125 a <b>0.7249</b> (el paso 6 del laboratorio da el mismo número)." : "") +
       (S.lr >= 3.5 ? "<br><span class='bad'>η muy grande: los pasos se pasan de largo y la pérdida puede subir.</span>" : ""));
     view.redraw();
   }

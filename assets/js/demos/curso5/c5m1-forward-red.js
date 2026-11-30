@@ -1,4 +1,4 @@
-/* Experimento: el forward de una red 2-2-1 número a número (la misma del ejemplo a mano y del fragmento 6).
+/* Experimento: el forward de una red 2-2-1 número a número (la misma del ejemplo a mano y del paso 4 del laboratorio).
    Se cambian las entradas, la activación oculta o cualquier peso, y se recalcula cada z y cada h. */
 Lab.register("curso5/c5m1-forward-red", function (root, api) {
   var D = api.d, M = api.math;
@@ -15,7 +15,7 @@ Lab.register("curso5/c5m1-forward-red", function (root, api) {
     b1: "b1[0]  (bias de h1)", b2: "b1[1]  (bias de h2)", v1: "W2[0,0]  (h1 → salida)", v2: "W2[0,1]  (h2 → salida)", c: "b2[0]  (bias de la salida)" };
   var DEFAULTS = JSON.parse(JSON.stringify(W));
 
-  var view = api.view(root, { aspect: 1.75, minH: 250, maxH: 400, label: "Red 2-2-1 que calcula la probabilidad de que un usuario termine la serie, con el valor de cada neurona y el peso de cada conexión" });
+  var view = api.view(root, { aspect: 1.75, minH: 300, maxH: 400, label: "Red 2-2-1 que calcula la probabilidad de que un usuario termine la serie, con el valor de cada neurona y el peso de cada conexión" });
   var ui = api.controls(root), out = api.readout(root);
   var sel = "w11";
 
@@ -47,9 +47,9 @@ Lab.register("curso5/c5m1-forward-red", function (root, api) {
       ctx.save(); ctx.globalAlpha = 0.25 + 0.65 * mag;
       D.line(ctx, A[0], A[1], B[0], B[1], wt >= 0 ? C.cobalto : C.terracota, 1 + 3.2 * mag); ctx.restore();
       var lx = A[0] + (B[0] - A[0]) * t, ly = A[1] + (B[1] - A[1]) * t, txt = n2(wt);
-      ctx.save(); ctx.font = "500 10.5px 'IBM Plex Mono',monospace"; var tw = ctx.measureText(txt).width; ctx.restore();
+      ctx.save(); ctx.font = "500 11px 'IBM Plex Mono',monospace"; var tw = ctx.measureText(txt).width; ctx.restore();
       D.rect(ctx, lx - tw / 2 - 2, ly - 8, tw + 4, 15, C.paper);
-      D.text(ctx, txt, lx, ly + 3.5, { size: 10.5, align: "center", mono: true, weight: 500, color: wt >= 0 ? C.cobaltoInk : C.terracotaInk });
+      D.text(ctx, txt, lx, ly + 3.5, { size: 11, align: "center", mono: true, weight: 500, color: wt >= 0 ? C.cobaltoInk : C.terracotaInk });
     }
     edge("x1", "h1", W.w11, 0.62); edge("x2", "h1", W.w12, 0.62);
     edge("x1", "h2", W.w21, 0.62); edge("x2", "h2", W.w22, 0.62);
@@ -59,15 +59,19 @@ Lab.register("curso5/c5m1-forward-red", function (root, api) {
       D.circle(ctx, P[0], P[1], r, fill, C.ink, 1.6);
       D.text(ctx, n2(val), P[0], P[1] + 4, { size: 11.5, align: "center", weight: 600, mono: true });
       D.text(ctx, label, P[0], P[1] - r - 5, { size: 11, align: "center", color: C.ink2, weight: 600 });
-      if (sub) D.text(ctx, sub, P[0], P[1] + r + 13, { size: 10, align: "center", color: C.muted, mono: true });
+      if (sub) {
+        if (w < 480) sub.split("  ").forEach(function (s, i) { D.text(ctx, s, P[0], P[1] + r + 13 + 13 * i, { size: 11, align: "center", color: C.muted, mono: true }); });
+        else D.text(ctx, sub, P[0], P[1] + r + 13, { size: 11, align: "center", color: C.muted, mono: true });
+      }
     }
     node("x1", "x1 acción", S.x1, C.paper); node("x2", "x2 comedia", S.x2, C.paper);
     node("h1", "h1", c.h1, C.cobaltoWash, "z=" + n2(c.z1) + "  b=" + n2(W.b1));
     node("h2", "h2", c.h2, C.cobaltoWash, "z=" + n2(c.z2) + "  b=" + n2(W.b2));
     node("o", "p (termina)", c.p, C.terracotaWash, "z=" + n2(c.z3) + "  b=" + n2(W.c));
-    D.text(ctx, "capa de entrada", cx[0], h - 5, { size: 10, align: "center", color: C.muted });
-    D.text(ctx, "capa oculta: " + ACT[S.act].n, cx[1], h - 5, { size: 10, align: "center", color: C.muted });
-    D.text(ctx, "salida: sigmoide", cx[2], h - 5, { size: 10, align: "center", color: C.muted });
+    var corto = w < 480;
+    D.text(ctx, corto ? "entrada" : "capa de entrada", cx[0], h - 5, { size: 11, align: "center", color: C.muted });
+    D.text(ctx, (corto ? "oculta: " : "capa oculta: ") + ACT[S.act].n.replace(" (identidad)", ""), cx[1], h - 5, { size: 11, align: "center", color: C.muted });
+    D.text(ctx, corto ? "salida" : "salida: sigmoide", cx[2], h - 5, { size: 11, align: "center", color: C.muted });
   });
 
   function update() {

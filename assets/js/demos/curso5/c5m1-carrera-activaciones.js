@@ -117,7 +117,7 @@ Lab.register("curso5/c5m1-carrera-activaciones", function (root, api) {
   var viewL = api.view(root, { aspect: 2.1, minH: 190, maxH: 320, label: "Pérdida de entrenamiento de las cuatro activaciones" });
   var plotL = api.plot(viewL, { xr: [0, 100], yr: [0, 1], xticks: 5, yticks: 4, xlabel: "pasos de entrenamiento", ylabel: "pérdida", pad: { l: 46, r: 24, t: 12, b: 38 }, xfmt: function (v) { return Math.round(v); } });
   var viewM = api.view(root, { aspect: 4.2, minH: 80, maxH: 150, label: "Mapa de gustos de los usuarios con la frontera de decisión de cada activación" });
-  var ui = api.controls(root), tb = api.table(root, ["activación", "pérdida", "% train", "% test", "muertas"]), out = api.readout(root);
+  var ui = api.controls(root), tb = api.table(root, ["", "pérdida", "train", "test", "muertas"]), out = api.readout(root);
   var C0 = api.colors();
   api.legend(root, [[C0.cobalto, "sigmoide"], [C0.terracota, "tanh"], [C0.oliva, "ReLU"], [C0.ink2, "LeakyReLU (0.01)"]]);
   api.legend(root, [[C0.cobalto, "usuario que termina la serie (fondo azul)"], [C0.terracota, "usuario que la abandona (fondo rojo)"]]);
@@ -179,7 +179,8 @@ Lab.register("curso5/c5m1-carrera-activaciones", function (root, api) {
   function update() {
     var rows = nets.map(function (n, k) {
       var a = n.lossAcc(Xtr, Ytr), b = n.lossAcc(Xte, Yte), isRelu = KEYS[k] === "relu" || KEYS[k] === "leaky";
-      return [ACTS[KEYS[k]].n, a.loss.toFixed(3), (a.acc * 100).toFixed(0) + " %", (b.acc * 100).toFixed(0) + " %", isRelu ? dead(n) + " de " + n.H : "—"];
+      var estrecho = (root.clientWidth || 600) < 480, nom = estrecho ? ACTS[KEYS[k]].n.replace(" (0.01)", "").replace("LeakyReLU", "Leaky").replace("sigmoide", "sigm.") : ACTS[KEYS[k]].n;
+      return [nom, a.loss.toFixed(3), (a.acc * 100).toFixed(0) + "%", (b.acc * 100).toFixed(0) + "%", isRelu ? dead(n) + (estrecho ? "/" : " de ") + n.H : "—"];
     });
     tb.set(rows);
     var ls = nets.map(function (n) { return n.lossAcc(Xtr, Ytr).loss; }), best = ls.indexOf(Math.min.apply(null, ls));

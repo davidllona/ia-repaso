@@ -20,58 +20,135 @@
     <div>
       <p class="eyebrow">Curso 5 · Módulo 1 · Lección 3 de 8</p>
       <h1>Una capa es X·Wᵀ + b; una red, capas en fila</h1>
-      <p class="lead">Una capa de \( H \) neuronas es una tabla de pesos con una fila por neurona. <code>nn.Linear</code> la aplica a todo un lote de usuarios de golpe, y <code>nn.Sequential</code> o <code>nn.Module</code> encadenan capas hasta formar la red.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-1.html">Índice del módulo</a></p>
+      <p class="lead">Una capa de \( H \) neuronas es una tabla de pesos con una fila por neurona. Se aplica a muchos usuarios de golpe, y varias capas en fila forman la red.</p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-1.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
 </header>
 
 <details class="predice">
-  <summary>Pasas un lote de 32 usuarios, cada uno con 2 gustos (acción, comedia), por <code>nn.Linear(2, 3)</code>. ¿Qué forma tiene la salida: <code>(32, 3)</code>, <code>(3, 32)</code> o <code>(2, 3)</code>?<span class="hint"></span></summary>
+  <summary>Pasas 32 usuarios, cada uno con 2 gustos (acción, comedia), por una capa de 3 neuronas. ¿Qué forma tiene la salida: 32 × 3, 3 × 32 o 2 × 3?<span class="hint"></span></summary>
   <div>
-    <p><strong><code>(32, 3)</code>.</strong> El número de usuarios nunca cambia al cruzar una capa: cada fila sigue siendo un usuario. Solo cambian las columnas, de 2 gustos a 3 puntuaciones, una por neurona.</p>
+    <p><strong>32 × 3.</strong> Cada fila sigue siendo un usuario. Solo cambian las columnas: de 2 gustos a 3 puntuaciones, una por neurona.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Una tabla de pesos, una fila por neurona</h2>
-<div class="formula">\[ Z = X\,W^{\top} + \mathbf{b} \qquad X:(N, D_{in}) \quad W:(H, D_{in}) \quad Z:(N, H) \]</div>
-<p>\( X \) tiene una fila por usuario del lote (\( N \) filas). En <code>nn.Linear(in, out)</code> el peso <code>weight</code> tiene forma <code>(out, in)</code>, <strong>una fila por neurona</strong>; por eso aparece traspuesto, \( W^\top \). El sesgo \( \mathbf{b} \) se suma a cada fila. Si la última dimensión de tu entrada no es <code>in_features</code>, PyTorch protesta: <code>mat1 and mat2 shapes cannot be multiplied</code>.</p>
-<p>Una red es capa lineal → activación → capa lineal. Si es una cadena recta, <code>nn.Sequential(nn.Linear(2, 3), nn.Sigmoid(), nn.Linear(3, 1), nn.Sigmoid())</code>. Si no, una clase que hereda de <code>nn.Module</code>: en <code>__init__</code>, tras <code>super().__init__()</code>, se crean las capas (el reparto); en <code>forward</code>, el orden en que actúan (el guion). Se usa con <code>modelo(x)</code>.</p>
-<p>Parámetros de una red \( D_{in}\text{-}H\text{-}D_{out} \): \( D_{in}H + H + HD_{out} + D_{out} \). La de XOR, 2-2-1, tiene 9; la de dígitos, 64-16-10, 1210, y casi todos están en la primera capa.</p>
+<h2 id="idea">1 · Una capa es una tabla de pesos</h2>
+<p>Los usuarios no entran de uno en uno: entran en un <strong>lote</strong>, un grupo procesado a la vez. El lote es una tabla \( X \): una fila por usuario (\( N \) filas) y una columna por dato (\( D_{in} \)).</p>
+<p>Los pesos de la capa son otra tabla, \( W \): <strong>una fila por neurona</strong>. Para cruzar las dos se usa la <strong>traspuesta</strong> \( W^\top \) (la tabla girada: filas por columnas) y se suma el sesgo a cada fila:</p>
+<div class="formula">\[ Z = X\,W^{\top} + \mathbf{b} \]</div>
+<figure class="figura">
+  <svg viewBox="0 0 640 250" role="img" aria-label="Una tabla alta X de 32 por 2, multiplicada por una tabla Wᵀ de 2 por 3, da una tabla Z de 32 por 3.">
+    <rect x="40" y="30" width="70" height="170" class="fill-a"/>
+    <rect x="175" y="30" width="150" height="70" class="fill-d"/>
+    <rect x="420" y="30" width="150" height="170" class="fill-b"/>
+    <g font-size="24" text-anchor="middle" class="mono">
+      <text x="75" y="122">X</text><text x="250" y="73">Wᵀ</text><text x="495" y="122">Z</text>
+      <text x="142" y="122">·</text><text x="372" y="122">=</text>
+    </g>
+    <g font-size="20" text-anchor="middle" class="mono">
+      <text x="75" y="232">(32, 2)</text><text x="250" y="132">(2, 3)</text><text x="495" y="232">(32, 3)</text>
+    </g>
+    <g font-size="19" text-anchor="middle" class="muted">
+      <text x="250" y="170">+ b, forma (3,)</text>
+    </g>
+  </svg>
+  <figcaption>El 2 de en medio se «tacha»: quedan 32 usuarios con 3 puntuaciones.</figcaption>
+</figure>
+</section>
+
+<section>
+<h2 id="pytorch">2 · En PyTorch: nn.Linear</h2>
+<p><strong>PyTorch</strong> es la librería de Python para redes (una librería: código ya escrito que reutilizas). Una capa se crea con <code>nn.Linear(in, out)</code>: <code>in</code> datos que entran, <code>out</code> neuronas.</p>
+<table>
+  <thead><tr><th>Pieza</th><th>Forma</th></tr></thead>
+  <tbody>
+    <tr><td>pesos (<code>weight</code>)</td><td>(out, in): una fila por neurona</td></tr>
+    <tr><td>sesgos (<code>bias</code>)</td><td>(out,)</td></tr>
+    <tr><td>salida con un lote de N</td><td>(N, out)</td></tr>
+  </tbody>
+</table>
+<div class="callout ojo">
+  <span class="lbl">Ojo</span>
+  <p>Si tus datos no tienen <code>in</code> columnas, PyTorch protesta: <code>mat1 and mat2 shapes cannot be multiplied</code>. Mira la última cifra de la forma de tu entrada.</p>
+</div>
+</section>
+
+<section>
+<h2 id="numeros">3 · El forward, a mano</h2>
+<p>El <strong>forward</strong> es la pasada hacia delante: datos → capa → activación → capa → resultado. Netflix quiere saber si un usuario <strong>terminará la serie</strong>. Gustos: acción 1, comedia 2.</p>
+<div class="anim-pasos" data-titulo="Red 2-2-1: ¿terminará la serie?">
+  <div class="paso"><p><strong>1.</strong> Neurona oculta 1, pesos (0.5, −0.5), sesgo 0.</p><span class="grande">0.5·1 − 0.5·2 + 0 = −0.5</span></div>
+  <div class="paso"><p><strong>2.</strong> Neurona oculta 2, pesos (1, 0.5), sesgo −1.</p><span class="grande">1·1 + 0.5·2 − 1 = 1</span></div>
+  <div class="paso"><p><strong>3.</strong> Sigmoide a cada una.</p><span class="grande">h = (0.3775, 0.7311)</span></div>
+  <div class="paso"><p><strong>4.</strong> Salida, pesos (1, −1), sesgo 0.</p><span class="grande">0.3775 − 0.7311 = −0.3535</span></div>
+  <div class="paso"><p><strong>5.</strong> Sigmoide final.</p><span class="grande">p = 0.4125: un 41 %</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m1-forward-red" data-titulo="El forward de la red 2-2-1, número a número">
   <div class="haz">Comprueba que con los valores del ejemplo sale p = 0.4125. Después mueve x1 y x2 y cambia la activación oculta a ReLU.</div>
-  <div class="observa">Cada línea del cuadro es una fila de un <code>nn.Linear</code>. Con ReLU, una neurona con z negativo se apaga y su conexión deja de contar.</div>
+  <div class="observa">Cada línea del cuadro es una fila de pesos. Con ReLU, una neurona con z negativo se apaga y su conexión deja de contar.</div>
 </figure>
+
+<section>
+<h2 id="encadenar">4 · Capas en fila: Sequential y Module</h2>
+<div class="cards">
+  <div class="card"><h4>nn.Sequential</h4><p>Una fila de piezas que se aplican en orden. Para cadenas rectas.</p></div>
+  <div class="card"><h4>nn.Module</h4><p>Un molde propio: tú decides qué piezas hay y en qué orden actúan.</p></div>
+</div>
+<p>Para una cadena recta basta <code>nn.Sequential</code>: le das las capas y las activaciones en orden. Si necesitas algo más libre, escribes una <strong>clase</strong> (un molde para fabricar redes) que hereda de <code>nn.Module</code>. Tiene dos partes:</p>
+<table>
+  <thead><tr><th>Parte</th><th>Qué hace</th></tr></thead>
+  <tbody>
+    <tr><td><code>__init__</code></td><td>el reparto: crea las capas (antes, <code>super().__init__()</code>)</td></tr>
+    <tr><td><code>forward</code></td><td>el guion: en qué orden actúan</td></tr>
+  </tbody>
+</table>
+<p>Las dos se usan igual: <code>modelo(x)</code>.</p>
+</section>
+
+<section>
+<h2 id="parametros">5 · Contar parámetros</h2>
+<p>Los <strong>parámetros</strong> son todos los números que la red aprende: pesos y sesgos. En una red \( D_{in}\text{-}H\text{-}D_{out} \):</p>
+<div class="formula">\[ D_{in}H + H + HD_{out} + D_{out} \]</div>
+<div class="anim-pasos" data-titulo="Los parámetros de la red de dígitos, 64-16-10">
+  <div class="paso"><p><strong>1.</strong> Pesos ocultos: 16 neuronas que miran 64 píxeles.</p><span class="grande">64 · 16 = 1024</span></div>
+  <div class="paso"><p><strong>2.</strong> Un sesgo por neurona oculta.</p><span class="grande">16</span></div>
+  <div class="paso"><p><strong>3.</strong> Pesos de salida: 10 neuronas que miran 16.</p><span class="grande">16 · 10 = 160</span></div>
+  <div class="paso"><p><strong>4.</strong> Un sesgo por salida.</p><span class="grande">10</span></div>
+  <div class="paso"><p><strong>5.</strong> Total. Casi todo está en la primera capa. La de XOR, 2-2-1, tiene 9.</p><span class="grande">1024 + 16 + 160 + 10 = 1210</span></div>
+</div>
+</section>
 
 <figure class="demo" data-demo="curso5/c5m1-parametros" data-titulo="Formas de los tensores y parámetros de una red D_in-H-D_out">
   <div class="haz">Pulsa XOR, dígitos y MNIST; luego cambia h y el lote N.</div>
   <div class="observa">Doblar h dobla casi todos los parámetros; el lote N no cambia ninguno.</div>
 </figure>
 
-<section>
-<h2 id="numeros">Con números: ¿terminará la serie?</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · forward de la red 2-2-1</span>
-  <p>Un usuario con gusto por la acción 1 y por la comedia 2: \( \mathbf{x} = (1, 2) \). Pesos \( W_1 = \begin{pmatrix} 0.5 & -0.5 \\ 1 & 0.5 \end{pmatrix} \), \( \mathbf{b}_1 = (0, -1) \), \( W_2 = (1, -1) \), \( b_2 = 0 \); sigmoides en las dos capas.</p>
-  <ol class="pasos">
-    <li>Oculta: \( z_1 = 0.5 - 1 + 0 = -0.5 \) y \( z_2 = 1 + 1 - 1 = 1 \).</li>
-    <li>Activación: \( h_1 = \sigma(-0.5) = 0.3775 \), \( h_2 = \sigma(1) = 0.7311 \).</li>
-    <li>Salida: \( z = 0.3775 - 0.7311 = -0.3535 \).</li>
-    <li>\( \hat y = \sigma(-0.3535) = \) <span class="res">0.4125</span>: un 41 % de que termine la serie.</li>
-  </ol>
-</div>
-</section>
-
 <details class="predice">
   <summary>Doblas las neuronas ocultas de la red 2-2-1 (9 parámetros) y pasa a ser 2-4-1. ¿Se doblan los parámetros?<span class="hint"></span></summary>
   <div>
-    <p><strong>Casi: de 9 a 17</strong> (\( 2\cdot 4 + 4 + 4\cdot 1 + 1 \)). Todo lo que depende de \( H \) se dobla; solo el sesgo de la salida, 1, se queda igual. El tamaño del lote no cuenta para nada.</p>
+    <p><strong>Casi: de 9 a 17</strong> (\( 2\cdot 4 + 4 + 4\cdot 1 + 1 \)). Todo lo que depende de \( H \) se dobla; el sesgo de la salida no. El tamaño del lote no cuenta.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Lote</dt><dd>Grupo de usuarios que pasa a la vez. Tabla de N filas.</dd></div>
+  <div><dt>Capa lineal</dt><dd>Z = X · Wᵀ + b. <em>(32, 2) → (32, 3).</em></dd></div>
+  <div><dt>Traspuesta</dt><dd>La tabla girada: filas por columnas.</dd></div>
+  <div><dt>nn.Linear(in, out)</dt><dd>Una capa de PyTorch. Pesos (out, in), sesgos (out,).</dd></div>
+  <div><dt>Forward</dt><dd>La pasada hacia delante: de los datos al resultado. <em>p = 0.4125.</em></dd></div>
+  <div><dt>nn.Sequential</dt><dd>Capas y activaciones en fila, en orden.</dd></div>
+  <div><dt>nn.Module</dt><dd>El molde de una red propia: capas en __init__, orden en forward.</dd></div>
+  <div><dt>Preparar el molde</dt><dd>super().__init__(), la primera línea del __init__. Sin ella, error.</dd></div>
+  <div><dt>Parámetros</dt><dd>Pesos y sesgos que se aprenden. <em>2-2-1: 9 · 64-16-10: 1210.</em></dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
@@ -118,7 +195,7 @@
     "Funciona, pero entrena el doble de lento"
    ],
    "correcta": 1,
-   "porque": "Solo se registran los módulos que se asignan como atributos directos de <code>self</code> (o dentro de <code>nn.Sequential</code> / <code>nn.ModuleList</code>). Una lista de Python es invisible para <code>parameters()</code>, que devuelve 0 parámetros y el optimizador se queja (fragmento 17). Arreglo: <code>nn.ModuleList([...])</code>."
+   "porque": "Solo se registran los módulos que se asignan como atributos directos de <code>self</code> (o dentro de <code>nn.Sequential</code> / <code>nn.ModuleList</code>). Una lista de Python es invisible para <code>parameters()</code>, que devuelve 0 parámetros y el optimizador se queja (lo ves en el paso 11 del laboratorio). Arreglo: <code>nn.ModuleList([...])</code>."
   }
  ]
 }
@@ -165,7 +242,7 @@
 </div>
 
 <h3>Cómo nacen los pesos</h3>
-<p>Al crear <code>nn.Linear(in, out)</code>, PyTorch rellena los pesos con números aleatorios <em>uniformes</em> entre \( -1/\sqrt{in} \) y \( +1/\sqrt{in} \) (y lo mismo los sesgos). Con 3 entradas, el límite es \( 1/\sqrt{3} = 0.5774 \), y el <a href="#frag-3">fragmento 3</a> comprueba que el mayor peso vale 0.5435, por debajo. La idea: pesos pequeños y aleatorios, <em>distintos</em> entre sí (veremos por qué en la <a href="leccion-5.html#entrenar">lección 5</a>). Qué inicialización es mejor (Xavier, He) lo estudia el módulo 2.</p>
+<p>Al crear <code>nn.Linear(in, out)</code>, PyTorch rellena los pesos con números aleatorios <em>uniformes</em> entre \( -1/\sqrt{in} \) y \( +1/\sqrt{in} \) (y lo mismo los sesgos). Con 3 entradas, el límite es \( 1/\sqrt{3} = 0.5774 \), y en el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> el mayor peso sale 0.5435, por debajo. La idea: pesos pequeños y aleatorios, <em>distintos</em> entre sí (veremos por qué en la <a href="leccion-5.html#entrenar">lección 5</a>). Qué inicialización es mejor (Xavier, He) lo estudia el módulo 2.</p>
 
 <h3>Dos capas encadenadas: el forward de la red 2-2-1</h3>
 <p>Una red con una capa oculta es: capa lineal → activación → capa lineal → (activación de salida). Veamos todo el <em>forward</em> con una red pequeña y números, en versión Netflix: la red mira a un usuario y calcula la probabilidad de que <strong>termine la serie nueva</strong>. Sus dos entradas son \( x_1 = 1 \) (cuánto le gusta la acción) y \( x_2 = 2 \) (cuánto le gusta la comedia), en una escala inventada de −3 a 3. La entrada es \( \mathbf{x} = (1, 2) \), con pesos \( W_1 = \begin{pmatrix} 0.5 & -0.5 \\ 1 & 0.5 \end{pmatrix} \), \( \mathbf{b}_1 = (0, -1) \), \( W_2 = (1,\ -1) \) y \( b_2 = 0 \). Activación oculta: sigmoide. Salida: sigmoide.</p>
@@ -195,38 +272,27 @@
 </div>
 
 <h3>La plantilla de una red</h3>
-<pre class="ascii">class Net(nn.Module):
-    def __init__(self, d_in, h, d_out):     # 1. qué piezas tiene
-        super().__init__()                  #    (esta línea es obligatoria)
-        self.linear1 = nn.Linear(d_in, h)
-        self.linear2 = nn.Linear(h, d_out)
-
-    def forward(self, x):                   # 2. en qué orden las usa
-        x = torch.sigmoid(self.linear1(x))
-        return self.linear2(x)</pre>
+<p>La plantilla completa, con cada línea explicada, está en el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>. Sus piezas:</p>
 <ol>
   <li><strong><code>class Net(nn.Module)</code></strong>: «mi red es un tipo especial de <code>nn.Module</code>»; hereda todo lo que PyTorch sabe hacer con redes.</li>
   <li><strong><code>__init__</code></strong>: se ejecuta <em>una vez</em>, al crear la red (<code>modelo = Net(2, 3, 1)</code>). Aquí se crean las capas y se asignan a <code>self.algo</code>. Al asignar una capa a un atributo de <code>self</code>, <code>nn.Module</code> la <strong>registra</strong>: gracias a eso <code>modelo.parameters()</code> devuelve sus pesos para el optimizador.</li>
-  <li><strong><code>super().__init__()</code></strong>: llama al constructor de <code>nn.Module</code> para que prepare su contabilidad interna. Hay que hacerlo <em>antes</em> de asignar las capas; si se olvida, Python da <code>AttributeError: cannot assign module before Module.__init__() call</code> (fragmento 17).</li>
+  <li><strong><code>super().__init__()</code></strong>: llama al constructor de <code>nn.Module</code> para que prepare su contabilidad interna. Hay que hacerlo <em>antes</em> de asignar las capas; si se olvida, Python da <code>AttributeError: cannot assign module before Module.__init__() call</code> (lo ves en el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>).</li>
   <li><strong><code>forward</code></strong>: se ejecuta <em>cada vez</em> que pasas datos por la red. Recibe un lote <code>x</code> y devuelve la salida. Aquí va la activación (si es una función como <code>torch.sigmoid</code> o <code>F.relu</code>).</li>
   <li><strong>Se llama con <code>modelo(x)</code>, no con <code>modelo.forward(x)</code>.</strong> <code>nn.Module</code> define <code>__call__</code>, que ejecuta <code>forward</code> y además ejecuta ganchos (<em>hooks</em>) internos; saltarse eso con <code>.forward(x)</code> funciona en casos sencillos pero es una mala costumbre.</li>
 </ol>
 
 <h3>La misma red con nn.Sequential</h3>
 <p>Cuando la red es una cadena recta («sale de una capa y entra en la siguiente»), <code>nn.Sequential</code> te ahorra la clase:</p>
-<pre class="ascii">modelo = nn.Sequential(nn.Linear(2, 3), nn.Sigmoid(), nn.Linear(3, 1), nn.Sigmoid())</pre>
-<p>Es exactamente lo mismo (el <a href="#frag-5">fragmento 5</a> lo demuestra: misma salida). Regla práctica: <strong><code>nn.Sequential</code> para cadenas simples; clase <code>nn.Module</code> cuando necesitas algo que no sea una cadena</strong> (varias entradas o salidas, atajos como los de ResNet, bucles en el <code>forward</code>, imprimir valores intermedios, activaciones o capas que se eligen en tiempo de ejecución).</p>
+<p><code>modelo = nn.Sequential(nn.Linear(2, 3), nn.Sigmoid(), nn.Linear(3, 1), nn.Sigmoid())</code></p>
+<p>Es exactamente lo mismo (el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> lo demuestra: misma salida). Regla práctica: <strong><code>nn.Sequential</code> para cadenas simples; clase <code>nn.Module</code> cuando necesitas algo que no sea una cadena</strong> (varias entradas o salidas, atajos como los de ResNet, bucles en el <code>forward</code>, imprimir valores intermedios, activaciones o capas que se eligen en tiempo de ejecución).</p>
 
 <h3>Qué guarda una red: parámetros y <code>state_dict</code></h3>
-<table>
-  <thead><tr><th>Método</th><th>Qué devuelve</th><th>Para qué se usa</th></tr></thead>
-  <tbody>
-    <tr><td><code>modelo.parameters()</code></td><td>Los tensores aprendibles, sin nombre</td><td>Pasárselos al optimizador: <code>SGD(modelo.parameters(), lr=…)</code>; contar parámetros</td></tr>
-    <tr><td><code>modelo.named_parameters()</code></td><td>Pares (nombre, tensor): <code>linear1.weight</code>…</td><td>Inspeccionar, congelar capas concretas (módulo 4)</td></tr>
-    <tr><td><code>modelo.state_dict()</code></td><td>Diccionario nombre → tensor</td><td>Guardar con <code>torch.save</code> y cargar con <code>load_state_dict</code> (fragmento 16)</td></tr>
-    <tr><td><code>print(modelo)</code></td><td>Resumen de las capas registradas</td><td>Ver la arquitectura de un vistazo</td></tr>
-  </tbody>
-</table>
+<ul class="tabla-lista">
+  <li><strong><code>modelo.parameters()</code></strong> — <em>Qué devuelve:</em> Los tensores aprendibles, sin nombre · <em>Para qué se usa:</em> Pasárselos al optimizador: <code>SGD(modelo.parameters(), lr=…)</code>; contar parámetros</li>
+  <li><strong><code>modelo.named_parameters()</code></strong> — <em>Qué devuelve:</em> Pares (nombre, tensor): <code>linear1.weight</code>… · <em>Para qué se usa:</em> Inspeccionar, congelar capas concretas (módulo 4)</li>
+  <li><strong><code>modelo.state_dict()</code></strong> — <em>Qué devuelve:</em> Diccionario nombre → tensor · <em>Para qué se usa:</em> Guardar con <code>torch.save</code> y cargar con <code>load_state_dict</code> (<a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>)</li>
+  <li><strong><code>print(modelo)</code></strong> — <em>Qué devuelve:</em> Resumen de las capas registradas · <em>Para qué se usa:</em> Ver la arquitectura de un vistazo</li>
+</ul>
 
 <h3>Cuántos parámetros tiene una red \( D_{in}\text{-}H\text{-}D_{out} \)</h3>
 <div class="formula">\[ \underbrace{D_{in}\,H}_{W_1} + \underbrace{H}_{b_1} + \underbrace{H\,D_{out}}_{W_2} + \underbrace{D_{out}}_{b_2} \]</div>
@@ -237,7 +303,7 @@
     <thead><tr><th>Red</th><th>Cuenta</th><th>Total</th></tr></thead>
     <tbody>
       <tr><td>XOR, 2-2-1</td><td>\( 2\cdot 2 + 2 + 2\cdot 1 + 1 = 4 + 2 + 2 + 1 \)</td><td class="res">9</td></tr>
-      <tr><td>Ejemplo del fragmento 5, 2-3-1</td><td>\( 2\cdot 3 + 3 + 3\cdot 1 + 1 = 6 + 3 + 3 + 1 \)</td><td class="res">13</td></tr>
+      <tr><td>Red pequeña de prueba, 2-3-1</td><td>\( 2\cdot 3 + 3 + 3\cdot 1 + 1 = 6 + 3 + 3 + 1 \)</td><td class="res">13</td></tr>
       <tr><td>Dígitos, 64-16-10</td><td>\( 64\cdot 16 + 16 + 16\cdot 10 + 10 = 1024 + 16 + 160 + 10 \)</td><td class="res">1210</td></tr>
       <tr><td>MNIST, 784-100-10</td><td>\( 784\cdot 100 + 100 + 100\cdot 10 + 10 = 78400 + 100 + 1000 + 10 \)</td><td class="res">79510</td></tr>
     </tbody>
@@ -253,157 +319,16 @@
 
 <div class="callout ojo">
   <span class="lbl">Ojo · tres errores de principiante con nn.Module</span>
-  <p><strong>(1) Capas en una lista de Python.</strong> <code>self.capas = [nn.Linear(2,3), nn.Linear(3,1)]</code> <em>no</em> las registra: <code>parameters()</code> devuelve cero parámetros y el optimizador da <code>ValueError: optimizer got an empty parameter list</code> (fragmento 17). Para varias capas usa <code>nn.ModuleList</code> (módulo 2) o <code>nn.Sequential</code>. <strong>(2) Crear capas dentro de <code>forward</code>.</strong> Se crearían nuevas, con pesos aleatorios, en cada llamada: nada se aprendería. Las capas se crean en <code>__init__</code>. <strong>(3) Olvidar <code>super().__init__()</code>.</strong> Da el <code>AttributeError</code> de arriba.</p>
+  <p><strong>(1) Capas en una lista de Python.</strong> <code>self.capas = [nn.Linear(2,3), nn.Linear(3,1)]</code> <em>no</em> las registra: <code>parameters()</code> devuelve cero parámetros y el optimizador da <code>ValueError: optimizer got an empty parameter list</code> (<a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>). Para varias capas usa <code>nn.ModuleList</code> (módulo 2) o <code>nn.Sequential</code>. <strong>(2) Crear capas dentro de <code>forward</code>.</strong> Se crearían nuevas, con pesos aleatorios, en cada llamada: nada se aprendería. Las capas se crean en <code>__init__</code>. <strong>(3) Olvidar <code>super().__init__()</code>.</strong> Da el <code>AttributeError</code> de arriba.</p>
 </div>
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-3">
-  <header>
-    <h3>3 · Anatomía de nn.Linear: formas, parámetros y x·Wᵀ + b</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Abrir una capa <code>nn.Linear(3, 2)</code>: qué forma tienen sus pesos, de qué tamaño nacen, cuántos parámetros tiene y comprobar que su resultado es exactamente la multiplicación de matrices de la fórmula.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-
-torch.manual_seed(1)
-capa = nn.Linear(in_features=3, out_features=2)
-
-print("W:", tuple(capa.weight.shape), " b:", tuple(capa.bias.shape))
-print("parámetros:", sum(p.numel() for p in capa.parameters()))
-cota = 1 / 3 ** 0.5
-print(f"cota de la inicialización: ±{cota:.4f}  -&gt;  |W| máx = {capa.weight.abs().max().item():.4f}")
-
-x = torch.tensor([[1., 2., 3.],
-                  [0., -1., 4.]])
-z = capa(x)
-z_a_mano = x @ capa.weight.T + capa.bias
-print("x:", tuple(x.shape), "-&gt; z:", tuple(z.shape))
-print("capa(x) == x @ W.T + b ?", torch.allclose(z, z_a_mano))
-a_mano = (x[0] * capa.weight[0]).sum() + capa.bias[0]
-print(f"neurona 0, muestra 0 a mano: {a_mano.item():.6f}")
-print(f"neurona 0, muestra 0 capa  : {z[0, 0].item():.6f}")</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch
-from torch import nn</code></td><td>Importaciones habituales.</td></tr>
-        <tr data-lines="4"><td><code>torch.manual_seed(1)</code></td><td>Semilla para que los pesos iniciales (aleatorios) sean siempre los mismos.</td></tr>
-        <tr data-lines="5"><td><code>capa = nn.Linear(in_features=3, out_features=2)</code></td><td>Una capa con 3 entradas y 2 neuronas. Los argumentos con nombre (<code>in_features</code>, <code>out_features</code>) son los mismos que se pasan por posición.</td></tr>
-        <tr data-lines="7"><td><code>print("W:", tuple(capa.weight.shape), " b:", tuple(capa.bias.shape))</code></td><td><code>weight.shape</code> es <code>(2, 3)</code>: una fila por neurona, una columna por característica de entrada. <code>bias.shape</code> es <code>(2,)</code>: un sesgo por neurona.</td></tr>
-        <tr data-lines="8"><td><code>print("parámetros:", sum(p.numel() for p in capa.parameters()))</code></td><td>Cuenta los parámetros: <code>numel()</code> da cuántos números tiene cada tensor y <code>parameters()</code> recorre los de la capa: 2·3 + 2 = 8.</td></tr>
-        <tr data-lines="9"><td><code>cota = 1 / 3 ** 0.5</code></td><td>La cota de la inicialización por defecto de PyTorch: los pesos nacen uniformes entre <code>-1/√in</code> y <code>+1/√in</code>. Con 3 entradas, 1/√3.</td></tr>
-        <tr data-lines="10"><td><code>print(f"cota de la inicialización: ±{cota:.4f}  -&gt;  |W| máx = {capa.weight.abs().max().item():.4f}")</code></td><td>Imprime esa cota y el mayor valor absoluto de los pesos reales, que debe quedar por debajo.</td></tr>
-        <tr data-lines="12-13"><td><code>x = torch.tensor([[1., 2., 3.],
-                  [0., -1., 4.]])</code></td><td>Un lote de 2 muestras con 3 características cada una: <code>x</code> tiene forma <code>(2, 3)</code>.</td></tr>
-        <tr data-lines="14"><td><code>z = capa(x)</code></td><td>Se aplica la capa llamándola como una función: <code>capa(x)</code>.</td></tr>
-        <tr data-lines="15"><td><code>z_a_mano = x @ capa.weight.T + capa.bias</code></td><td>La misma cuenta escrita a mano: <code>x @ W.T + b</code>. El operador <code>@</code> es el producto de matrices, <code>.T</code> traspone los pesos a <code>(3, 2)</code> y el sesgo se suma a cada fila (<em>broadcasting</em>).</td></tr>
-        <tr data-lines="16"><td><code>print("x:", tuple(x.shape), "-&gt; z:", tuple(z.shape))</code></td><td>Las formas de entrada y salida: <code>(2,3)</code> → <code>(2,2)</code>. El tamaño del lote (2) no cambia.</td></tr>
-        <tr data-lines="17"><td><code>print("capa(x) == x @ W.T + b ?", torch.allclose(z, z_a_mano))</code></td><td><code>torch.allclose</code> comprueba que dos tensores son iguales salvo errores de redondeo. Debe dar <code>True</code>.</td></tr>
-        <tr data-lines="18"><td><code>a_mano = (x[0] * capa.weight[0]).sum() + capa.bias[0]</code></td><td>Una sola neurona a la vez: multiplica las 3 entradas de la muestra 0 por la fila 0 de pesos, las suma y añade el sesgo 0.</td></tr>
-        <tr data-lines="19-20"><td><code>print(f"neurona 0, muestra 0 a mano: {a_mano.item():.6f}")
-print(f"neurona 0, muestra 0 capa  : {z[0, 0].item():.6f}")</code></td><td>Imprime ese número y el que dio la capa en la posición <code>[0, 0]</code> (muestra 0, neurona 0). Deben ser iguales.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>W: (2, 3)  b: (2,)
-parámetros: 8
-cota de la inicialización: ±0.5774  -&gt;  |W| máx = 0.5435
-x: (2, 3) -&gt; z: (2, 2)
-capa(x) == x @ W.T + b ? True
-neurona 0, muestra 0 a mano: -0.666726
-neurona 0, muestra 0 capa  : -0.666726</pre>
-    <p>La capa tiene pesos <code>(2, 3)</code>, sesgos <code>(2,)</code> y 8 parámetros en total. Los pesos nacen por debajo de ±0.5774 (el mayor vale 0.5435). Una entrada <code>(2, 3)</code> sale como <code>(2, 2)</code>: cada fila de entrada se convierte en una fila de salida, y la salida de la capa es <em>idéntica</em> a <code>x @ W.T + b</code> (<code>True</code>). El último par de líneas muestra que también coincide con la cuenta «una neurona, una muestra»: −0.666726 en ambos casos.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-5">
-  <header>
-    <h3>5 · La red como clase nn.Module (y su gemela con nn.Sequential)</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Escribir la red 2-3-1 como una clase que hereda de <code>nn.Module</code>, inspeccionar sus parámetros y comprobar que <code>nn.Sequential</code> construye exactamente la misma red.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-
-class Net(nn.Module):
-    def __init__(self, d_in, h, d_out):
-        super().__init__()
-        self.linear1 = nn.Linear(d_in, h)
-        self.linear2 = nn.Linear(h, d_out)
-
-    def forward(self, x):
-        x = torch.sigmoid(self.linear1(x))
-        return torch.sigmoid(self.linear2(x))
-
-torch.manual_seed(0)
-modelo = Net(2, 3, 1)
-print(modelo)
-for nombre, p in modelo.named_parameters():
-    print(f"{nombre:16s} forma {tuple(p.shape)}  ({p.numel()} elementos)")
-print("total:", sum(p.numel() for p in modelo.parameters()))
-print("claves del state_dict:", list(modelo.state_dict().keys()))
-
-torch.manual_seed(0)
-equivalente = nn.Sequential(nn.Linear(2, 3), nn.Sigmoid(), nn.Linear(3, 1), nn.Sigmoid())
-x = torch.tensor([[0.5, -1.0]])
-print(f"Net        : {modelo(x).item():.6f}")
-print(f"Sequential : {equivalente(x).item():.6f}")</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch
-from torch import nn</code></td><td>Importaciones.</td></tr>
-        <tr data-lines="4"><td><code>class Net(nn.Module):</code></td><td><code>class Net(nn.Module)</code>: una clase nueva que <em>hereda</em> de <code>nn.Module</code>, la base de todos los modelos de PyTorch.</td></tr>
-        <tr data-lines="5"><td><code>def __init__(self, d_in, h, d_out):</code></td><td>El <code>__init__</code> recibe el tamaño de entrada, el de la capa oculta y el de salida.</td></tr>
-        <tr data-lines="6"><td><code>super().__init__()</code></td><td><code>super().__init__()</code> ejecuta el constructor de <code>nn.Module</code>. Sin esta línea PyTorch no puede llevar la cuenta de las capas (fragmento 17).</td></tr>
-        <tr data-lines="7-8"><td><code>self.linear1 = nn.Linear(d_in, h)
-self.linear2 = nn.Linear(h, d_out)</code></td><td>Las dos capas lineales se guardan como atributos (<code>self.linear1</code>, <code>self.linear2</code>). Al asignarlas, <code>nn.Module</code> las <em>registra</em>: así <code>parameters()</code> y <code>state_dict()</code> sabrán encontrarlas.</td></tr>
-        <tr data-lines="10"><td><code>def forward(self, x):</code></td><td><code>forward</code> describe qué le pasa a una entrada: es el «cableado» de la red.</td></tr>
-        <tr data-lines="11"><td><code>x = torch.sigmoid(self.linear1(x))</code></td><td>Capa 1 y sigmoide encadenadas: <code>linear1</code> hace <code>W1·x + b1</code> y <code>torch.sigmoid</code> la activa.</td></tr>
-        <tr data-lines="12"><td><code>return torch.sigmoid(self.linear2(x))</code></td><td>Capa 2 y sigmoide final: la salida es una probabilidad.</td></tr>
-        <tr data-lines="14"><td><code>torch.manual_seed(0)</code></td><td>Semilla para que los pesos iniciales sean reproducibles.</td></tr>
-        <tr data-lines="15"><td><code>modelo = Net(2, 3, 1)</code></td><td>Crea la red: 2 entradas, 3 neuronas ocultas, 1 salida.</td></tr>
-        <tr data-lines="16"><td><code>print(modelo)</code></td><td><code>print(modelo)</code> enseña la lista de capas registradas (no muestra las activaciones de <code>forward</code>, porque son llamadas a función y no módulos).</td></tr>
-        <tr data-lines="17-18"><td><code>for nombre, p in modelo.named_parameters():
-    print(f"{nombre:16s} forma {tuple(p.shape)}  ({p.numel()} elementos)")</code></td><td><code>named_parameters()</code> da cada tensor aprendible con su nombre. Imprimimos su forma y cuántos elementos tiene.</td></tr>
-        <tr data-lines="19"><td><code>print("total:", sum(p.numel() for p in modelo.parameters()))</code></td><td>Total de parámetros: 6 + 3 + 3 + 1 = 13.</td></tr>
-        <tr data-lines="20"><td><code>print("claves del state_dict:", list(modelo.state_dict().keys()))</code></td><td>Las claves del <code>state_dict</code>, el diccionario que se guarda en disco para conservar la red entrenada.</td></tr>
-        <tr data-lines="22"><td><code>torch.manual_seed(0)</code></td><td>Misma semilla antes de construir la gemela: así sus pesos iniciales serán los mismos.</td></tr>
-        <tr data-lines="23"><td><code>equivalente = nn.Sequential(nn.Linear(2, 3), nn.Sigmoid(), nn.Linear(3, 1), nn.Sigmoid())</code></td><td>La misma red con <code>nn.Sequential</code>: capa, activación, capa, activación. Aquí las activaciones sí son módulos (<code>nn.Sigmoid()</code>).</td></tr>
-        <tr data-lines="24"><td><code>x = torch.tensor([[0.5, -1.0]])</code></td><td>Una entrada de ejemplo con una sola muestra y dos características.</td></tr>
-        <tr data-lines="25-26"><td><code>print(f"Net        : {modelo(x).item():.6f}")
-print(f"Sequential : {equivalente(x).item():.6f}")</code></td><td>Pasamos la misma entrada por las dos redes y comparamos la salida.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>Net(
-  (linear1): Linear(in_features=2, out_features=3, bias=True)
-  (linear2): Linear(in_features=3, out_features=1, bias=True)
-)
-linear1.weight   forma (3, 2)  (6 elementos)
-linear1.bias     forma (3,)  (3 elementos)
-linear2.weight   forma (1, 3)  (3 elementos)
-linear2.bias     forma (1,)  (1 elementos)
-total: 13
-claves del state_dict: ['linear1.weight', 'linear1.bias', 'linear2.weight', 'linear2.bias']
-Net        : 0.341642
-Sequential : 0.341642</pre>
-    <p><code>print(modelo)</code> lista las dos capas con sus tamaños. Los parámetros son <code>linear1.weight (3, 2)</code>, <code>linear1.bias (3,)</code>, <code>linear2.weight (1, 3)</code> y <code>linear2.bias (1,)</code>: 6 + 3 + 3 + 1 = <strong>13</strong>, el mismo número de la fórmula <code>D_in·H + H + H·D_out + D_out</code> con 2, 3, 1. Las claves del <code>state_dict</code> son esos mismos cuatro nombres. Y <code>Net</code> y <code>Sequential</code> dan la misma salida (0.341642) porque, con la misma semilla, crean las capas en el mismo orden y reciben los mismos pesos.</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-4"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Paso 4 · Una capa como X · Wᵀ + b, el forward que da 0.4125 y una función que cuenta parámetros. Pulsas ▶ y se ejecuta en tu navegador; <code>nn.Linear</code>, <code>nn.Sequential</code> y <code>nn.Module</code> de verdad están en el paso 11 (Colab).</span></span></a>
 </section>
 
 </div>

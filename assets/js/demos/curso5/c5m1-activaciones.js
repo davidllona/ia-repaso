@@ -22,7 +22,7 @@ Lab.register("curso5/c5m1-activaciones", function (root, api) {
   ui.slider({ label: "Capas seguidas que atraviesa el gradiente (n)", min: 1, max: 10, step: 1, value: S.n, fmt: function (v) { return v; }, onInput: function (v) { S.n = v; update(); } });
   ui.slider({ label: "negative_slope de LeakyReLU", min: 0, max: 0.5, step: 0.01, value: S.slope, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.slope = v; update(); } });
   api.legend(root, [[api.colors().cobalto, "sigmoide"], [api.colors().terracota, "tanh"], [api.colors().oliva, "ReLU"], [api.colors().ink2, "LeakyReLU"]]);
-  var tb = api.table(root, ["activación", "f(z)", "derivada", "derivada en n capas"]);
+  var tb = api.table(root, ["", "f(z)", "f ′(z)", "tras n"]);
   var out = api.readout(root);
 
   function setZ(p, px) { var z = M.clamp(p.ix(px), -6, 6); S.z = Math.round(z * 20) / 20; sZ.set(S.z, true); update(); }
@@ -58,7 +58,8 @@ Lab.register("curso5/c5m1-activaciones", function (root, api) {
   function update() {
     var rows = A.map(function (a) {
       var d = a.d(S.z);
-      return [a.n, a.f(S.z).toFixed(4).replace("-", "−"), d.toFixed(4), sci(Math.pow(d, S.n))];
+      var estrecho = (root.clientWidth || 600) < 480;
+      return [estrecho ? a.n.replace("LeakyReLU", "Leaky").replace("sigmoide", "sigm.") : a.n, a.f(S.z).toFixed(3).replace("-", "−"), d.toFixed(3), sci(Math.pow(d, S.n))];
     });
     tb.set(rows);
     var ds = A.map(function (a) { return Math.pow(a.d(S.z), S.n); });

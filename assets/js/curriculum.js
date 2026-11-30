@@ -467,7 +467,8 @@ window.CURRICULUM = {
             {"n": 5, "slug": "leccion-5", "title": "Entrenar es corregir hacia atrás, empezando por p − y", "blurb": "Salida y pérdida para cada problema, el gradiente p − y, un paso de backward a mano y por qué el entrenamiento a veces no arranca.", "min": 3},
             {"n": 6, "slug": "leccion-6", "title": "Cada neurona es un corte recto: hacen falta las justas", "blurb": "Regiones 1 + H + H(H−1)/2, por qué hacen falta 3 neuronas para encerrar un círculo, e infraajuste frente a sobreajuste.", "min": 3},
             {"n": 7, "slug": "leccion-7", "title": "K clases, K neuronas: la red da logits y la pérdida pone la softmax", "blurb": "Una neurona de salida por género, logits, softmax y argmax a mano, y la pérdida inicial ≈ ln K.", "min": 3},
-            {"n": 8, "slug": "leccion-8", "title": "Dígitos de verdad: aplanar, una red 64-16-10 y a medir", "blurb": "Imágenes de 8×8 aplanadas en 64 números, DataLoader con lotes de 64, 97.3 % en test y la lista de comprobación antes de entrenar.", "min": 3}
+            {"n": 8, "slug": "leccion-8", "title": "Dígitos de verdad: aplanar, una red 64-16-10 y a medir", "blurb": "Imágenes de 8×8 aplanadas en 64 números, DataLoader con lotes de 64, 97.3 % en test y la lista de comprobación antes de entrenar.", "min": 3},
+            {"n": 9, "slug": "laboratorio", "title": "Laboratorio: ¿A quién avisa Netflix del estreno? De una neurona a una red con capa oculta", "blurb": "Un cuaderno que ejecutas tú: XOR con una neurona y con una capa oculta, un paso de backward a mano, mesetas y simetría, cuántas neuronas, tres géneros con softmax y dígitos con una red 64-16-10, con NumPy y scikit-learn en tu navegador y, al final, con PyTorch en Colab.", "min": 70}
           ]
         },
         {

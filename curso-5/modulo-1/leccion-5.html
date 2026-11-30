@@ -21,7 +21,7 @@
       <p class="eyebrow">Curso 5 · Módulo 1 · Lección 5 de 8</p>
       <h1>Entrenar es corregir hacia atrás, empezando por p − y</h1>
       <p class="lead">Con una capa oculta, el bucle de entrenamiento no cambia: forward, pérdida, backward y paso. Aquí ves un paso entero a mano con un usuario que <strong>sí terminó la serie</strong>, y por qué a veces el entrenamiento no arranca.</p>
-      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-1.html">Índice del módulo</a></p>
+      <p class="meta-line"><span class="read-time" data-render="read-time"></span><a href="../modulo-1.html">Índice del módulo</a> · <a href="#chuleta">Ir a la chuleta</a></p>
     </div>
     <div class="hero-tile" aria-hidden="true"></div>
   </div>
@@ -30,21 +30,45 @@
 <details class="predice">
   <summary>La red cree que este usuario terminará la serie con un 41 % (\( p = 0.4125 \)) y la terminó (\( y = 1 \)). Tras un paso de entrenamiento, ¿\( p \) sube, baja o se queda?<span class="hint"></span></summary>
   <div>
-    <p><strong>Sube, y mucho: a 0.7249</strong> con \( \eta = 1 \). El error en la salida es \( p - y = -0.5875 \): negativo significa «te has quedado corta», y el paso empuja el logit hacia arriba.</p>
+    <p><strong>Sube, y mucho: a 0.7249.</strong> El error en la salida es \( p - y = -0.5875 \): negativo significa «te has quedado corta», y el paso empuja hacia arriba.</p>
   </div>
 </details>
 
 <section>
-<h2 id="idea">Del error de la salida hacia atrás</h2>
-<p>La última capa depende del problema. <strong>Binaria</strong> (¿terminará la serie?): 1 neurona que devuelve el <em>logit</em> \( z \) y <code>nn.BCEWithLogitsLoss</code>. <strong>\( K \) clases</strong>: \( K \) logits y <code>nn.CrossEntropyLoss</code>. <strong>Regresión</strong> (la nota del usuario): 1 salida y <code>nn.MSELoss</code>. Estas pérdidas aplican la sigmoide o la softmax por dentro, de forma más estable.</p>
-<p>Y una coincidencia feliz: con sigmoide (o softmax) y entropía cruzada, el gradiente respecto al logit es <strong>predicción menos realidad</strong>, \( p - y \). Desde ahí, la regla de la cadena lleva el error hacia atrás: por los pesos \( W_2 \) y por la derivada de la activación oculta. <code>loss.backward()</code> lo hace solo.</p>
+<h2 id="salida">1 · La última capa depende de la pregunta</h2>
+<p>La última capa y la <strong>pérdida</strong> (la medida de cuánto falla) dependen de lo que preguntas:</p>
+<table>
+  <thead><tr><th>Pregunta</th><th>Salida y pérdida</th></tr></thead>
+  <tbody>
+    <tr><td>¿Terminará la serie?</td><td>1 número<br><code>BCEWithLogitsLoss</code></td></tr>
+    <tr><td>¿Qué género, de K?</td><td>K números<br><code>CrossEntropyLoss</code></td></tr>
+    <tr><td>¿Qué nota pondrá?</td><td>1 número<br><code>MSELoss</code></td></tr>
+  </tbody>
+</table>
+<p>Esos números de salida, antes de la sigmoide, son los <strong>logits</strong>. Las dos primeras pérdidas ponen la sigmoide (o la softmax, con K clases) por dentro.</p>
+</section>
+
+<section>
+<h2 id="idea">2 · El error de la salida es p − y</h2>
+<p>Con sigmoide y entropía cruzada pasa algo cómodo: la corrección que recibe el logit es <strong>lo que predijo menos lo que pasó</strong>, \( p - y \).</p>
 <ul class="flow">
-  <li class="a">FORWARD<small>p = modelo(X)</small></li>
-  <li class="b">PÉRDIDA<small>criterio(p, y)</small></li>
-  <li class="d">BACKWARD<small>zero_grad + backward</small></li>
-  <li class="c">PASO<small>opt.step()</small></li>
+  <li class="a">PREDIJO<small>p = 0.4125</small></li>
+  <li class="b">PASÓ<small>y = 1: la terminó</small></li>
+  <li class="c">ERROR<small>p − y = −0.5875</small></li>
 </ul>
-<p>¿Por qué a veces no aprende? Por <strong>simetría</strong>: si las neuronas ocultas empiezan con pesos iguales, reciben el mismo gradiente y se quedan clónicas para siempre; por eso PyTorch los inicializa al azar. Y por las <strong>mesetas</strong>: zonas casi planas donde la pérdida apenas se mueve durante cientos de épocas.</p>
+<p>Negativo: se quedó corta, hay que subir. Desde ahí, la <strong>regla de la cadena</strong> (multiplicar pendientes una tras otra) lleva el error hacia atrás: por los pesos de salida y por la pendiente de cada activación oculta.</p>
+</section>
+
+<section>
+<h2 id="numeros">3 · Un paso hacia atrás, a mano</h2>
+<p>La red 2-2-1 de la lección 3: \( h = (0.3775,\ 0.7311) \), pesos de salida \( (1, -1) \), \( p = 0.4125 \).</p>
+<div class="anim-pasos" data-titulo="Backward de la red 2-2-1, número a número">
+  <div class="paso"><p><strong>1.</strong> Error en la salida.</p><span class="grande">p − y = −0.5875</span></div>
+  <div class="paso"><p><strong>2.</strong> Corrección de los pesos de salida: error por lo que entró, \( h \).</p><span class="grande">−0.5875 · h = (−0.2218, −0.4295)</span></div>
+  <div class="paso"><p><strong>3.</strong> El error vuelve a cada neurona oculta por su peso, 1 y −1.</p><span class="grande">(−0.5875, +0.5875)</span></div>
+  <div class="paso"><p><strong>4.</strong> Cruza la sigmoide: se multiplica por su pendiente \( h(1-h) \) = (0.2350, 0.1966).</p><span class="grande">(−0.1381, +0.1155)</span></div>
+  <div class="paso"><p><strong>5.</strong> Paso con tamaño 1: cada peso resta su corrección. Los de salida pasan a (1.2218, −0.5705).</p><span class="grande">p: 0.4125 → 0.7249</span></div>
+</div>
 </section>
 
 <figure class="demo" data-demo="curso5/c5m1-paso-entrenamiento" data-titulo="Un paso de entrenamiento, número a número">
@@ -52,36 +76,62 @@
   <div class="observa">Cerca de 1, el error p − y se encoge y los gradientes con él: el aprendizaje frena solo.</div>
 </figure>
 
+<section>
+<h2 id="bucle">4 · El bucle de siempre</h2>
+<p>Entrenar es repetir ese paso. En PyTorch, cada vuelta tiene cuatro tiempos:</p>
+<ul class="flow">
+  <li class="a">FORWARD<small>predecir</small></li>
+  <li class="b">PÉRDIDA<small>medir el fallo</small></li>
+  <li class="d">BACKWARD<small>borrar las correcciones viejas y calcular las nuevas</small></li>
+  <li class="c">PASO<small>el optimizador mueve los pesos</small></li>
+</ul>
+<p>El <strong>optimizador</strong> es la pieza que aplica la corrección a cada peso. <code>loss.backward()</code> hace solo todo lo del paso 3.</p>
+</section>
+
+<section>
+<h2 id="simetria">5 · Por qué a veces no arranca</h2>
+<p>Primer motivo: la <strong>simetría</strong>. Si las neuronas ocultas empiezan con los mismos pesos, nunca se separan:</p>
+<div class="anim-pasos" data-titulo="Dos críticos que empiezan iguales">
+  <div class="paso"><p><strong>1.</strong> Dos neuronas ocultas con los mismos pesos: 0.5 y 0.5.</p><span class="grande">mismas cuentas</span></div>
+  <div class="paso"><p><strong>2.</strong> Ven el mismo usuario y dan el mismo \( h \).</p><span class="grande">h₁ = h₂</span></div>
+  <div class="paso"><p><strong>3.</strong> En el backward reciben la misma corrección.</p><span class="grande">mismo gradiente</span></div>
+  <div class="paso"><p><strong>4.</strong> Tras el paso siguen iguales. Y así siempre: dos neuronas que valen por una.</p><span class="grande">clones para siempre</span></div>
+  <div class="paso"><p><strong>5.</strong> Por eso PyTorch empieza con pesos <strong>al azar</strong>. Con XOR, pesos iguales dejan la pérdida en 0.5018; al azar, en 0.1911.</p><span class="grande">el azar rompe la simetría</span></div>
+</div>
+<p>Segundo motivo: las <strong>mesetas</strong>, zonas casi planas donde la pérdida apenas se mueve durante cientos de épocas y de pronto cae.</p>
+</section>
+
 <figure class="demo" data-demo="curso5/c5m1-capa-oculta-vivo" data-titulo="Una capa oculta entrenándose: rectas, miniaturas y simetría">
   <div class="haz">Con XOR, H = 4 y tanh, pulsa «Entrenar». Luego activa «Pesos iniciales idénticos (simetría)» y repite.</div>
   <div class="observa">Con simetría, el contador marca 1 neurona distinta de 4: las cuatro rectas son la misma.</div>
 </figure>
 
-<section>
-<h2 id="numeros">Con números: un paso de la red 2-2-1</h2>
-<div class="callout ejemplo">
-  <span class="lbl">Ejemplo numérico · backward</span>
-  <p>Del forward: \( \mathbf{h} = (0.3775,\ 0.7311) \), \( p = 0.4125 \), pérdida \( -\ln 0.4125 = 0.8854 \).</p>
-  <ol class="pasos">
-    <li>Salida: \( \delta_2 = p - y = -0.5875 \); \( \partial L/\partial W_2 = \delta_2\,\mathbf{h} = (-0.2218,\ -0.4295) \).</li>
-    <li>Hacia la capa oculta: \( W_2^\top\delta_2 = (-0.5875,\ +0.5875) \).</li>
-    <li>Por la sigmoide, \( h(1-h) = (0.2350,\ 0.1966) \): \( \boldsymbol{\delta}_1 = (-0.1381,\ +0.1155) \).</li>
-    <li>Paso con \( \eta = 1 \): \( W_2 \to (1.2218,\ -0.5705) \), y lo mismo en la oculta. Nueva \( p = \) <span class="res">0.7249</span>.</li>
-  </ol>
-</div>
-</section>
-
 <details class="predice">
-  <summary>Tu pérdida binaria lleva 1000 épocas clavada en 0.693. ¿Seguro que hay un <em>bug</em>?<span class="hint"></span></summary>
+  <summary>Tu pérdida de sí/no lleva 1000 épocas clavada en 0.693. ¿Seguro que hay un error en el código?<span class="hint"></span></summary>
   <div>
-    <p><strong>No necesariamente.</strong> 0.693 = \( \ln 2 \) es «no sé nada», y puede ser una meseta. Con XOR y \( H = 2 \), la semilla 1 pasó mil épocas entre 0.6934 y 0.6930 y en la 3000 ya estaba en 0.0332. Prueba primero lo barato: otra semilla, más neuronas, otro lr o más épocas.</p>
+    <p><strong>No necesariamente.</strong> 0.693 = \( \ln 2 \) es «no sé nada», y puede ser una meseta. Con XOR y 2 neuronas, una red pasó mil épocas entre 0.6934 y 0.6930 y en la 3000 ya estaba en 0.0332. Prueba lo barato: otra semilla, más neuronas, otro paso o más épocas.</p>
   </div>
 </details>
+
+<section>
+<h2 id="chuleta">Chuleta para repasar</h2>
+<dl class="chuleta">
+  <div><dt>Logit</dt><dd>El número de salida antes de la sigmoide o la softmax.</dd></div>
+  <div><dt>BCEWithLogitsLoss</dt><dd>Pérdida de sí/no. Recibe el logit y pone la sigmoide.</dd></div>
+  <div><dt>CrossEntropyLoss</dt><dd>Pérdida de K clases. Recibe K logits y pone la softmax.</dd></div>
+  <div><dt>MSELoss</dt><dd>Pérdida para predecir un número, como la nota.</dd></div>
+  <div><dt>p − y</dt><dd>La corrección del logit con sigmoide y entropía cruzada. <em>0.4125 − 1 = −0.5875.</em></dd></div>
+  <div><dt>Regla de la cadena</dt><dd>Multiplicar pendientes hacia atrás, capa a capa.</dd></div>
+  <div><dt>Optimizador</dt><dd>La pieza que mueve los pesos con su corrección.</dd></div>
+  <div><dt>Simetría</dt><dd>Pesos iniciales iguales: neuronas clónicas para siempre.</dd></div>
+  <div><dt>Meseta</dt><dd>Zona plana: la pérdida no se mueve en mucho tiempo y luego cae.</dd></div>
+</dl>
+</section>
 
 <div class="resumen">
   <h2 class="sin-num sin-toc">En tres líneas</h2>
   <ul>
-    <li>Binaria → 1 logit + <code>BCEWithLogitsLoss</code>; \( K \) clases → \( K \) logits + <code>CrossEntropyLoss</code>; regresión → <code>MSELoss</code>.</li>
+    <li>Sí/no → 1 logit + <code>BCEWithLogitsLoss</code>; \( K \) clases → \( K \) logits + <code>CrossEntropyLoss</code>; un número → <code>MSELoss</code>.</li>
     <li>El gradiente en la salida es \( p - y \); la regla de la cadena lo lleva hacia atrás capa a capa.</li>
     <li>Pesos iniciales iguales = neuronas clónicas; una pérdida plana puede ser una meseta, no un error.</li>
   </ul>
@@ -101,7 +151,7 @@
     "\\( -0.5875 \\)"
    ],
    "correcta": 3,
-   "porque": "Con sigmoide + entropía cruzada binaria el gradiente respecto al logit es simplemente \\( p-y = 0.4125-1 = -0.5875 \\). Es negativo porque la red se queda corta: la actualización \\( z \\leftarrow z-\\eta\\cdot(-0.5875) \\) <em>sube</em> el logit y la probabilidad pasa de 0.4125 a 0.7249 tras el paso del fragmento 6."
+   "porque": "Con sigmoide + entropía cruzada binaria el gradiente respecto al logit es simplemente \\( p-y = 0.4125-1 = -0.5875 \\). Es negativo porque la red se queda corta: la actualización \\( z \\leftarrow z-\\eta\\cdot(-0.5875) \\) <em>sube</em> el logit y la probabilidad pasa de 0.4125 a 0.7249 tras un paso de tamaño 1."
   },
   {
    "q": "Inicializas <em>todos</em> los pesos y biases de la capa oculta con el mismo valor. ¿Qué pasa al entrenar?",
@@ -112,7 +162,7 @@
     "El gradiente es 0 y la red no se mueve en absoluto"
    ],
    "correcta": 2,
-   "porque": "Con pesos iguales, las neuronas calculan lo mismo, reciben el mismo gradiente y se actualizan igual: nunca se diferencian (<em>simetría</em>). En el fragmento 8 la pérdida se queda en 0.5018 con pesos iguales frente a 0.1911 con los pesos aleatorios de PyTorch. La red sí se mueve (no es gradiente 0), pero solo como una neurona."
+   "porque": "Con pesos iguales, las neuronas calculan lo mismo, reciben el mismo gradiente y se actualizan igual: nunca se diferencian (<em>simetría</em>). Con XOR, la pérdida se queda en 0.5018 con pesos iguales frente a 0.1911 con los pesos aleatorios de PyTorch. La red sí se mueve (no es gradiente 0), pero solo como una neurona."
   },
   {
    "q": "Le pasas logits (sin sigmoide) a <code>nn.BCELoss</code>. ¿Qué ocurre?",
@@ -141,16 +191,13 @@
   <p>La <a href="../../curso-4/modulo-4.html">regresión logística</a> usa sigmoide + entropía cruzada binaria (<code>nn.BCELoss</code> o <code>nn.BCEWithLogitsLoss</code>) y la <a href="../../curso-4/modulo-5.html">softmax</a> usa <code>nn.CrossEntropyLoss</code>, que <strong>espera logits</strong> (no probabilidades) y las clases como <em>índices enteros</em>. Una red con capa oculta termina igual que esos modelos: solo cambia lo que hay <em>antes</em>.</p>
 </div>
 
-<table>
-  <caption>Qué poner en la salida según el problema</caption>
-  <thead><tr><th>Problema</th><th>Neuronas de salida</th><th>Activación final</th><th>Pérdida de PyTorch</th><th>Etiquetas \( y \)</th></tr></thead>
-  <tbody>
-    <tr><td><strong>Binaria</strong> (¿terminará la serie?; opción A)</td><td>1</td><td><code>nn.Sigmoid()</code> dentro de la red</td><td><code>nn.BCELoss()</code></td><td><code>float</code>, forma <code>(N, 1)</code>, valores 0.0 / 1.0</td></tr>
-    <tr><td><strong>Binaria</strong> (¿terminará la serie?; opción B, recomendada)</td><td>1</td><td>ninguna (devuelve el logit)</td><td><code>nn.BCEWithLogitsLoss()</code></td><td>igual que arriba</td></tr>
-    <tr><td><strong>Multiclase</strong> (\( K \) clases: p. ej. el género acción / comedia / terror)</td><td>\( K \)</td><td>ninguna (devuelve logits)</td><td><code>nn.CrossEntropyLoss()</code></td><td><code>long</code>, forma <code>(N,)</code>, valores 0 … K−1</td></tr>
-    <tr><td><strong>Regresión</strong> (la nota que pondrá el usuario)</td><td>1 (o las que tenga el objetivo)</td><td>ninguna</td><td><code>nn.MSELoss()</code></td><td><code>float</code>, misma forma que la salida</td></tr>
-  </tbody>
-</table>
+<p class="tabla-lista"><strong>Qué poner en la salida según el problema</strong></p>
+<ul class="tabla-lista">
+  <li><strong><strong>Binaria</strong> (¿terminará la serie?; opción A)</strong> — <em>Neuronas de salida:</em> 1 · <em>Activación final:</em> <code>nn.Sigmoid()</code> dentro de la red · <em>Pérdida de PyTorch:</em> <code>nn.BCELoss()</code> · <em>Etiquetas \( y \):</em> <code>float</code>, forma <code>(N, 1)</code>, valores 0.0 / 1.0</li>
+  <li><strong><strong>Binaria</strong> (¿terminará la serie?; opción B, recomendada)</strong> — <em>Neuronas de salida:</em> 1 · <em>Activación final:</em> ninguna (devuelve el logit) · <em>Pérdida de PyTorch:</em> <code>nn.BCEWithLogitsLoss()</code> · <em>Etiquetas \( y \):</em> igual que arriba</li>
+  <li><strong><strong>Multiclase</strong> (\( K \) clases: p. ej. el género acción / comedia / terror)</strong> — <em>Neuronas de salida:</em> \( K \) · <em>Activación final:</em> ninguna (devuelve logits) · <em>Pérdida de PyTorch:</em> <code>nn.CrossEntropyLoss()</code> · <em>Etiquetas \( y \):</em> <code>long</code>, forma <code>(N,)</code>, valores 0 … K−1</li>
+  <li><strong><strong>Regresión</strong> (la nota que pondrá el usuario)</strong> — <em>Neuronas de salida:</em> 1 (o las que tenga el objetivo) · <em>Activación final:</em> ninguna · <em>Pérdida de PyTorch:</em> <code>nn.MSELoss()</code> · <em>Etiquetas \( y \):</em> <code>float</code>, misma forma que la salida</li>
+</ul>
 
 <p>Una predicción «de verdad» (probabilidades o clases) se obtiene <em>después</em>: <code>torch.sigmoid(logit)</code> o <code>torch.softmax(logits, dim=1)</code>, y las clases con <code>logit &gt; 0</code> o <code>argmax(dim=1)</code>.</p>
 
@@ -168,7 +215,7 @@
 
 <div class="callout ojo">
   <span class="lbl">Ojo · los errores de este cuadro, con su mensaje</span>
-  <p><strong>(1)</strong> <code>BCELoss</code> con logits (sin sigmoide): <code>RuntimeError: all elements of input should be between 0 and 1</code>. <strong>(2)</strong> <code>CrossEntropyLoss</code> con softmax puesto en el <code>forward</code>: no da error, pero aplica softmax <em>dos veces</em> y el entrenamiento va peor sin avisar. <strong>(3)</strong> Etiquetas multiclase como <code>float</code>: <code>expected target dtype to be Long or Byte, but got Float</code>. <strong>(4)</strong> Etiquetas binarias de forma <code>(N,)</code> con salida <code>(N, 1)</code>: error de tamaño (en esta versión de PyTorch es <code>ValueError</code>; arréglalo con <code>y.view(-1, 1)</code>). Todos aparecen en el <a href="leccion-8.html#frag-17">fragmento 17</a>.</p>
+  <p><strong>(1)</strong> <code>BCELoss</code> con logits (sin sigmoide): <code>RuntimeError: all elements of input should be between 0 and 1</code>. <strong>(2)</strong> <code>CrossEntropyLoss</code> con softmax puesto en el <code>forward</code>: no da error, pero aplica softmax <em>dos veces</em> y el entrenamiento va peor sin avisar. <strong>(3)</strong> Etiquetas multiclase como <code>float</code>: <code>expected target dtype to be Long or Byte, but got Float</code>. <strong>(4)</strong> Etiquetas binarias de forma <code>(N,)</code> con salida <code>(N, 1)</code>: error de tamaño (en esta versión de PyTorch es <code>ValueError</code>; arréglalo con <code>y.view(-1, 1)</code>). Todos aparecen, con su mensaje real, en el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a>.</p>
 </div>
 
 <h2 id="entrenar">Entrenar la red: el bucle, un paso a mano y por qué a veces se atasca</h2>
@@ -193,7 +240,7 @@
     <li><strong>Actualizar con \( \eta = 1 \).</strong> \( W_2 \leftarrow (1,-1) - 1\cdot(-0.2218,-0.4295) = (1.2218,\ -0.5705) \), \( b_2 \leftarrow 0.5875 \), y \( W_1,\mathbf{b}_1 \) igual con sus gradientes. Con estos pesos nuevos, la red da \( \hat y = 0.7249 \): subió de 0.4125 a 0.7249.</li>
   </ol>
 </div>
-<p>Esos son los números exactos del <a href="#frag-6">fragmento 6</a>, comparados con los que da <code>loss.backward()</code>: son idénticos. Todo el entrenamiento es repetir ese paso con muchos datos. La derivación completa de la regla de la cadena para redes más profundas, y cómo se calcula esto «hacia atrás» de forma eficiente, es el tema del <a href="../modulo-2.html">módulo 2</a> (y el <a href="../../curso-2/modulo-1/leccion-6.html#backprop">backprop a mano del Curso 2</a> lo trata en detalle).</p>
+<p>Son los números exactos del <a href="laboratorio.html#paso-6">paso 6 del laboratorio</a>; el paso 11 los compara con los que da <code>loss.backward()</code>: son idénticos. Todo el entrenamiento es repetir ese paso con muchos datos. La derivación completa de la regla de la cadena para redes más profundas, y cómo se calcula esto «hacia atrás» de forma eficiente, es el tema del <a href="../modulo-2.html">módulo 2</a> (y el <a href="../../curso-2/modulo-1/leccion-6.html#backprop">backprop a mano del Curso 2</a> lo trata en detalle).</p>
 
 <div class="callout recuerda">
   <span class="lbl">Experimento de arriba: «Un paso de entrenamiento, número a número», con todo detalle</span>
@@ -202,12 +249,13 @@
 </div>
 
 <h3>Entrenar XOR de verdad (y la meseta)</h3>
-<p>Entrenar la red 2-H-1 con sigmoides sobre los cuatro tipos de usuario del aviso XOR (<em>Toy Story</em> / <em>Shrek</em>) parece trivial: la solución existe. Pero el <a href="leccion-8.html#frag-7">fragmento 7</a> enseña algo importante: con H = 2, <strong>no siempre sale</strong>. Con 10 semillas distintas (10 puntos de partida), 6 aciertan y 4 se quedan atascadas. Y la curva de pérdida de la semilla 1 muestra el motivo en directo:</p>
-<table>
-  <caption>Pérdida de XOR con H = 2, semilla 1 (SGD, lr = 0.5)</caption>
-  <thead><tr><th>Época</th><th>0</th><th>100</th><th>500</th><th>1000</th><th>3000</th></tr></thead>
-  <tbody><tr><th scope="row">Pérdida</th><td>0.7028</td><td>0.6934</td><td>0.6932</td><td>0.6930</td><td class="res">0.0332</td></tr></tbody>
-</table>
+<p>Entrenar la red 2-H-1 con sigmoides sobre los cuatro tipos de usuario del aviso XOR (<em>Toy Story</em> / <em>Shrek</em>) parece trivial: la solución existe. Pero el <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> enseña algo importante: con H = 2, <strong>no siempre sale</strong>. Con 10 semillas distintas (10 puntos de partida), 6 aciertan y 4 se quedan atascadas. Y la curva de pérdida de la semilla 1 muestra el motivo en directo:</p>
+<p class="tabla-lista"><strong>Pérdida de XOR con H = 2, semilla 1 (SGD, lr = 0.5)</strong></p>
+<ul class="tabla-lista">
+  <li><strong>Épocas 0 y 100</strong> — 0.7028 · 0.6934</li>
+  <li><strong>Épocas 500 y 1000</strong> — 0.6932 · 0.6930</li>
+  <li><strong>Época 3000</strong> — <strong>0.0332</strong></li>
+</ul>
 <p>Durante mil épocas la pérdida apenas se mueve (de 0.6934 a 0.6930) y de pronto cae. Es una <strong>meseta</strong>: una zona del paisaje de la pérdida casi plana, donde los gradientes son minúsculos y el descenso va a paso de tortuga. Con una neurona sola, el punto \( w=0 \) era un mínimo; aquí, en las mesetas, hay puntos de silla o zonas planas que el optimizador cruza muy despacio. Con 2 neuronas ocultas hay pocos caminos para salir; con <strong>H = 4 se resuelve en 10 de 10 semillas</strong>. Más neuronas dan más «direcciones» por las que escapar.</p>
 
 <div class="callout ojo">
@@ -217,7 +265,7 @@
 
 <h3>El problema de la simetría: por qué los pesos iniciales no pueden ser iguales</h3>
 <p>Si todas las neuronas ocultas empiezan con los mismos pesos (por ejemplo, todo a 0.5, o todo a 0), reciben las mismas entradas, producen la misma salida y, en el <em>backward</em>, reciben <strong>el mismo gradiente</strong>: \( \boldsymbol{\delta}_1[j] = W_2[j]\cdot\delta_2\cdot h_j(1-h_j) \) es igual para todas las \( j \) si \( W_2[j] \) y \( h_j \) son iguales. Se actualizan igual y siguen siendo iguales para siempre. Una capa oculta de 3 neuronas «clónicas» es, en la práctica, <strong>una sola neurona</strong> repetida: el resto de la capacidad se desperdicia. Es como contratar a tres críticos que empiezan con exactamente las mismas opiniones y reciben siempre las mismas correcciones: acaban siendo el mismo crítico tres veces.</p>
-<p>El <a href="#frag-8">fragmento 8</a> lo mide: con pesos iniciales iguales, la pérdida final de XOR es 0.5018 y las tres filas de la matriz de pesos son idénticas (4.709 en todas partes); con los pesos aleatorios de PyTorch, la pérdida baja a 0.1911 y las tres neuronas son distintas. Por eso PyTorch inicializa con números <strong>aleatorios</strong> (la <em>ruptura de la simetría</em>). Qué rango y qué distribución son mejores (Xavier, He) lo estudia el módulo 2.</p>
+<p>El <a href="laboratorio.html#paso-11">paso 11 del laboratorio</a> lo mide: con pesos iniciales iguales, la pérdida final de XOR es 0.5018 y las tres filas de la matriz de pesos son idénticas (4.709 en todas partes); con los pesos aleatorios de PyTorch, la pérdida baja a 0.1911 y las tres neuronas son distintas. Por eso PyTorch inicializa con números <strong>aleatorios</strong> (la <em>ruptura de la simetría</em>). Qué rango y qué distribución son mejores (Xavier, He) lo estudia el módulo 2.</p>
 
 <div class="callout recuerda">
   <span class="lbl">Experimento de arriba: «Una capa oculta entrenándose: rectas, miniaturas y simetría», con todo detalle</span>
@@ -237,187 +285,11 @@
   </div>
 </details>
 
-<section>
+<section class="ir-lab">
 <h2 class="sin-num">Código</h2>
-<article class="snippet" data-lang="python" id="frag-6">
-  <header>
-    <h3>6 · Un paso de entrenamiento a mano, comprobado con autograd</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Calcular el forward, la pérdida, los gradientes (con las fórmulas de la sección) y un paso de descenso del gradiente en la red 2-2-1 del ejemplo, y comprobar que coinciden con lo que calcula <code>backward()</code>.</p>
-  </header>
-  <pre class="code"><code>import torch
-
-x = torch.tensor([1., 2.])
-y = torch.tensor([1.])
-W1 = torch.tensor([[0.5, -0.5], [1.0, 0.5]], requires_grad=True)
-b1 = torch.tensor([0.0, -1.0], requires_grad=True)
-W2 = torch.tensor([[1.0, -1.0]], requires_grad=True)
-b2 = torch.tensor([0.0], requires_grad=True)
-
-# --- hacia delante ---
-z1 = W1 @ x + b1
-h = torch.sigmoid(z1)
-z2 = W2 @ h + b2
-p = torch.sigmoid(z2)
-loss = -(y * torch.log(p) + (1 - y) * torch.log(1 - p))
-print("z1 =", z1.detach().numpy(), " h =", h.detach().numpy().round(4))
-print(f"z2 = {z2.item():.4f}   p = {p.item():.4f}   pérdida = {loss.item():.4f}")
-
-# --- gradientes que da PyTorch ---
-loss.backward()
-
-# --- los mismos, con las fórmulas a mano ---
-dz2 = p.detach() - y
-dW2 = dz2 * h.detach()
-dh = W2.detach().T @ dz2
-dz1 = dh * h.detach() * (1 - h.detach())
-dW1 = torch.outer(dz1, x)
-print("dz2 =", dz2.numpy().round(4))
-print("dW2 a mano  :", dW2.numpy().round(4), "\ndW2 autograd:", W2.grad.numpy().round(4))
-print("dW1 a mano  :\n", dW1.numpy().round(4))
-print("dW1 autograd:\n", W1.grad.numpy().round(4))
-print("db1 autograd:", b1.grad.numpy().round(4), "  db2 autograd:", b2.grad.numpy().round(4))
-
-# --- un paso de descenso del gradiente con lr = 1 ---
-with torch.no_grad():
-    for param in (W1, b1, W2, b2):
-        param -= 1.0 * param.grad
-    p_nueva = torch.sigmoid(W2 @ torch.sigmoid(W1 @ x + b1) + b2)
-print("probabilidad antes:", round(p.item(), 4), " después:", round(p_nueva.item(), 4))</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1"><td><code>import torch</code></td><td>Solo necesitamos <code>torch</code>: aquí los parámetros se crean a mano, sin capas.</td></tr>
-        <tr data-lines="3-4"><td><code>x = torch.tensor([1., 2.])
-y = torch.tensor([1.])</code></td><td>Una muestra <code>x = (1, 2)</code> y su etiqueta <code>y = 1</code>.</td></tr>
-        <tr data-lines="5-6"><td><code>W1 = torch.tensor([[0.5, -0.5], [1.0, 0.5]], requires_grad=True)
-b1 = torch.tensor([0.0, -1.0], requires_grad=True)</code></td><td>Capa oculta: <code>W1</code> (2×2) y <code>b1</code>. <code>requires_grad=True</code> pide a PyTorch que calcule el gradiente respecto a estos tensores.</td></tr>
-        <tr data-lines="7-8"><td><code>W2 = torch.tensor([[1.0, -1.0]], requires_grad=True)
-b2 = torch.tensor([0.0], requires_grad=True)</code></td><td>Capa de salida: <code>W2</code> (1×2) y <code>b2</code>.</td></tr>
-        <tr data-lines="10-11"><td><code># --- hacia delante ---
-z1 = W1 @ x + b1</code></td><td>Comentario y primera operación: <code>z1 = W1 @ x + b1</code> son las dos sumas ponderadas de la capa oculta.</td></tr>
-        <tr data-lines="12"><td><code>h = torch.sigmoid(z1)</code></td><td><code>h = σ(z1)</code>: activaciones de las dos neuronas ocultas.</td></tr>
-        <tr data-lines="13"><td><code>z2 = W2 @ h + b2</code></td><td><code>z2 = W2 @ h + b2</code>: suma ponderada de la neurona de salida.</td></tr>
-        <tr data-lines="14"><td><code>p = torch.sigmoid(z2)</code></td><td><code>p = σ(z2)</code>: probabilidad de la clase 1.</td></tr>
-        <tr data-lines="15"><td><code>loss = -(y * torch.log(p) + (1 - y) * torch.log(1 - p))</code></td><td>La entropía cruzada binaria escrita a mano: <code>−[y·ln p + (1−y)·ln(1−p)]</code>.</td></tr>
-        <tr data-lines="16-17"><td><code>print("z1 =", z1.detach().numpy(), " h =", h.detach().numpy().round(4))
-print(f"z2 = {z2.item():.4f}   p = {p.item():.4f}   pérdida = {loss.item():.4f}")</code></td><td>Imprime <code>z1</code> y <code>h</code>, y luego <code>z2</code>, <code>p</code> y la pérdida con 4 decimales.</td></tr>
-        <tr data-lines="19-20"><td><code># --- gradientes que da PyTorch ---
-loss.backward()</code></td><td><code>loss.backward()</code> recorre el grafo hacia atrás y deja en cada <code>.grad</code> la derivada de la pérdida respecto a ese parámetro.</td></tr>
-        <tr data-lines="22-23"><td><code># --- los mismos, con las fórmulas a mano ---
-dz2 = p.detach() - y</code></td><td>Fórmulas a mano, paso 1: <code>dz2 = p − y</code> (la derivada de la BCE respecto a <code>z2</code> cuando la salida es una sigmoide). <code>detach()</code> trabaja con valores sin grafo.</td></tr>
-        <tr data-lines="24"><td><code>dW2 = dz2 * h.detach()</code></td><td><code>dW2 = dz2·h</code>: la derivada respecto a cada peso de salida es el error por la entrada de ese peso.</td></tr>
-        <tr data-lines="25"><td><code>dh = W2.detach().T @ dz2</code></td><td><code>dh = W2ᵀ·dz2</code>: el error se reparte hacia atrás entre las neuronas ocultas, proporcional a los pesos que las conectan con la salida.</td></tr>
-        <tr data-lines="26"><td><code>dz1 = dh * h.detach() * (1 - h.detach())</code></td><td><code>dz1 = dh · h(1−h)</code>: se atraviesa la sigmoide multiplicando por su derivada σ′ = h(1−h).</td></tr>
-        <tr data-lines="27"><td><code>dW1 = torch.outer(dz1, x)</code></td><td><code>dW1 = dz1 xᵀ</code> (producto exterior): el gradiente de cada peso de la capa 1 es el error de su neurona por la entrada que recibe. <code>torch.outer</code> lo calcula.</td></tr>
-        <tr data-lines="28-32"><td><code>print("dz2 =", dz2.numpy().round(4)) …</code></td><td>Imprime los gradientes a mano y los que dio <code>autograd</code> (<code>.grad</code>) uno junto al otro. Los gradientes de los sesgos son <code>dz1</code> y <code>dz2</code>.</td></tr>
-        <tr data-lines="34-35"><td><code># --- un paso de descenso del gradiente con lr = 1 ---
-with torch.no_grad():</code></td><td>Un paso de descenso del gradiente con <code>lr = 1</code>. Dentro de <code>torch.no_grad()</code> porque estamos editando parámetros, no calculando.</td></tr>
-        <tr data-lines="36-37"><td><code>for param in (W1, b1, W2, b2):
-    param -= 1.0 * param.grad</code></td><td>A cada parámetro se le resta <code>lr × gradiente</code> (<code>-=</code> lo modifica en el sitio).</td></tr>
-        <tr data-lines="38"><td><code>p_nueva = torch.sigmoid(W2 @ torch.sigmoid(W1 @ x + b1) + b2)</code></td><td>Recalcula la probabilidad con los pesos nuevos.</td></tr>
-        <tr data-lines="39"><td><code>print("probabilidad antes:", round(p.item(), 4), " después:", round(p_nueva.item(), 4))</code></td><td>Imprime la probabilidad antes y después.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>z1 = [-0.5  1. ]  h = [0.3775 0.7311]
-z2 = -0.3535   p = 0.4125   pérdida = 0.8854
-dz2 = [-0.5875]
-dW2 a mano  : [-0.2218 -0.4295] 
-dW2 autograd: [[-0.2218 -0.4295]]
-dW1 a mano  :
- [[-0.1381 -0.2761]
- [ 0.1155  0.231 ]]
-dW1 autograd:
- [[-0.1381 -0.2761]
- [ 0.1155  0.231 ]]
-db1 autograd: [-0.1381  0.1155]   db2 autograd: [-0.5875]
-probabilidad antes: 0.4125  después: 0.7249</pre>
-    <p>Forward: <code>z1 = [−0.5, 1.0]</code>, <code>h = [0.3775, 0.7311]</code>, <code>z2 = −0.3535</code>, <code>p = 0.4125</code> y pérdida <strong>0.8854</strong> (la red da solo un 41 % a la clase correcta). Gradientes: <code>dz2 = −0.5875</code>, <code>dW2 = [−0.2218, −0.4295]</code> y <code>dW1 = [[−0.1381, −0.2761], [0.1155, 0.2310]]</code>, <strong>idénticos</strong> a mano y con autograd; los de los sesgos valen <code>dz1</code> y <code>dz2</code>. Tras un paso de <code>lr = 1</code>, la probabilidad de la clase correcta sube de <strong>0.4125 a 0.7249</strong>. Todo el aprendizaje es repetir esto muchas veces.</p>
-  </div>
-</article>
-
-<article class="snippet" data-lang="python" id="frag-8">
-  <header>
-    <h3>8 · El problema de la simetría: pesos iniciales iguales</h3>
-    <p class="para-que"><strong>Para qué sirve</strong> Comprobar que si todas las neuronas ocultas empiezan con los mismos pesos, entrenar nunca las diferencia: las tres se convierten en copias de una sola.</p>
-  </header>
-  <pre class="code"><code>import torch
-from torch import nn
-
-X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]])
-y = torch.tensor([[0.], [1.], [1.], [0.]])
-
-def crear(inicial_igual):
-    torch.manual_seed(0)
-    m = nn.Sequential(nn.Linear(2, 3), nn.Sigmoid(), nn.Linear(3, 1), nn.Sigmoid())
-    if inicial_igual:
-        with torch.no_grad():
-            m[0].weight.fill_(0.5)
-            m[0].bias.fill_(0.1)
-            m[2].weight.fill_(0.5)
-            m[2].bias.fill_(0.0)
-    return m
-
-for igual in (True, False):
-    m = crear(igual)
-    opt = torch.optim.SGD(m.parameters(), lr=0.5)
-    for _ in range(2000):
-        loss = nn.functional.binary_cross_entropy(m(X), y)
-        opt.zero_grad()
-        loss.backward()
-        opt.step()
-    print("pesos iniciales", "IGUALES" if igual else "aleatorios", f"-&gt; pérdida final {loss.item():.4f}")
-    print(m[0].weight.data.numpy().round(3))</code></pre>
-  <details class="linea-a-linea" open>
-    <summary>Línea por línea</summary>
-    <p class="hint">Pasa el ratón por una fila para ver sus líneas resaltadas en el código.</p>
-    <table class="lineas">
-      <thead><tr><th>Código</th><th>Qué hace</th></tr></thead>
-      <tbody>
-        <tr data-lines="1-2"><td><code>import torch
-from torch import nn</code></td><td>Importaciones.</td></tr>
-        <tr data-lines="4-5"><td><code>X = torch.tensor([[0., 0.], [0., 1.], [1., 0.], [1., 1.]])
-y = torch.tensor([[0.], [1.], [1.], [0.]])</code></td><td>Datos de XOR.</td></tr>
-        <tr data-lines="7"><td><code>def crear(inicial_igual):</code></td><td>Función que crea la red 2-3-1; el argumento dice si los pesos iniciales deben ser todos iguales.</td></tr>
-        <tr data-lines="8"><td><code>torch.manual_seed(0)</code></td><td>Misma semilla: lo único que cambia entre las dos redes es la inicialización.</td></tr>
-        <tr data-lines="9"><td><code>m = nn.Sequential(nn.Linear(2, 3), nn.Sigmoid(), nn.Linear(3, 1), nn.Sigmoid())</code></td><td>Red 2-3-1 con sigmoides: <code>m[0]</code> es la primera <code>Linear</code>, <code>m[2]</code> la segunda.</td></tr>
-        <tr data-lines="10-11"><td><code>if inicial_igual:
-    with torch.no_grad():</code></td><td>Si se pide inicialización igual, se editan los pesos sin registrar gradientes (<code>no_grad</code>).</td></tr>
-        <tr data-lines="12-13"><td><code>m[0].weight.fill_(0.5)
-m[0].bias.fill_(0.1)</code></td><td><code>fill_(valor)</code> rellena todo el tensor con un mismo número: todos los pesos de la capa oculta valen 0.5 y todos sus sesgos 0.1.</td></tr>
-        <tr data-lines="14-15"><td><code>m[2].weight.fill_(0.5)
-m[2].bias.fill_(0.0)</code></td><td>Y lo mismo en la capa de salida: pesos 0.5 y sesgo 0.</td></tr>
-        <tr data-lines="16"><td><code>return m</code></td><td>Devuelve la red.</td></tr>
-        <tr data-lines="18"><td><code>for igual in (True, False):</code></td><td>Se hace el experimento dos veces: primero con pesos iguales, después con los aleatorios de PyTorch.</td></tr>
-        <tr data-lines="19"><td><code>m = crear(igual)</code></td><td>Crea la red correspondiente.</td></tr>
-        <tr data-lines="20"><td><code>opt = torch.optim.SGD(m.parameters(), lr=0.5)</code></td><td>SGD con <code>lr = 0.5</code>.</td></tr>
-        <tr data-lines="21"><td><code>for _ in range(2000):</code></td><td>2000 épocas.</td></tr>
-        <tr data-lines="22"><td><code>loss = nn.functional.binary_cross_entropy(m(X), y)</code></td><td><code>nn.functional.binary_cross_entropy</code> es la versión «función» de <code>nn.BCELoss</code>.</td></tr>
-        <tr data-lines="23-25"><td><code>opt.zero_grad() …</code></td><td>Borrar gradientes, <code>backward</code> y <code>step</code>.</td></tr>
-        <tr data-lines="26"><td><code>print("pesos iniciales", "IGUALES" if igual else "aleatorios", f"-&gt; pérdida final {loss.item():.4f}")</code></td><td>Imprime qué tipo de inicialización era y la pérdida final.</td></tr>
-        <tr data-lines="27"><td><code>print(m[0].weight.data.numpy().round(3))</code></td><td>Imprime la matriz de pesos de la capa oculta (3 neuronas × 2 entradas) ya entrenada.</td></tr>
-      </tbody>
-    </table>
-  </details>
-  <div class="salida">
-    <strong>Salida esperada</strong>
-    <pre>pesos iniciales IGUALES -&gt; pérdida final 0.5018
-[[4.709 4.709]
- [4.709 4.709]
- [4.709 4.709]]
-pesos iniciales aleatorios -&gt; pérdida final 0.1911
-[[ 5.494  5.593]
- [-2.358 -2.077]
- [ 1.375  1.589]]</pre>
-    <p>Con los pesos iniciales iguales la pérdida final es <strong>0.5018</strong> y las tres filas de la matriz de pesos son <em>idénticas</em> (4.709 en todas partes: el primer valor de cada fila es el de <code>x1</code> y el segundo el de <code>x2</code>; XOR es simétrico en las dos entradas, de ahí que también sean iguales entre sí). Con los pesos aleatorios la pérdida baja a <strong>0.1911</strong> y las tres neuronas ocultas acaban siendo distintas (5.494 y 5.593; −2.358 y −2.077; 1.375 y 1.589). Las tres neuronas «simétricas» recibieron siempre el mismo gradiente y se movieron a la vez: es como tener una sola neurona oculta.</p>
-  </div>
-</article>
-
+<a class="lab-card" href="laboratorio.html#paso-6"><span class="lc-ico" aria-hidden="true">🧪</span>
+  <span><strong>Ejecutar el código de esta lección en el Laboratorio</strong>
+  <span>Pasos 6 y 7 · El backward a mano que lleva p de 0.4125 a 0.7249, y un bucle que entrena XOR, se atasca en mesetas y sufre la simetría. Pulsas ▶ y se ejecuta en tu navegador; con autograd de PyTorch, en el paso 11 (Colab).</span></span></a>
 </section>
 
 </div>

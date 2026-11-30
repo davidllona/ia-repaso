@@ -1,5 +1,5 @@
 /* Experimento: dentro de la red 64-16-10 de los dígitos de scikit-learn. Los pesos son los REALES de la red del
-   fragmento 14 (entrenada con PyTorch: Net(64, 16, 10), ReLU, Adam, 30 épocas, 97.3 % de acierto en test).
+   código del paso 11 del laboratorio (entrenada con PyTorch: Net(64, 16, 10), ReLU, Adam, 30 épocas, 97.3 % de acierto en test).
    Aquí solo se hace el forward en JavaScript: tú dibujas (o cargas un dígito de test) y ves qué neuronas se activan. */
 Lab.register("curso5/c5m1-digitos", function (root, api) {
   var D = api.d, M = api.math;
