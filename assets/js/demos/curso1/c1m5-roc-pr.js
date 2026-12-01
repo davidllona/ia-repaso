@@ -36,24 +36,16 @@ Lab.register("curso1/c1m5-roc-pr", function (root, api) {
     return { tp: tp, fp: fp, fn: fn, tn: tn };
   }
 
-  var strip = api.view(root, { aspect: 3.6, minH: 138, maxH: 170, drag: true, label: "Películas que te gustan y que no te gustan, ordenadas por puntuación, con una línea de umbral arrastrable" });
-  var row = api.el("div", { class: "lab-row" }), c1 = api.el("div"), c2 = api.el("div");
-  row.appendChild(c1); row.appendChild(c2); root.appendChild(row);
-  var vR = api.view(c1, { aspect: 1.1, minH: 230, maxH: 380, label: "Curva ROC: tasa de falsos positivos frente a tasa de verdaderos positivos" });
-  var vP = api.view(c2, { aspect: 1.1, minH: 230, maxH: 380, label: "Curva Precision–Recall" });
-  var pR = api.plot(vR, { xr: [0, 1], yr: [0, 1], xticks: 4, yticks: 4, xlabel: "FPR = FP/(FP+TN)", ylabel: "TPR = recall", pad: { l: 44, r: 12, t: 12, b: 36 } });
-  var pP = api.plot(vP, { xr: [0, 1], yr: [0, 1], xticks: 4, yticks: 4, xlabel: "recall", ylabel: "precision", pad: { l: 44, r: 12, t: 12, b: 36 } });
-  var ui = api.controls(root), out = api.readout(root);
-  var sThr = ui.slider({ label: "Umbral", min: 0, max: 1, step: 0.01, value: st.thr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { st.thr = v; update(); } });
-  var sD = ui.slider({ label: "Separación del modelo (modo aleatorio)", min: 0.2, max: 4, step: 0.1, value: st.d, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { st.d = v; if (st.mode === "rand") { build(); update(); } } });
-  var sPrev = ui.slider({ label: "Pelis que te gustan (modo aleatorio)", min: 10, max: 50, step: 5, value: 30, fmt: function (v) { return v + " %"; }, onInput: function (v) { st.prev = v / 100; if (st.mode === "rand") { build(); update(); } } });
-  ui.segmented({ label: "Datos", options: [["text", "10 ejemplos del texto"], ["rand", "80 películas al azar"]], value: st.mode, onChange: function (v) { st.mode = v; build(); update(); } });
+  var ui = api.controls(root), sThr;
+  ui.segmented({ label: "1 · Qué películas usar", options: [["text", "10 ejemplos del texto"], ["rand", "80 películas al azar"]], value: st.mode, onChange: function (v) { st.mode = v; build(); update(); } });
   var running = false;
   var loop = api.loop(function () {
     st.thr -= 0.01; if (st.thr <= 0) { st.thr = 0; sThr.set(0, true); update(); running = false; return false; }
     sThr.set(st.thr, true); update();
   }, { fps: 30 });
+  ui.button("Umbral a 1", function () { loop.stop(); st.thr = 1; sThr.set(1, true); update(); });
   ui.button("Bajar al siguiente umbral", function () {
+    loop.stop();
     var lower = data.map(function (p) { return p.s; }).filter(function (s) { return s < st.thr - 1e-9; });
     st.thr = lower.length ? Math.max.apply(null, lower) : 0; sThr.set(st.thr, true); update();
   }, "primary");
@@ -62,9 +54,18 @@ Lab.register("curso1/c1m5-roc-pr", function (root, api) {
     if (api.reduceMotion) { st.thr = 0; sThr.set(0, true); update(); return; }
     running = true; loop.start();
   });
-  ui.button("Umbral a 1", function () { loop.stop(); st.thr = 1; sThr.set(1, true); update(); });
-  var C0 = api.colors();
-  api.legend(root, [[C0.terracota, "te gusta (real)"], [C0.cobalto, "no te gusta (real)"]]);
+  sThr = ui.slider({ label: "Umbral: nota mínima para recomendar (o arrastra la línea)", min: 0, max: 1, step: 0.01, value: st.thr, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { st.thr = v; update(); } });
+  var sD = ui.slider({ label: "Lo bien que separa el modelo (solo con 80 al azar)", min: 0.2, max: 4, step: 0.1, value: st.d, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { st.d = v; if (st.mode === "rand") { build(); update(); } } });
+  var sPrev = ui.slider({ label: "Pelis que te gustan (solo con 80 al azar)", min: 10, max: 50, step: 5, value: 30, fmt: function (v) { return v + " %"; }, onInput: function (v) { st.prev = v / 100; if (st.mode === "rand") { build(); update(); } } });
+  var out = api.readout(root);
+  var strip = api.view(root, { aspect: 3.6, minH: 138, maxH: 170, drag: true, label: "Películas que te gustan y que no te gustan, ordenadas por puntuación, con una línea de umbral arrastrable" });
+  var row = api.el("div", { class: "lab-row" }), c1 = api.el("div"), c2 = api.el("div");
+  row.appendChild(c1); row.appendChild(c2); root.appendChild(row);
+  var vR = api.view(c1, { aspect: 1.1, minH: 230, maxH: 380, label: "Curva ROC: tasa de falsos positivos frente a tasa de verdaderos positivos" });
+  var vP = api.view(c2, { aspect: 1.1, minH: 230, maxH: 380, label: "Curva Precision–Recall" });
+  var tk = function (v) { return String(+v.toFixed(2)).replace(".", ","); };
+  var pR = api.plot(vR, { xr: [0, 1], yr: [0, 1], xticks: 4, yticks: 4, xfmt: tk, yfmt: tk, xlabel: "FPR: tostones recomendados →", ylabel: "TPR (recall): joyas pilladas →", pad: { l: 44, r: 12, t: 22, b: 36 } });
+  var pP = api.plot(vP, { xr: [0, 1], yr: [0, 1], xticks: 4, yticks: 4, xfmt: tk, yfmt: tk, xlabel: "recall: joyas pilladas →", ylabel: "precision: ¿me fío del «sí»?", pad: { l: 44, r: 12, t: 22, b: 36 } });
 
   var G = { L: 12, R: 12 };
   function X(s, w) { return G.L + s * (w - G.L - G.R); }
@@ -82,13 +83,14 @@ Lab.register("curso1/c1m5-roc-pr", function (root, api) {
     });
     D.line(ctx, tx, 3, tx, 8 + bh + 2, C.ink, 2.5);
     D.circle(ctx, tx, 4, 4, C.ink);
-    D.text(ctx, "te gustan ↑", G.L + 5, 21, { size: 10, color: C.terracotaInk, weight: 600 });
-    D.text(ctx, "no te gustan ↓", G.L + 5, mid + 13, { size: 10, color: C.cobaltoInk, weight: 600 });
-    for (var t = 0; t <= 4; t++) D.text(ctx, String(t / 4).replace("0.", "."), X(t / 4, w), h - 21, { size: 10.5, align: "center", color: C.muted, mono: true });
-    D.text(ctx, "puntuación del modelo", w / 2, h - 6, { size: 10.5, align: "center", color: C.ink2, weight: 500 });
+    D.text(ctx, "te gustan (arriba)", G.L + 5, 21, { size: 11, color: C.terracotaInk, weight: 600 });
+    D.text(ctx, "no te gustan (abajo)", G.L + 5, mid + 13, { size: 11, color: C.cobaltoInk, weight: 600 });
+    for (var t = 0; t <= 4; t++) D.text(ctx, String(t / 4).replace(".", ","), X(t / 4, w), h - 21, { size: 11, align: "center", color: C.muted, mono: true });
+    D.text(ctx, "puntuación del modelo", w / 2, h - 6, { size: 11, align: "center", color: C.ink2, weight: 500 });
   }
   function drawROC(ctx, w, h, C) {
     pR.axes(ctx);
+    D.text(ctx, "Curva ROC", pR.box.x, 14, { size: 12, weight: 700, color: C.ink });
     ctx.save(); pR.clip(ctx);
     ctx.beginPath(); ctx.moveTo(pR.x(0), pR.y(0));
     roc.forEach(function (p) { ctx.lineTo(pR.x(p.fpr), pR.y(p.tpr)); });
@@ -101,14 +103,15 @@ Lab.register("curso1/c1m5-roc-pr", function (root, api) {
     if (roc.length < 14) roc.forEach(function (p) { D.circle(ctx, pR.x(p.fpr), pR.y(p.tpr), 3, p.t >= st.thr - 1e-9 ? C.terracota : C.paper, C.ink, 1); });
     var c = counts(), cx = pR.x(c.fp / nNeg), cy = pR.y(c.tp / nPos);
     D.circle(ctx, cx, cy, 7, C.terracota, C.ink, 2.2);
-    D.text(ctx, "AUC = " + auc.toFixed(3), pR.x(1) - 6, pR.y(0) - 8, { size: 12, weight: 600, align: "right", color: C.olivaInk });
-    D.text(ctx, "azar", pR.x(0.62), pR.y(0.62) + 15, { size: 10, color: C.muted, rotate: 0 });
+    D.text(ctx, "AUC = " + auc.toFixed(2).replace(".", ","), pR.x(1) - 6, pR.y(0) - 8, { size: 12, weight: 600, align: "right", color: C.olivaInk });
+    D.text(ctx, "azar", pR.x(0.62), pR.y(0.62) + 15, { size: 11, color: C.muted, rotate: 0 });
   }
   function drawPR(ctx, w, h, C) {
     pP.axes(ctx);
+    D.text(ctx, "Curva precision-recall", pP.box.x, 14, { size: 12, weight: 700, color: C.ink });
     var base = nPos / data.length;
     D.line(ctx, pP.x(0), pP.y(base), pP.x(1), pP.y(base), C.muted, 1.5, [6, 4]);
-    D.text(ctx, "azar = " + base.toFixed(2), pP.x(0.02), pP.y(base) - 5, { size: 10, color: C.muted });
+    D.text(ctx, "azar = " + base.toFixed(2).replace(".", ","), pP.x(0.02), pP.y(base) - 5, { size: 11, color: C.muted });
     var pts = [[pP.x(0), pP.y(pr.length ? pr[0].pre : 1)]].concat(pr.map(function (p) { return [pP.x(p.rec), pP.y(p.pre)]; }));
     D.path(ctx, pts, C.muted, 1.5);
     var done = pr.filter(function (p) { return p.t >= st.thr - 1e-9; });
@@ -116,15 +119,19 @@ Lab.register("curso1/c1m5-roc-pr", function (root, api) {
     if (pr.length < 14) pr.forEach(function (p) { D.circle(ctx, pP.x(p.rec), pP.y(p.pre), 3, p.t >= st.thr - 1e-9 ? C.terracota : C.paper, C.ink, 1); });
     var c = counts();
     if (c.tp + c.fp > 0) D.circle(ctx, pP.x(c.tp / nPos), pP.y(c.tp / (c.tp + c.fp)), 7, C.terracota, C.ink, 2.2);
-    D.text(ctx, "AP = " + ap.toFixed(3), pP.x(1) - 6, pP.y(0) - 8, { size: 12, weight: 600, align: "right", color: C.olivaInk });
+    D.text(ctx, "AP = " + ap.toFixed(2).replace(".", ","), pP.x(1) - 6, pP.y(0) - 8, { size: 12, weight: 600, align: "right", color: C.olivaInk });
   }
-  function f(v) { return isFinite(v) ? v.toFixed(3) : "—"; }
+  function f(v) { return isFinite(v) ? v.toFixed(2).replace(".", ",") : "—"; }
   function update() {
     var c = counts();
     strip.redraw(); vR.redraw(); vP.redraw();
-    out.set("umbral ≥ <b>" + st.thr.toFixed(2) + "</b> → TP=<b>" + c.tp + "</b> FP=<b>" + c.fp + "</b> FN=<b>" + c.fn + "</b> TN=<b>" + c.tn + "</b><br>" +
-      "TPR = " + c.tp + "/" + nPos + " = <b>" + f(c.tp / nPos) + "</b> · FPR = " + c.fp + "/" + nNeg + " = <b>" + f(c.fp / nNeg) + "</b> · precision = <b>" + f(c.tp / (c.tp + c.fp)) + "</b><br>" +
-      "AUC = <b>" + auc.toFixed(3) + "</b> · área Precision–Recall (AP) = <b>" + ap.toFixed(3) + "</b>");
+    var rec = c.tp + c.fp;
+    var txt = "Umbral <b>" + f(st.thr) + "</b>: el modelo recomienda las películas con esa puntuación o más, <b>" + rec + "</b> de " + data.length + ".<br>";
+    if (rec === 0) txt += "Todavía no recomienda ninguna: es la esquina de abajo a la izquierda de la ROC, (0; 0).";
+    else txt += "Pilla <b>" + c.tp + " de " + nPos + "</b> que te gustan (TPR = recall = <b>" + f(c.tp / nPos) + "</b>) y recomienda por error <b>" + c.fp + " de " + nNeg + "</b> que no (FPR = <b>" + f(c.fp / nNeg) + "</b>). " +
+      "Esa pareja es el <b>punto grande</b> de la ROC. De lo que recomienda, acierta el " + Math.round(c.tp / rec * 100) + " % (precision <b>" + f(c.tp / rec) + "</b>).";
+    txt += "<br>La curva entera (todos los umbrales) se resume en el área bajo ella: <b>AUC " + f(auc) + "</b>" + (st.mode === "text" ? " (21 de las 25 parejas bien ordenadas)" : "") + ". La de la curva precision-recall es <b>AP " + f(ap) + "</b>.";
+    out.set(txt);
   }
   function move(px) { st.thr = M.clamp(Math.round(((px - G.L) / (strip.w - G.L - G.R)) * 100) / 100, 0, 1); sThr.set(st.thr, true); update(); }
   strip.pointer({ down: move, drag: move });

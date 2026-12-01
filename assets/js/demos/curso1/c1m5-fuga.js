@@ -79,52 +79,55 @@ Lab.register("curso1/c1m5-fuga", function (root, api) {
     return { bad: bad / R, good: good / R, first: last };
   }
 
-  var view = api.view(root, { aspect: 1.9, minH: 240, label: "Barras que comparan el resultado con fuga de datos y el resultado honesto" });
   var ui0 = api.controls(root);
-  ui0.segmented({ label: "Qué fuga quieres ver", options: [["A", "A · una columna con la respuesta"], ["B", "B · selección con todos los datos"]], value: st.sc, onChange: function (v) { st.sc = v; show(); update(); } });
+  ui0.segmented({ label: "Qué fuga quieres ver", options: [["A", "A · una columna con la respuesta"], ["B", "B · elegir columnas con todos los datos"]], value: st.sc, onChange: function (v) { st.sc = v; show(); update(); } });
   var uiA = api.controls(root), uiB = api.controls(root), out = api.readout(root);
-  uiA.slider({ label: "Cuánto spoiler lleva la columna «sospechosa»", min: 0, max: 1, step: 0.05, value: st.lam, fmt: function (v) { return Math.round(v * 100) + " %"; }, onInput: function (v) { st.lam = v; update(); } });
-  uiB.slider({ label: "Datos candidatos de cada usuario (todos puro ruido)", min: 10, max: 1000, step: 10, value: st.dim, onInput: function (v) { st.dim = v; update(); } });
+  uiA.slider({ label: "A · Cuánto de la respuesta lleva la columna sospechosa", min: 0, max: 1, step: 0.05, value: st.lam, fmt: function (v) { return Math.round(v * 100) + " %"; }, onInput: function (v) { st.lam = v; update(); } });
+  uiB.slider({ label: "B · Columnas candidatas por usuario (todas ruido puro)", min: 10, max: 1000, step: 10, value: st.dim, onInput: function (v) { st.dim = v; update(); } });
   uiB.slider({ label: "Columnas que se quedan (k)", min: 1, max: 30, step: 1, value: st.k, onInput: function (v) { st.k = v; update(); } });
   uiB.button("Otros 10 conjuntos de datos", function () { st.seed++; update(); }, "primary");
+  var view = api.view(root, { aspect: 1.9, minH: 240, label: "Barras que comparan el resultado con fuga de datos y el resultado honesto" });
   function show() { uiA.el.style.display = st.sc === "A" ? "" : "none"; uiB.el.style.display = st.sc === "B" ? "" : "none"; }
 
   var res = null;
   function draw(ctx, w, h, C) {
     var bars, base, baseLabel;
     if (st.sc === "A") {
-      bars = [["validación", "(con el spoiler)", res.val, C.terracota], ["producción", "(sin spoiler)", res.prod, C.cobalto], ["modelo honesto", "(sin la columna)", res.honest, C.oliva]];
+      bars = [["validación", "(con la columna)", res.val, C.terracota], ["producción", "(clientes nuevos)", res.prod, C.cobalto], ["honesto", "(sin la columna)", res.honest, C.oliva]];
       base = 0.5; baseLabel = "azar = 0,50";
     } else {
-      bars = [["con fuga", "(selección fuera)", res.bad, C.terracota], ["sin fuga", "(dentro de cada fold)", res.good, C.oliva]];
+      bars = [["con fuga", "(elige con todo)", res.bad, C.terracota], ["sin fuga", "(elige en cada trozo)", res.good, C.oliva]];
       base = 0.5; baseLabel = "azar = 0,50 (datos de ruido puro)";
     }
     var L = 40, R = 12, T = 18, B = 46, bw = w - L - R, bh = h - T - B, k;
     D.rect(ctx, L, T, bw, bh, C.surface, C.ink, 1.5);
-    for (k = 0; k <= 4; k++) { var gy = T + bh - bh * k / 4; D.line(ctx, L, gy, L + bw, gy, C.line, 1); D.text(ctx, (k / 4).toFixed(2), L - 4, gy + 4, { size: 10, align: "right", color: C.muted, mono: true }); }
+    for (k = 0; k <= 4; k++) { var gy = T + bh - bh * k / 4; D.line(ctx, L, gy, L + bw, gy, C.line, 1); D.text(ctx, (k / 4).toFixed(2).replace(".", ","), L - 4, gy + 4, { size: 11, align: "right", color: C.muted, mono: true }); }
     var gw = bw / bars.length, barW = Math.min(70, gw * 0.5);
     bars.forEach(function (b, q) {
       var cx = L + gw * (q + 0.5), v = b[2], by = T + bh - v * bh;
       D.rect(ctx, cx - barW / 2, by, barW, v * bh, b[3], null);
-      D.text(ctx, v.toFixed(2), cx, by - 5, { size: 12, align: "center", weight: 700, mono: true, color: C.ink });
+      D.text(ctx, v.toFixed(2).replace(".", ","), cx, by - 5, { size: 12, align: "center", weight: 700, mono: true, color: C.ink });
       D.text(ctx, b[0], cx, T + bh + 15, { size: 11, align: "center", weight: 600, color: C.ink2 });
-      D.text(ctx, b[1], cx, T + bh + 29, { size: 10, align: "center", color: C.muted });
+      D.text(ctx, b[1], cx, T + bh + 29, { size: 11, align: "center", color: C.muted });
     });
     var yb = T + bh - base * bh;
     D.line(ctx, L, yb, L + bw, yb, C.ink, 1.6, [6, 4]);
-    D.text(ctx, w < 520 ? "azar" : baseLabel, L + bw / bars.length, yb - 5, { size: 10.5, align: "center", color: C.ink, weight: 600 });
+    D.text(ctx, w < 520 ? "azar: 0,50" : baseLabel, L + bw / bars.length, yb - 5, { size: 11, align: "center", color: C.ink, weight: 600 });
   }
+  function c2(v) { return v.toFixed(2).replace(".", ","); }
   function update() {
     if (st.sc === "A") {
       res = runA();
-      out.set("validación cruzada con la columna: <b>" + res.val.toFixed(3) + "</b> · en producción (esa columna aún no existe, llega con ruido): <b>" + res.prod.toFixed(3) + "</b><br>" +
-        "un modelo honesto, sin la columna, saca <b>" + res.honest.toFixed(3) + "</b>" +
-        (res.val - res.honest > 0.1 ? "<br><span class='bad'>El resultado «brillante» (" + res.val.toFixed(2) + ") era una ilusión: venía de la columna que conocía la respuesta.</span>" : "<br><span class='good'>Con poca fuga la diferencia es pequeña; sube el porcentaje y mira qué ocurre.</span>"));
+      out.set("La columna sospechosa lleva un <b>" + Math.round(st.lam * 100) + " %</b> de la respuesta (como una «fecha de baja»: solo existe cuando el cliente ya se ha ido).<br>" +
+        "En la validación, con la columna, el modelo acierta <b>" + c2(res.val) + "</b>. Con clientes nuevos, que aún no la tienen (llega vacía, con ruido), acierta <b>" + c2(res.prod) + "</b>. Un modelo honesto, sin esa columna, saca <b>" + c2(res.honest) + "</b>." +
+        (res.val - res.honest > 0.1 ? "<br><span class='bad'>⚠ La nota «brillante» de validación (" + c2(res.val) + ") era una ilusión: venía de la columna que ya conocía la respuesta. En producción sale peor que el modelo honesto.</span>"
+                                    : "<br><span class='good'>✓ Con tan poca fuga, validación y producción casi coinciden. Sube el porcentaje y mira cómo se separan.</span>"));
     } else {
       res = runB();
-      out.set("media de 10 conjuntos de puro ruido (40 usuarios, " + st.dim + " columnas, quedan " + st.k + "):<br>" +
-        "selección fuera de la validación: <b>" + res.bad.toFixed(3) + "</b> · selección dentro de cada fold: <b>" + res.good.toFixed(3) + "</b><br>" +
-        (res.bad - res.good > 0.1 ? "<span class='bad'>Con fuga «aprende» a predecir ruido (" + (res.bad * 100).toFixed(0) + " % de aciertos). Sin fuga: azar.</span>" : "<span class='good'>Con pocas columnas candidatas la trampa casi no funciona; súbelas.</span>"));
+      out.set("10 conjuntos de <b>ruido puro</b>: 40 usuarios con " + st.dim + " columnas al azar y una respuesta también al azar. Nos quedamos con las <b>" + st.k + "</b> columnas que mejor «parecen» predecir.<br>" +
+        "Eligiéndolas <b>con todas las filas</b> antes de validar: acierta <b>" + c2(res.bad) + "</b>. Eligiéndolas <b>dentro de cada trozo</b> de la validación: <b>" + c2(res.good) + "</b>.<br>" +
+        (res.bad - res.good > 0.1 ? "<span class='bad'>⚠ Con fuga parece que predice ruido con un " + Math.round(res.bad * 100) + " % de aciertos. Sin fuga sale lo real: el azar, 0,50.</span>"
+                                  : "<span class='good'>✓ Con pocas columnas candidatas la trampa casi no funciona: sube las candidatas.</span>"));
     }
     view.redraw();
   }

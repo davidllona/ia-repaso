@@ -8,21 +8,21 @@ Lab.register("curso1/c1m6-pipeline-fila", function (root, api) {
 
   var view = api.view(root, { aspect: 5.2, minH: 64, maxH: 92, label: "Las cinco etapas por las que pasa una fila: cruda, imputer, scaler y one-hot, pesos del modelo y probabilidad" });
   var ui = api.controls(root);
-  ui.select({ label: "Usuario de ejemplo (con un hueco distinto cada uno)", options: P.filas.map(function (f, i) {
+  ui.select({ label: "1 · Usuario de ejemplo (a cada uno le falta un dato)", options: P.filas.map(function (f, i) {
     var miss = Object.keys(f.x).filter(function (k) { return f.x[k] === null; }).join(", ");
     return [i, "usuario nº " + f.id + " · le falta " + miss]; }), value: 0, onChange: function (v) { rowIdx = +v; dias = null; forceNaN = false; sD.set(base().DiasSinEntrar, true); update(); } });
   function base() { return P.filas[rowIdx].x; }
-  var sD = ui.slider({ label: "Cambia los días sin entrar de este usuario", min: 0, max: 60, step: 1, value: P.filas[0].x.DiasSinEntrar, onInput: function (v) { dias = v; update(); } });
-  ui.toggle({ label: "Borrar su dato de HorasMes (NaN)", value: false, onChange: function (v) { forceNaN = v; update(); } });
   ui.button("◀ Etapa anterior", function () { stage = Math.max(0, stage - 1); update(); });
   ui.button("Etapa siguiente ▶", function () { stage = Math.min(4, stage + 1); update(); }, "primary");
-  var tbl = api.table(root, ["Variable", "Crudo", "Imputer", "Scaler / One-Hot", "Peso", "Aporte al logit"]);
+  var sD = ui.slider({ label: "3 · Días sin entrar de este usuario", min: 0, max: 60, step: 1, value: P.filas[0].x.DiasSinEntrar, onInput: function (v) { dias = v; update(); } });
+  ui.toggle({ label: "Borrar su dato de HorasMes (dejarlo en NaN)", value: false, onChange: function (v) { forceNaN = v; update(); } });
+  var out = api.readout(root);
+  var tbl = api.table(root, ["Variable", "Crudo", "Imputer (rellena)", "Scaler / One-Hot", "Peso", "Aporte"]);
   /* En pantallas estrechas, una tabla de 3 columnas: la variable, su valor crudo y lo que pasa en la etapa actual */
   var tblM = api.table(root, ["Variable", "Crudo", "Ahora"]);
   window.addEventListener("resize", function () { update(); });
-  var out = api.readout(root);
 
-  function fmt(v, k) { return (v < 0 ? "−" : (k === "+" ? "+" : "")) + Math.abs(v).toFixed(2); }
+  function fmt(v, k) { return (v < 0 ? "−" : (k === "+" ? "+" : "")) + Math.abs(v).toFixed(2).replace(".", ","); }
   function compute() {
     var x = Object.assign({}, base());
     if (dias !== null) x.DiasSinEntrar = dias;
@@ -65,13 +65,13 @@ Lab.register("curso1/c1m6-pipeline-fila", function (root, api) {
     view.redraw();
     var r = compute(), f = P.filas[rowIdx], body = [], bodyM = [];
     r.rows.forEach(function (q) {
-      var raw = q.raw === null ? "<span class='bad'><b>NaN</b></span>" : (q.cat ? q.raw : q.raw.toFixed(1));
-      var imp = stage >= 1 ? (q.imputed ? "<span class='good'><b>" + (q.cat ? q.filled : q.filled.toFixed(1)) + "</b></span> <small>(" + (q.cat ? "más frecuente" : "mediana") + ")</small>" : (q.cat ? q.filled : q.filled.toFixed(1))) : "·";
+      var raw = q.raw === null ? "<span class='bad'><b>NaN</b></span>" : (q.cat ? q.raw : q.raw.toFixed(1).replace(".", ","));
+      var imp = stage >= 1 ? (q.imputed ? "<span class='good'><b>" + (q.cat ? q.filled : q.filled.toFixed(1).replace(".", ",")) + "</b></span> <small>(" + (q.cat ? "más frecuente" : "mediana") + ")</small>" : (q.cat ? q.filled : q.filled.toFixed(1).replace(".", ","))) : "·";
       var sc = "·", w = "·", ap = "·";
-      if (stage >= 2) sc = q.cat ? "[" + q.hot.join(", ") + "]<br><small>" + q.cats.join(" · ") + "</small>" : "(" + q.filled.toFixed(1) + " − " + q.mu.toFixed(1) + ") / " + q.sd.toFixed(1) + " = <b>" + fmt(q.z) + "</b>";
+      if (stage >= 2) sc = q.cat ? "[" + q.hot.join(", ") + "]<br><small>" + q.cats.join(" · ") + "</small>" : "(" + q.filled.toFixed(1).replace(".", ",") + " − " + q.mu.toFixed(1).replace(".", ",") + ") / " + q.sd.toFixed(1).replace(".", ",") + " = <b>" + fmt(q.z) + "</b>";
       if (stage >= 3) { w = fmt(q.w, "+") + (q.cat ? "<br><small>de " + q.name + "_" + q.wname + "</small>" : ""); ap = "<b>" + fmt(q.a, "+") + "</b>" + (q.cat ? "" : "<br><small>" + fmt(q.w) + " × " + fmt(q.z) + "</small>"); }
       body.push([q.name, raw, imp, sc, w, ap]);
-      var fv = q.cat ? q.filled : q.filled.toFixed(1), corto = "·";
+      var fv = q.cat ? q.filled : q.filled.toFixed(1).replace(".", ","), corto = "·";
       if (stage === 1) corto = q.imputed ? "<span class='good'><b>" + fv + "</b></span>" : fv;
       if (stage === 2) corto = q.cat ? "[" + q.hot.join(", ") + "]" : "<b>" + fmt(q.z) + "</b>";
       if (stage === 3) corto = fmt(q.w, "+");
@@ -85,12 +85,12 @@ Lab.register("curso1/c1m6-pipeline-fila", function (root, api) {
     tblM.set(bodyM);
     var hn = r.rows.filter(function (q) { return q.imputed; }).map(function (q) { return q.name; });
     var msgs = [
-      "<b>Fila cruda.</b> Esto es lo que entra al Pipeline tal como está en la tabla. " + (hn.length ? "Los huecos (<span class='bad'>NaN</span>) en <b>" + hn.join(", ") + "</b> harían fallar a la regresión logística." : "Esta fila no tiene huecos; borra HorasMes con el botón para ver al Imputer trabajar."),
-      "<b>Imputer.</b> " + (hn.length ? "Cada hueco se rellena con lo que el Imputer <em>aprendió en el train</em>: la mediana de la columna (numéricas) o el valor más frecuente (categorías). Aquí: " + r.rows.filter(function (q) { return q.imputed; }).map(function (q) { return q.name + " → " + (q.cat ? q.filled : q.filled.toFixed(1)); }).join("; ") + "." : "Nada que rellenar: el Imputer deja la fila igual."),
-      "<b>Scaler y One-Hot.</b> Las numéricas pasan a z = (x − μ) / σ, con la media μ y la desviación σ aprendidas en el train; cada categoría se convierte en columnas 0/1. La fila queda convertida en 17 números sin huecos y en la misma escala.",
-      "<b>Pesos.</b> La regresión logística (C = " + P.C + ") ya aprendió un peso por columna. Multiplicar peso × valor da el <em>aporte</em> de cada variable: positivo empuja hacia «cancela», negativo hacia «se queda».",
-      "<b>Probabilidad.</b> logit = intercepto (" + fmt(P.intercepto, "+") + ") + suma de aportes = <b>" + fmt(r.logit, "+") + "</b>. Probabilidad = 1 / (1 + e<sup>−logit</sup>) = <b>" + (r.prob * 100).toFixed(1) + " %</b> de cancelar. " +
-        "Con umbral 0,50 → <b>" + (r.prob >= 0.5 ? "avisa" : "no avisa") + "</b>; con 0,35 → <b>" + (r.prob >= 0.35 ? "avisa" : "no avisa") + "</b>; con 0,20 → <b>" + (r.prob >= 0.2 ? "avisa" : "no avisa") + "</b>. Lo que ocurrió de verdad con este usuario: <b>" + (f.y ? "canceló" : "se quedó") + "</b>."
+      "<b>Etapa 1 de 5 · Fila cruda.</b> Esto es lo que entra al Pipeline, tal como está en la tabla. " + (hn.length ? "El hueco (<span class='bad'>NaN</span>) en <b>" + hn.join(", ") + "</b> haría fallar a la regresión logística: no sabe multiplicar un hueco." : "Esta fila no tiene huecos; activa «Borrar su dato de HorasMes» para ver al Imputer trabajar."),
+      "<b>Etapa 2 de 5 · Imputer.</b> " + (hn.length ? "Cada hueco se rellena con lo que el Imputer <em>aprendió en el train</em>: la mediana de la columna (números) o el valor más frecuente (texto). Aquí: <span class='good'>" + r.rows.filter(function (q) { return q.imputed; }).map(function (q) { return q.name + " → " + (q.cat ? q.filled : q.filled.toFixed(1).replace(".", ",")); }).join("; ") + "</span>." : "Nada que rellenar: el Imputer deja la fila igual."),
+      "<b>Etapa 3 de 5 · Scaler y One-Hot.</b> Cada número pasa a z = (x − media) / desviación, con la media y la desviación aprendidas en el train: 0 es «normal», +1 es «una desviación por encima». Cada texto se convierte en columnas de 0 y 1. La fila queda en 17 números, sin huecos y en la misma escala.",
+      "<b>Etapa 4 de 5 · Pesos.</b> La regresión logística ya aprendió un peso por columna. Peso × valor = el <b>aporte</b> de cada dato: si es positivo empuja hacia «cancela»; si es negativo, hacia «se queda».",
+      "<b>Etapa 5 de 5 · Probabilidad.</b> Se suman todos los aportes y el punto de partida del modelo (" + fmt(P.intercepto, "+") + "): puntuación (logit) = <b>" + fmt(r.logit, "+") + "</b>. La función sigmoide la pasa a probabilidad: <b>" + (r.prob * 100).toFixed(1).replace(".", ",") + " %</b> de que cancele.<br>" +
+        "Con umbral 0,50 → <b>" + (r.prob >= 0.5 ? "avisa" : "no avisa") + "</b>; con 0,35 → <b>" + (r.prob >= 0.35 ? "avisa" : "no avisa") + "</b>; con 0,20 → <b>" + (r.prob >= 0.2 ? "avisa" : "no avisa") + "</b>. Lo que hizo de verdad este usuario: <b>" + (f.y ? "canceló" : "se quedó") + "</b>."
     ];
     out.set(msgs[stage]);
   }

@@ -35,10 +35,10 @@ Lab.register("curso1/c1m6-mapa-proyecto", function (root, api) {
   var ROWH = 34, TOP = 8;
   var view = api.view(root, { aspect: 0.9, minH: ST.length * ROWH + TOP * 2, maxH: ST.length * ROWH + TOP * 2, drag: false, label: "Mapa de doce etapas de un proyecto de Machine Learning; cada etapa indica el módulo donde se explica" });
   view.canvas.style.touchAction = "pan-y"; view.canvas.style.cursor = "pointer";
-  var out = api.readout(root);
   var ui = api.controls(root);
   ui.button("◀ Etapa anterior", function () { sel = (sel + ST.length - 1) % ST.length; update(); });
   ui.button("Etapa siguiente ▶", function () { sel = (sel + 1) % ST.length; update(); }, "primary");
+  var out = api.readout(root);
 
   function chipColor(C, mod) {
     if (mod.indexOf("M6") === 0) return C.marker;
@@ -67,7 +67,7 @@ Lab.register("curso1/c1m6-mapa-proyecto", function (root, api) {
     view.redraw();
     var s = ST[sel], l = s.links.map(function (q) { return "<a href='" + PRE + "modulo-" + q[0] + ".html'>Módulo " + q[0] + "</a> (" + q[1] + ")"; }).join(" · ");
     var aqui = EN_LECCION ? "<a href='leccion-" + LECCION[s.sec] + ".html#" + s.sec + "'>en este módulo: lección " + LECCION[s.sec] + " →</a>" : "<a href='#" + s.sec + "'>en este módulo ↓</a>";
-    out.set("<b>Etapa " + (sel + 1) + ": " + s.t + "</b><br>" + s.txt + "<br><span class='good'>Dónde se explica a fondo:</span> " + l + " · " + aqui);
+    out.set("<b>Etapa " + (sel + 1) + " de " + ST.length + ": " + s.t + "</b><br>" + s.txt + "<br><b>Dónde se explica a fondo:</b> " + l + " · " + aqui);
   }
   view.canvas.addEventListener("click", function (e) {
     var r = view.canvas.getBoundingClientRect(), py = (e.clientY - r.top) * (view.h / r.height);

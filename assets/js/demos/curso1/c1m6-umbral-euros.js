@@ -35,20 +35,20 @@ Lab.register("curso1/c1m6-umbral-euros", function (root, api) {
   for (i = 0; i < BINS; i++) maxH = Math.max(maxH, hist0[i] + hist1[i]);
   maxH = Math.ceil(maxH / 50) * 50;
 
-  var v1 = api.view(root, { aspect: 2.3, minH: 190, drag: true, label: "Histograma de la probabilidad de cancelar que da el modelo, separando a quienes cancelan y a quienes se quedan. Se puede arrastrar el umbral." });
-  var p1 = api.plot(v1, { xr: [0, 1], yr: [0, maxH], xticks: 10, yticks: 4, xlabel: "probabilidad de cancelar que da el modelo", pad: { l: 40, r: 10, t: 22, b: 36 } });
-  var v2 = api.view(root, { aspect: 2.6, minH: 170, label: "Coste total en euros según el umbral elegido" });
-  var p2 = api.plot(v2, { xr: [0, 1], yr: [0, 1], xticks: 10, yticks: 4, xlabel: "umbral", pad: { l: 52, r: 10, t: 22, b: 36 },
-    yfmt: function (v) { return (v / 1000).toFixed(0) + "k"; } });
-  api.legend(root, [[api.colors().cobalto, "se queda (722 usuarios)"], [api.colors().terracota, "cancela (278 usuarios)"]]);
-  var ui = api.controls(root), out = api.readout(root);
-
-  var sT = ui.slider({ label: "Umbral (avisamos si la probabilidad ≥ umbral)", min: 0, max: 1, step: 0.01, value: thr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { thr = v; update(); } });
-  var sFP = ui.slider({ label: "Coste de una falsa alarma (descuento regalado)", min: 0, max: 40, step: 1, value: cFP, fmt: function (v) { return v + " €"; }, onInput: function (v) { cFP = v; buildCurve(); update(); } });
-  var sFN = ui.slider({ label: "Coste de una cancelación no vista (cliente perdido)", min: 10, max: 150, step: 5, value: cFN, fmt: function (v) { return v + " €"; }, onInput: function (v) { cFN = v; buildCurve(); update(); } });
+  var ui = api.controls(root);
   ui.button("Umbral 0,50 (el de por defecto)", function () { thr = 0.5; sT.set(0.5, true); update(); });
   ui.button("Umbral 0,35 (el de las notas)", function () { thr = 0.35; sT.set(0.35, true); update(); });
   ui.button("Ir al umbral de menor coste", function () { thr = best.t; sT.set(best.t, true); update(); }, "primary");
+  var sT = ui.slider({ label: "1 · Umbral: avisamos si la probabilidad llega a… (o arrastra la línea)", min: 0, max: 1, step: 0.01, value: thr, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { thr = v; update(); } });
+  var sFP = ui.slider({ label: "Coste de una falsa alarma (descuento regalado)", min: 0, max: 40, step: 1, value: cFP, fmt: function (v) { return v + " €"; }, onInput: function (v) { cFP = v; buildCurve(); update(); } });
+  var sFN = ui.slider({ label: "2 · Coste de una cancelación no vista (cliente perdido)", min: 10, max: 150, step: 5, value: cFN, fmt: function (v) { return v + " €"; }, onInput: function (v) { cFN = v; buildCurve(); update(); } });
+  var out = api.readout(root);
+  var v1 = api.view(root, { aspect: 2.3, minH: 190, drag: true, label: "Histograma de la probabilidad de cancelar que da el modelo, separando a quienes cancelan y a quienes se quedan. Se puede arrastrar el umbral." });
+  var tk = function (v) { return String(+v.toFixed(2)).replace(".", ","); };
+  var p1 = api.plot(v1, { xr: [0, 1], yr: [0, maxH], xticks: 5, yticks: 5, xfmt: tk, yfmt: function (v) { return Math.round(v); }, xlabel: "probabilidad de cancelar que da el modelo", pad: { l: 40, r: 10, t: 22, b: 36 } });
+  var v2 = api.view(root, { aspect: 2.6, minH: 170, label: "Coste total en euros según el umbral elegido" });
+  var p2 = api.plot(v2, { xr: [0, 1], yr: [0, 1], xticks: 5, yticks: 4, xfmt: tk, xlabel: "umbral", pad: { l: 58, r: 10, t: 22, b: 36 },
+    yfmt: function (v) { return Math.round(v / 1000) + " mil €"; } });
 
   function draw1(ctx, w, h, C) {
     var D = api.d, b = p1.box, k;
@@ -63,7 +63,7 @@ Lab.register("curso1/c1m6-umbral-euros", function (root, api) {
     ctx.save(); ctx.globalAlpha = 0.10; D.rect(ctx, tx, b.y, b.x + b.w - tx, b.h, C.ink); ctx.restore();
     D.line(ctx, tx, b.y - 4, tx, b.y + b.h, C.ink, 2.2);
     D.text(ctx, "avisamos →", Math.min(tx + 6, b.x + b.w - 70), b.y + 12, { size: 11, weight: 600, color: C.ink2 });
-    D.text(ctx, "umbral " + thr.toFixed(2), tx, b.y - 8, { size: 11, align: "center", weight: 600, color: C.ink, mono: true });
+    D.text(ctx, "umbral " + thr.toFixed(2).replace(".", ","), tx, b.y - 8, { size: 11, align: "center", weight: 600, color: C.ink, mono: true });
   }
   function draw2(ctx, w, h, C) {
     var D = api.d, b = p2.box, ymax = 0, k;
@@ -72,31 +72,31 @@ Lab.register("curso1/c1m6-umbral-euros", function (root, api) {
     p2.axes(ctx);
     var theo = cFP / (cFP + cFN);
     D.line(ctx, p2.x(theo), b.y, p2.x(theo), b.y + b.h, C.oliva, 1.5, [5, 4]);
-    D.path(ctx, curve.map(function (q) { return [p2.x(q[0]), p2.y(q[1])]; }), C.cobalto, 2.6);
+    D.path(ctx, curve.map(function (q) { return [p2.x(q[0]), p2.y(q[1])]; }), C.ink, 2.6);
     D.circle(ctx, p2.x(best.t), p2.y(best.c), 6, C.oliva, C.paper, 2);
     var cur = cost(thr);
-    D.circle(ctx, p2.x(thr), p2.y(cur), 6.5, C.terracota, C.paper, 2);
+    D.circle(ctx, p2.x(thr), p2.y(cur), 6.5, C.paper, C.ink, 2.5);
     if (w >= 480) {   /* en móvil no caben sin pisar la curva; el cuadro de texto ya da las dos cifras */
       D.text(ctx, "descuento a todos", b.x + 6, b.y + 13, { size: 11, color: C.muted });
       D.text(ctx, "no hacer nada", b.x + b.w - 6, b.y + 13, { size: 11, color: C.muted, align: "right" });
     }
-    D.text(ctx, "mínimo: " + best.t.toFixed(2), Math.min(Math.max(p2.x(best.t), b.x + 46), b.x + b.w - 46), b.y + b.h - 8, { size: 11, weight: 600, color: C.olivaInk, align: "center" });
+    D.text(ctx, "mínimo: " + best.t.toFixed(2).replace(".", ","), Math.min(Math.max(p2.x(best.t), b.x + 46), b.x + b.w - 46), b.y + b.h - 8, { size: 11, weight: 600, color: C.olivaInk, align: "center" });
   }
 
+  function c2(v) { return v.toFixed(2).replace(".", ","); }
   function update() {
     v1.redraw(); v2.redraw();
     var c = counts(thr), tot = c.fp * cFP + c.fn * cFN;
     var nada = nPos * cFN, todos = nNeg * cFP;
     var prec = c.tp + c.fp ? c.tp / (c.tp + c.fp) : 0, rec = nPos ? c.tp / nPos : 0;
-    var ahorro = nada - tot;
+    var ahorro = nada - tot, extra = tot - best.c;
     var theo = cFP / (cFP + cFN);
-    out.set("Umbral <b>" + thr.toFixed(2) + "</b>: avisamos a <b>" + (c.tp + c.fp) + "</b> usuarios · acertados (TP) <b>" + c.tp + "</b> · falsas alarmas (FP) <b>" + c.fp +
-      "</b> · cancelaciones no vistas (FN) <b>" + c.fn + "</b><br>" +
-      "Precisión <b>" + (prec * 100).toFixed(1) + " %</b> · recall <b>" + (rec * 100).toFixed(1) + " %</b><br>" +
-      "Coste = " + c.fp + " × " + cFP + " € + " + c.fn + " × " + cFN + " € = <b>" + eur(tot) + "</b><br>" +
-      "No hacer nada costaría <b>" + eur(nada) + "</b>; dar descuento a todos, <b>" + eur(todos) + "</b>. " +
-      (ahorro >= 0 ? "<span class='good'>Ahorras " + eur(ahorro) + " frente a no hacer nada.</span>" : "<span class='bad'>Pierdes " + eur(-ahorro) + " frente a no hacer nada.</span>") + "<br>" +
-      "Umbral teórico C<sub>FP</sub> / (C<sub>FP</sub> + C<sub>FN</sub>) = <b>" + theo.toFixed(2) + "</b> · mejor umbral de la curva: <b>" + best.t.toFixed(2) + "</b> (" + eur(best.c) + ")");
+    var txt = "Con el umbral en <b>" + c2(thr) + "</b> avisamos (con descuento) a <b>" + (c.tp + c.fp) + "</b> de 1000 usuarios: <b>" + c.tp + "</b> se iban a ir de verdad (TP) y <b>" + c.fp + "</b> no (falsas alarmas, FP). " +
+      "Se nos escapan <b>" + c.fn + "</b> que cancelan sin aviso (FN). (Precision " + Math.round(prec * 100) + " %, recall " + Math.round(rec * 100) + " %.)<br>" +
+      "Factura: " + c.fp + " × " + cFP + " € + " + c.fn + " × " + cFN + " € = <b>" + eur(tot) + "</b>. ";
+    txt += extra <= Math.max(1, best.c * 0.01) ? "<span class='good'>✓ Es el umbral más barato (o casi).</span>" : "<span class='bad'>⚠ Pagas " + eur(extra) + " más que con el mejor umbral, " + c2(best.t) + " (" + eur(best.c) + ").</span>";
+    txt += "<br>Para comparar: no avisar a nadie costaría " + eur(nada) + " y avisar a todos, " + eur(todos) + ". El atajo de la fórmula da " + cFP + " / (" + cFP + " + " + cFN + ") = <b>" + c2(theo) + "</b> (línea verde discontinua).";
+    out.set(txt);
   }
 
   function setFromPx(px) { thr = api.math.clamp(Math.round(p1.ix(px) * 100) / 100, 0, 1); sT.set(thr, true); update(); }

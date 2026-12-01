@@ -47,21 +47,20 @@ Lab.register("curso1/c1m5-kfold", function (root, api) {
     holdMin = mn; holdMax = mx;
   }
 
-  var view = api.view(root, { aspect: 1.5, minH: 250, maxH: 420, label: "Cada fila es una ronda de validación cruzada: los cuadrados resaltados son los datos de validación y los claros los de entrenamiento" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "K (número de folds)", min: 2, max: 10, step: 1, value: st.K, onInput: function (v) { st.K = v; st.cur = v; compute(); update(); } });
-  ui.toggle({ label: "Mezclar antes (shuffle)", value: st.shuffle, onChange: function (v) { st.shuffle = v; compute(); update(); } });
-  ui.toggle({ label: "Estratificar", value: st.strat, onChange: function (v) { st.strat = v; compute(); update(); } });
+  var ui = api.controls(root);
   ui.button("Ronda a ronda", function () { st.cur = st.cur >= st.K ? 1 : st.cur + 1; update(); }, "primary");
   ui.button("Calcular todas", function () { st.cur = st.K; update(); });
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "terminó la serie (24 usuarios)"], [C0.terracota, "la abandonó (6 usuarios)"], [C0.marker, "resaltado = validación de esa ronda"]]);
+  ui.toggle({ label: "Mezclar antes (shuffle)", value: st.shuffle, onChange: function (v) { st.shuffle = v; compute(); update(); } });
+  ui.toggle({ label: "Estratificar (misma proporción en cada trozo)", value: st.strat, onChange: function (v) { st.strat = v; compute(); update(); } });
+  ui.slider({ label: "Número de trozos (K)", min: 2, max: 10, step: 1, value: st.K, onInput: function (v) { st.K = v; st.cur = v; compute(); update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.5, minH: 250, maxH: 420, label: "Cada fila es una ronda de validación cruzada: los cuadrados resaltados son los datos de validación y los claros los de entrenamiento" });
 
   function draw(ctx, w, h, C) {
     var K = st.K, L = w < 420 ? 26 : 56, R = w < 420 ? 36 : 54, top = 26, bot = 10;
     var cw = (w - L - R) / N, rowH = (h - top - bot) / K, ch = Math.min(26, rowH - 4), k, j;
-    D.text(ctx, w < 420 ? "los 30 usuarios →" : "los 30 usuarios, tal como están en el conjunto de datos →", L, 13, { size: 10.5, color: C.muted });
-    D.text(ctx, "acierto", w - 4, 13, { size: 10.5, align: "right", color: C.muted });
+    D.text(ctx, w < 420 ? "los 30 usuarios →" : "los 30 usuarios, tal como están en el conjunto de datos →", L, 13, { size: 11, color: C.muted });
+    D.text(ctx, "nota", w - 4, 13, { size: 11, align: "right", color: C.muted });
     for (k = 0; k < K; k++) {
       var y0 = top + k * rowH + (rowH - ch) / 2, done = k < st.cur;
       D.text(ctx, w < 420 ? String(k + 1) : "ronda " + (k + 1), L - 6, y0 + ch / 2 + 4, { size: 11, align: "right", color: k === st.cur - 1 ? C.terracotaInk : C.ink2, weight: k === st.cur - 1 ? 700 : 500 });
@@ -74,20 +73,25 @@ Lab.register("curso1/c1m5-kfold", function (root, api) {
       }
       if (done) {
         var s = scores[k];
-        D.text(ctx, s.toFixed(2), w - 4, y0 + ch / 2 + 4, { size: 11.5, align: "right", weight: 700, mono: true, color: s < 0.6 ? C.terracotaInk : C.olivaInk });
+        D.text(ctx, s.toFixed(2).replace(".", ","), w - 4, y0 + ch / 2 + 4, { size: 11.5, align: "right", weight: 700, mono: true, color: s < 0.6 ? C.terracotaInk : C.olivaInk });
       } else D.text(ctx, "—", w - 4, y0 + ch / 2 + 4, { size: 11.5, align: "right", color: C.muted });
     }
   }
 
+  function c2(v) { return v.toFixed(2).replace(".", ","); }
   function update() {
     view.redraw();
     var sc = scores.slice(0, st.cur), m = M.mean(sc), s = M.std(sc);
-    var noB = bInVal.slice(0, st.cur).filter(function (b) { return b === 0; }).length, bad = scores.slice(0, st.cur).filter(function (v) { return v < 0.5; }).length;
-    out.set("rondas hechas: <b>" + st.cur + " de " + st.K + "</b> · aciertos: [" + sc.map(function (v) { return v.toFixed(2); }).join(", ") + "]<br>" +
-      "media ± desviación = <b>" + m.toFixed(3) + " ± " + s.toFixed(3) + "</b> · usuarios que abandonaron en cada validación: [" + bInVal.join(", ") + "]" +
-      (noB ? "<br><span class='bad'>" + noB + " fold(s) de validación SIN ningún usuario que abandonó la serie: el resultado de esa ronda no dice nada sobre ellos.</span>" : "") +
-      (bad ? "<br><span class='bad'>" + bad + " ronda(s) por debajo de 0,50: ¡peor que tirar una moneda!</span>" : "") +
-      "<br>25 repartos hold-out al azar (test del mismo tamaño) dieron aciertos entre <b>" + holdMin.toFixed(2) + "</b> y <b>" + holdMax.toFixed(2) + "</b>: una sola partición es una lotería.");
+    var hechas = bInVal.slice(0, st.cur), noB = hechas.filter(function (b) { return b === 0; }).length, bad = sc.filter(function (v) { return v < 0.5; }).length;
+    var txt = (st.cur < st.K ? "Vas por la <b>ronda " + st.cur + " de " + st.K + "</b>: examinan los usuarios resaltados de esa fila y los demás entrenan. "
+                            : "Las <b>" + st.K + " rondas</b> hechas: cada usuario ha hecho de examen una vez. ") +
+      "Notas (aciertos): " + sc.map(c2).join(" · ") + " → media <b>" + c2(m) + "</b>, y varían ± <b>" + c2(s) + "</b>.<br>" +
+      "Usuarios que abandonaron en el examen de cada ronda: <b>" + hechas.join(" · ") + "</b>.";
+    if (noB) txt += "<br><span class='bad'>⚠ En " + noB + (noB === 1 ? " ronda" : " rondas") + " el examen no tiene <b>ningún</b> usuario que abandonó: esa nota no dice nada de si el modelo los detecta.</span>";
+    else txt += "<br><span class='good'>✓ Todas las rondas examinan a algún usuario que abandonó.</span>";
+    if (bad) txt += "<br><span class='bad'>⚠ " + bad + (bad === 1 ? " ronda saca" : " rondas sacan") + " menos de 0,50: peor que tirar una moneda.</span>";
+    txt += "<br>Para comparar: 25 repartos sueltos al azar (hold-out), con un examen del mismo tamaño, dieron notas entre <b>" + c2(holdMin) + "</b> y <b>" + c2(holdMax) + "</b>. Con un solo reparto, la nota es una lotería.";
+    out.set(txt);
   }
   compute(); view.draw(draw); update();
 });

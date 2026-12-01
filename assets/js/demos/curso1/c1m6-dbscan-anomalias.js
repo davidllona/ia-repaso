@@ -8,15 +8,16 @@ Lab.register("curso1/c1m6-dbscan-anomalias", function (root, api) {
   var eps = DATA.eps98, minPts = 10, showPlanted = true, labels = new Int32Array(N).fill(-1), kd = null, kdMin = -1, result = null;
   var kdCache = {};
 
-  var view = api.view(root, { aspect: 1.45, minH: 260, maxH: 400, label: "Mapa PCA de 5000 usuarios; en rojo los que DBSCAN marca como anomalía" });
-  var plot = api.plot(view, { xr: [-6, 6], yr: [-4, 4], xticks: 4, yticks: 4, xlabel: "PC1", ylabel: "PC2", pad: { l: 40, r: 10, t: 10, b: 36 } });
-  var view2 = api.view(root, { aspect: 3.2, minH: 140, maxH: 200, label: "Distancia al vecino número min_samples de cada usuario, ordenada; la línea es eps" });
-  var plot2 = api.plot(view2, { xr: [0, N], yr: [0, 6], xticks: 5, yticks: 3, xlabel: "usuarios ordenados de menor a mayor distancia", ylabel: "distancia", pad: { l: 40, r: 10, t: 12, b: 34 }, xfmt: function (v) { return Math.round(v / 1000) + "k"; }, yfmt: function (v) { return v.toFixed(0); } });
-  var ui = api.controls(root), out = api.readout(root);
-  var sE = ui.slider({ label: "eps (radio del vecindario)", min: 1, max: 4, step: 0.05, value: Math.round(eps * 20) / 20, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { eps = v; schedule(); } });
-  var sM = ui.slider({ label: "min_samples (vecinos para ser «denso»)", min: 3, max: 30, step: 1, value: minPts, onInput: function (v) { minPts = v; schedule(); } });
+  var ui = api.controls(root);
+  ui.button("Valores de la ejecución (eps = 2,40)", function () { eps = DATA.eps98; minPts = 10; sE.set(Math.round(eps * 20) / 20, true); sM.set(10, true); schedule(); }, "primary");
+  var sE = ui.slider({ label: "1 · eps: radio del vecindario", min: 1, max: 4, step: 0.05, value: Math.round(eps * 20) / 20, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { eps = v; schedule(); } });
+  var sM = ui.slider({ label: "min_samples: vecinos que hacen falta para estar en zona poblada", min: 3, max: 30, step: 1, value: minPts, onInput: function (v) { minPts = v; schedule(); } });
   ui.toggle({ label: "Marcar las 40 cuentas contradictorias plantadas", value: true, onChange: function (v) { showPlanted = v; view.redraw(); } });
-  ui.button("Valores de la ejecución (eps = percentil 98)", function () { eps = DATA.eps98; minPts = 10; sE.set(Math.round(eps * 20) / 20, true); sM.set(10, true); schedule(); }, "primary");
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.45, minH: 260, maxH: 400, label: "Mapa PCA de 5000 usuarios; en naranja los que DBSCAN marca como anomalía" });
+  var plot = api.plot(view, { xr: [-6, 6], yr: [-4, 4], xticks: 4, yticks: 4, xlabel: "eje 1 del mapa (PCA)", ylabel: "eje 2 (PCA)", pad: { l: 40, r: 10, t: 10, b: 36 } });
+  var view2 = api.view(root, { aspect: 3.2, minH: 140, maxH: 200, label: "Distancia al vecino número min_samples de cada usuario, ordenada; la línea es eps" });
+  var plot2 = api.plot(view2, { xr: [0, N], yr: [0, 6], xticks: 5, yticks: 3, xlabel: "usuarios, del más arropado al más aislado", ylabel: "distancia", pad: { l: 40, r: 10, t: 12, b: 34 }, xfmt: function (v) { return v ? Math.round(v / 1000) + " mil" : "0"; }, yfmt: function (v) { return v.toFixed(0); } });
 
   function kdist(m) {   // distancia, para cada punto, a su vecino número m (contándose a sí mismo como el 1.º)
     if (kdCache[m]) return kdCache[m];
@@ -58,7 +59,7 @@ Lab.register("curso1/c1m6-dbscan-anomalias", function (root, api) {
     return { lab: lab, nCl: nCl, noise: noise, caught: caught, sizes: sizes, sorted: sorted };
   }
   var timer = null;
-  function schedule() { out.set("<i>Calculando DBSCAN sobre 5000 usuarios…</i>"); clearTimeout(timer); timer = setTimeout(function () { result = run(); update(); }, 60); }
+  function schedule() { out.set("<i>Calculando DBSCAN sobre los 5000 usuarios…</i>"); clearTimeout(timer); timer = setTimeout(function () { result = run(); update(); }, 60); }
 
   function draw(ctx, w, h, C) {
     var D = api.d, r = result; plot.axes(ctx); ctx.save(); plot.clip(ctx);
@@ -75,16 +76,15 @@ Lab.register("curso1/c1m6-dbscan-anomalias", function (root, api) {
     D.path(ctx, pts, C.cobalto, 2.4);
     D.line(ctx, plot2.box.x, plot2.y(eps), plot2.box.x + plot2.box.w, plot2.y(eps), C.terracota, 2, [6, 4]);
     ctx.restore();
-    D.text(ctx, "eps = " + eps.toFixed(2), plot2.box.x + 8, plot2.y(eps) - 6, { size: 11, weight: 600, color: C.terracotaInk });
+    D.text(ctx, "eps = " + eps.toFixed(2).replace(".", ",") + " (por encima: anomalía)", plot2.box.x + 8, plot2.y(eps) - 6, { size: 11, weight: 600, color: C.terracotaInk });
   }
   function update() {
     view.redraw(); view2.redraw();
     var r = result, prec = r.noise ? r.caught / r.noise : 0;
-    var note = r.noise > 0.2 * N ? "<span class='bad'>eps demasiado pequeño: casi todo el mundo queda como «raro».</span>" :
-      (r.noise === 0 ? "<span class='bad'>eps demasiado grande: nadie es anomalía, hasta las cuentas contradictorias se «disuelven» en el grupo.</span>" : "<span class='good'>Rango útil: unos pocos usuarios marcados.</span>");
-    out.set("eps <b>" + eps.toFixed(2) + "</b> · min_samples <b>" + minPts + "</b> → grupos encontrados: <b>" + r.nCl + "</b> (tamaños: " + r.sizes.slice(0, 4).join(", ") + (r.nCl > 4 ? ", …" : "") + ")<br>" +
-      "Anomalías (etiqueta −1): <b>" + r.noise + "</b> usuarios (<b>" + (r.noise / N * 100).toFixed(1) + " %</b>)<br>" +
-      "De las <b>40</b> cuentas contradictorias plantadas, DBSCAN caza <b>" + r.caught + "</b>; de los " + r.noise + " marcados, " + r.caught + " lo eran (<b>" + (prec * 100).toFixed(0) + " %</b>).<br>" + note);
+    var note = r.noise > 0.03 * N ? "<span class='bad'>⚠ eps pequeño: marca como «raros» a " + r.noise + " usuarios, y la mayoría son gente normal.</span>" :
+      (r.caught < 20 ? "<span class='bad'>⚠ eps grande: casi nadie queda fuera y se le escapan " + (40 - r.caught) + " de las 40 cuentas plantadas, que se «disuelven» en el grupo.</span>" : "<span class='good'>✓ Rango útil: marca a pocos usuarios y casi todas las cuentas plantadas están entre ellos.</span>");
+    out.set("Con eps <b>" + eps.toFixed(2).replace(".", ",") + "</b> y min_samples <b>" + minPts + "</b>, DBSCAN encuentra <b>" + r.nCl + "</b> " + (r.nCl === 1 ? "grupo" : "grupos") + " y deja fuera como anomalía (etiqueta −1) a <b>" + r.noise + "</b> usuarios (" + (r.noise / N * 100).toFixed(1).replace(".", ",") + " %).<br>" +
+      "De las <b>40</b> cuentas contradictorias plantadas, caza <b>" + r.caught + "</b>" + (r.noise ? "; de los " + r.noise + " marcados, el " + Math.round(prec * 100) + " % eran de las plantadas" : "") + ".<br>" + note);
   }
   view.draw(draw); view2.draw(draw2); schedule();
 });

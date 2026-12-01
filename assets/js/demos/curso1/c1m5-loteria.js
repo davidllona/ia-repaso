@@ -22,15 +22,14 @@ Lab.register("curso1/c1m5-loteria", function (root, api) {
     return e / n;
   }
 
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Modelos probados (todos deciden con una moneda)", min: 1, max: 100, step: 1, value: st.N, onInput: function (v) { st.N = v; nueva(false); } });
+  ui.slider({ label: "2 · Películas en el test", min: 10, max: 200, step: 10, value: st.n, onInput: function (v) { st.n = v; nueva(false); } });
+  ui.button("Otra tanda", function () { st.tanda++; nueva(true); }, "primary");
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.9, minH: 250, label: "Cada punto es un modelo que lanza una moneda. Se colocan según su porcentaje de aciertos en el test; el mejor se marca aparte" });
   var po = { xr: [0.2, 0.8], yr: [0, 1], xticks: 6, yticks: 1, xfmt: function (v) { return Math.round(v * 100) + " %"; }, yfmt: function () { return ""; }, pad: { l: 24, r: 24, t: 34, b: 44 }, grid: false };
   var plot = api.plot(view, po);
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Modelos probados", min: 1, max: 100, step: 1, value: st.N, onInput: function (v) { st.N = v; nueva(false); } });
-  ui.slider({ label: "Películas en el test", min: 10, max: 200, step: 10, value: st.n, onInput: function (v) { st.n = v; nueva(false); } });
-  ui.button("Otra tanda", function () { st.tanda++; nueva(true); }, "primary");
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "un modelo que lanza una moneda"], [C0.terracota, "el mejor de la tanda"], [C0.olivaInk, "lo que valen de verdad: 50 %"]]);
 
   var loop = api.loop(function () {
     st.shown += Math.max(1, Math.round(st.N / 25));
@@ -80,10 +79,16 @@ Lab.register("curso1/c1m5-loteria", function (root, api) {
 
   function texto() {
     if (st.shown < st.N) return;
-    var media = aciertos.reduce(function (a, b) { return a + b; }, 0) / st.N;
-    out.set("tanda nº <b>" + st.tanda + "</b>: " + st.N + " modelos de moneda, test de " + st.n + " películas<br>" +
-      "media de todos: <b>" + (media / st.n * 100).toFixed(1).replace(".", ",") + " %</b> · el mejor: <span class='bad'>" + best + " de " + st.n + " = " + Math.round(best / st.n * 100) + " %</span><br>" +
-      "lo que se espera del mejor de " + st.N + " (cuenta exacta): <b>" + (maxEsperado(st.N, st.n) * 100).toFixed(1).replace(".", ",") + " %</b>");
+    var pc = function (x) { return (x * 100).toFixed(1).replace(".", ","); };
+    var media = aciertos.reduce(function (a, b) { return a + b; }, 0) / st.N / st.n;
+    var mejor = best / st.n, esperado = maxEsperado(st.N, st.n);
+    var txt = "Tanda nº <b>" + st.tanda + "</b>: has probado <b>" + st.N + (st.N === 1 ? " modelo" : " modelos") + "</b> que deciden lanzando una moneda, con un test de <b>" + st.n + " películas</b>. " +
+      (st.N > 1 ? "De media aciertan el <b>" + pc(media) + " %</b>, lo que vale una moneda. " : "") +
+      (st.N > 1 ? "Pero el mejor de la tanda acierta <b>" + best + " de " + st.n + " = " + Math.round(mejor * 100) + " %</b>." : "Acierta <b>" + best + " de " + st.n + " = " + Math.round(mejor * 100) + " %</b>.");
+    if (st.N > 1 && mejor >= 0.55) txt += "<br><span class='bad'>⚠ Si eliges al mejor y te crees su nota, pensarás que sabe de cine. No sabe nada: ha tenido suerte.</span>";
+    txt += "<br>Lo que suele sacar el mejor de " + st.N + " monedas en " + st.n + " películas, solo por suerte: <b>" + pc(esperado) + " %</b>.";
+    if (st.N === 1) txt += " <span class='good'>✓ Con un solo modelo no hay a quién elegir: su nota es honesta.</span>";
+    out.set(txt);
   }
 
   tanda(); st.shown = st.N; view.draw(draw); texto();

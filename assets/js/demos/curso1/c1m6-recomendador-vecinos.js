@@ -9,12 +9,13 @@ Lab.register("curso1/c1m6-recomendador-vecinos", function (root, api) {
   var pop = new Array(T).fill(0); for (i = 0; i < N; i++) for (j = 0; j < T; j++) if (Rm[i * T + j] > 0) pop[j]++;
   var user = 7, K = 30, method = "vecinos";
 
-  var view = api.view(root, { aspect: 1.35, minH: 270, maxH: 330, label: "Notas del usuario elegido y de sus cinco vecinos más parecidos para cada uno de los 15 títulos, y puntuación de cada título no visto" });
-  var ui = api.controls(root), out = api.readout(root);
-  var sU = ui.slider({ label: "Usuario nº", min: 0, max: N - 1, step: 1, value: user, onInput: function (v) { user = v; update(); } });
-  ui.slider({ label: "Número de vecinos que opinan (K)", min: 3, max: 60, step: 1, value: K, onInput: function (v) { K = v; update(); } });
-  ui.segmented({ label: "Cómo recomendamos", options: [["vecinos", "Por vecinos"], ["populares", "Lo más popular"], ["contenido", "Por su género favorito"]], value: method, onChange: function (v) { method = v; update(); } });
+  var ui = api.controls(root);
+  var sU = ui.slider({ label: "1 · Usuario (número)", min: 0, max: N - 1, step: 1, value: user, onInput: function (v) { user = v; update(); } });
   ui.button("Usuario al azar", function () { user = Math.floor(Math.random() * N); sU.set(user, true); update(); });
+  ui.segmented({ label: "2 · Cómo recomendamos", options: [["vecinos", "Por vecinos"], ["populares", "Lo más popular"], ["contenido", "Por su género favorito"]], value: method, onChange: function (v) { method = v; update(); } });
+  ui.slider({ label: "Vecinos que opinan (K)", min: 3, max: 60, step: 1, value: K, onInput: function (v) { K = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.35, minH: 270, maxH: 330, label: "Notas del usuario elegido y de sus cinco vecinos más parecidos para cada uno de los 15 títulos, y puntuación de cada título no visto" });
 
   function cosine(a, b) {
     if (!norm[a] || !norm[b]) return 0;
@@ -49,7 +50,7 @@ Lab.register("curso1/c1m6-recomendador-vecinos", function (root, api) {
       D.text(ctx, w < 480 ? GEN[g].slice(0, 3) : GEN[g], left + g * 3 * cw + 1.5 * cw, 15.5, { size: 11, align: "center", weight: 700, color: g === 1 ? C.ink : C.paper });
     }
     for (q = 0; q < T; q++) D.text(ctx, String(q + 1), left + q * cw + cw / 2, 28, { size: Math.min(11, cw * 0.6), align: "center", weight: 600, color: C.muted, mono: true });
-    var rows = [[user, "tú · #" + user]].concat(r.nb.slice(0, 5).map(function (p) { return [p[1], "#" + p[1] + " · " + p[0].toFixed(2)]; }));
+    var rows = [[user, "tú · #" + user]].concat(r.nb.slice(0, 5).map(function (p) { return [p[1], "#" + p[1] + " · " + p[0].toFixed(2).replace(".", ",")]; }));
     rows.forEach(function (row, ri) {
       var y = top + ri * rh;
       D.text(ctx, row[1], 4, y + rh * 0.64, { size: 11, weight: ri === 0 ? 700 : 500, color: C.ink });
@@ -62,8 +63,8 @@ Lab.register("curso1/c1m6-recomendador-vecinos", function (root, api) {
     });
     var y0 = top + 6 * rh + 12, bh = h - y0 - 8, mx = 0;
     for (q = 0; q < T; q++) mx = Math.max(mx, r.score[q]);
-    D.text(ctx, "puntuación", 4, y0 + bh * 0.55, { size: 11, weight: 600, color: C.ink2 });
-    D.text(ctx, "(✓ = ya visto)", 4, y0 + bh * 0.55 + 14, { size: 11, color: C.muted });
+    D.text(ctx, "¿cuánto se lo", 4, y0 + bh * 0.55, { size: 11, weight: 600, color: C.ink2 });
+    D.text(ctx, "recomiendo?", 4, y0 + bh * 0.55 + 14, { size: 11, color: C.muted });
     for (q = 0; q < T; q++) {
       var xq = left + q * cw, sc = r.score[q];
       if (sc < 0) { D.text(ctx, "✓", xq + cw / 2, y0 + bh - 4, { size: 11, align: "center", color: C.muted }); continue; }
@@ -73,14 +74,14 @@ Lab.register("curso1/c1m6-recomendador-vecinos", function (root, api) {
   }
   function update() {
     R_ = compute(); view.redraw();
-    var seen = []; for (var q = 0; q < T; q++) if (Rm[user * T + q] > 0) seen.push((q + 1) + " (" + Rm[user * T + q] + ")");
+    var seen = []; for (var q = 0; q < T; q++) if (Rm[user * T + q] > 0) seen.push((q + 1) + " (" + Rm[user * T + q] + "★)");
     var rec = R_.top.map(function (q) { return "<b>" + (q + 1) + " · " + DATA.titulos[q] + "</b>"; }).join(", ");
-    var why = method === "vecinos" ? "Suma de (parecido × nota) de sus " + K + " vecinos más parecidos (similitud coseno)." :
-      (method === "populares" ? "Los más vistos por todos los usuarios, sin mirar sus gustos." : "Los títulos que aún no ha visto de su género favorito (" + GEN[R_.best] + ").");
-    var sims = R_.nb.slice(0, 5).map(function (p) { return "#" + p[1] + " (" + p[0].toFixed(2) + ")"; }).join(", ");
-    out.set("Usuario <b>#" + user + "</b> ha visto (título y nota): " + (seen.length ? seen.join(" · ") : "nada todavía") + "<br>" +
-      (method === "vecinos" ? "Sus 5 vecinos más parecidos (similitud): " + sims + "<br>" : "") +
-      "Recomendación (top 3): " + (rec || "—") + "<br><small>" + why + " · Títulos: " + DATA.titulos.map(function (t, i) { return (i + 1) + " " + t; }).join(" · ") + "</small>");
+    var why = method === "vecinos" ? "Busca a los <b>" + K + "</b> usuarios con notas más parecidas a las suyas y suma lo que puntuaron ellos (cuanto más se parecen, más cuenta su nota)." :
+      (method === "populares" ? "Recomienda lo que más gente ha visto, <b>sin mirar sus gustos</b>: la misma lista para todos." : "Recomienda lo que aún no ha visto de su <b>género favorito</b> (" + GEN[R_.best] + ").");
+    var sims = R_.nb.slice(0, 5).map(function (p) { return "#" + p[1] + " (" + p[0].toFixed(2).replace(".", ",") + ")"; }).join(", ");
+    out.set("El usuario <b>#" + user + "</b> ha puntuado los títulos " + (seen.length ? seen.join(" · ") : "— (nada todavía)") + ".<br>" +
+      why + (method === "vecinos" ? " Los 5 más parecidos (de 0 a 1): " + sims + "." : "") + "<br>" +
+      "Le recomendamos: " + (rec || "—") + ".<br><small>Títulos: " + DATA.titulos.map(function (t, i) { return (i + 1) + " " + t; }).join(" · ") + "</small>");
   }
   R_ = compute(); view.draw(draw); update();
 });

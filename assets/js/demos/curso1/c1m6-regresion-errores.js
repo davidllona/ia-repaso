@@ -9,13 +9,14 @@ Lab.register("curso1/c1m6-regresion-errores", function (root, api) {
     var p = model === "media" ? R.real.map(function () { return R.media; }) : (model === "lineal" ? R.lineal : R.rf).slice();
     p[VICTIM] += extra; return p;
   }
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · Qué modelo predice", options: [["media", "Baseline: siempre la media"], ["lineal", "Regresión lineal"], ["rf", "Random Forest"]], value: model, onChange: function (v) { model = v; update(); } });
+  ui.slider({ label: "2 · Error extra en UN solo usuario (el del aro naranja)", min: 0, max: 100, step: 5, value: 0, fmt: function (v) { return "+" + v + " h"; }, onInput: function (v) { extra = v; update(); } });
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.25, minH: 280, maxH: 420, label: "Dispersión de horas reales frente a horas predichas; la diagonal es la predicción perfecta" });
-  var plot = api.plot(view, { xr: [0, 100], yr: [-20, 100], xticks: 5, yticks: 6, xlabel: "horas reales del mes siguiente", ylabel: "horas predichas", pad: { l: 46, r: 12, t: 12, b: 38 } });
+  var plot = api.plot(view, { xr: [0, 100], yr: [-20, 100], xticks: 5, yticks: 6, xlabel: "horas que vio de verdad el mes siguiente", ylabel: "horas que predijo el modelo", pad: { l: 46, r: 12, t: 12, b: 38 } });
   var view2 = api.view(root, { aspect: 3.2, minH: 140, maxH: 200, label: "Error absoluto medio por tramo de horas reales" });
-  var plot2 = api.plot(view2, { xr: [0, 4], yr: [0, 20], xticks: 4, yticks: 4, xlabel: "tramo de horas reales", pad: { l: 40, r: 10, t: 14, b: 34 }, grid: true, xfmt: function () { return ""; } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Modelo", options: [["media", "Baseline: la media"], ["lineal", "Regresión lineal"], ["rf", "Random Forest"]], value: model, onChange: function (v) { model = v; update(); } });
-  ui.slider({ label: "Error extra en UN solo usuario (el que marca el aro)", min: 0, max: 100, step: 5, value: 0, fmt: function (v) { return "+" + v + " h"; }, onInput: function (v) { extra = v; update(); } });
+  var plot2 = api.plot(view2, { xr: [0, 4], yr: [0, 20], xticks: 4, yticks: 4, xlabel: "usuarios agrupados por horas reales", pad: { l: 40, r: 10, t: 14, b: 34 }, grid: true, xfmt: function () { return ""; } });
   var TR = [[-1, 10, "0–10 h"], [10, 30, "10–30 h"], [30, 60, "30–60 h"], [60, 1e9, "60+ h"]];
 
   function stats(p) {
@@ -43,20 +44,21 @@ Lab.register("curso1/c1m6-regresion-errores", function (root, api) {
     for (k = 0; k < 4; k++) {
       var hh = s.tr[k] / plot2.yr[1] * b.h;
       D.rect(ctx, b.x + k * bw + bw * 0.2, b.y + b.h - hh, bw * 0.6, hh, C.terracota);
-      D.text(ctx, s.tr[k].toFixed(1), b.x + k * bw + bw / 2, b.y + b.h - hh - 4, { size: 11, align: "center", color: C.ink, mono: true });
+      D.text(ctx, s.tr[k].toFixed(1).replace(".", ","), b.x + k * bw + bw / 2, b.y + b.h - hh - 4, { size: 11, align: "center", color: C.ink, mono: true });
       D.text(ctx, TR[k][2], b.x + k * bw + bw / 2, b.y + b.h + 14, { size: 11, align: "center", color: C.muted });
     }
-    D.text(ctx, "MAE por tramo (h)", b.x + 6, b.y + 12, { size: 11, color: C.ink2, weight: 600 });
+    D.text(ctx, "fallo medio (MAE) en cada grupo, en horas", b.x + 6, b.y + 12, { size: 11, color: C.ink2, weight: 600 });
   }
   function update() {
     view.redraw(); view2.redraw();
     var s = stats(preds()), s0 = stats(model === "media" ? R.real.map(function () { return R.media; }) : (model === "lineal" ? R.lineal : R.rf));
-    var name = { media: "baseline (siempre la media)", lineal: "regresión lineal", rf: "Random Forest" }[model];
-    var txt = "<b>" + name + "</b> sobre 1000 usuarios de test:<br>" +
-      "MAE = <b>" + s.mae.toFixed(2) + " h</b> (error medio de cada predicción)<br>" +
-      "MSE = <b>" + s.mse.toFixed(2) + "</b> · RMSE = <b>" + s.rmse.toFixed(2) + " h</b> (castiga más los errores grandes)<br>" +
-      "R² = <b>" + s.r2.toFixed(3) + "</b> (" + (s.r2 < 0.01 ? "no explica nada que no explique la media" : "explica el " + (s.r2 * 100).toFixed(1) + " % de la variación de las horas") + ")";
-    if (extra > 0) txt += "<br>Con +" + extra + " h de error en un solo usuario: MAE sube un <b>" + ((s.mae / s0.mae - 1) * 100).toFixed(1) + " %</b>, pero RMSE sube un <b>" + ((s.rmse / s0.rmse - 1) * 100).toFixed(1) + " %</b>. El cuadrado hace que un error grande pese mucho más.";
+    var name = { media: "El baseline (decir siempre la media, " + String(R.media).replace(".", ",") + " h)", lineal: "La regresión lineal", rf: "El Random Forest" }[model];
+    var f = function (v, k) { return v.toFixed(k).replace(".", ","); };
+    var txt = name + ", con 1000 usuarios de test:<br>" +
+      "MAE = <b>" + f(s.mae, 2) + " h</b>: de media, cada predicción falla por " + f(s.mae, 1) + " horas.<br>" +
+      "RMSE = <b>" + f(s.rmse, 2) + " h</b>: como el MAE, pero los fallos grandes pesan más (se elevan al cuadrado).<br>" +
+      "R² = <b>" + f(Math.abs(s.r2) < 0.0005 ? 0 : s.r2, 3) + "</b>: " + (s.r2 < 0.01 ? "no mejora nada a decir siempre la media." : "quita el " + f(s.r2 * 100, 1) + " % del error que tendrías diciendo siempre la media.");
+    if (extra > 0) txt += "<br><span class='bad'>⚠ Con +" + extra + " h de error en <b>un solo usuario</b> de 1000: el MAE sube un <b>" + f((s.mae / s0.mae - 1) * 100, 1) + " %</b>, pero el RMSE sube un <b>" + f((s.rmse / s0.rmse - 1) * 100, 1) + " %</b>.</span>";
     out.set(txt);
   }
   view.draw(draw); view2.draw(draw2); update();

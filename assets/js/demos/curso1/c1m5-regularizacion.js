@@ -75,19 +75,18 @@ Lab.register("curso1/c1m5-regularizacion", function (root, api) {
   }
   function argmin(arr, key) { var b = 0; arr.forEach(function (o, i) { if (o[key] < arr[b][key]) b = i; }); return b; }
 
-  var vA = api.view(root, { aspect: 1.9, minH: 250, maxH: 400, label: "Trayectorias de los diez coeficientes del modelo al aumentar alpha" });
-  var vB = api.view(root, { aspect: 2.7, minH: 180, maxH: 280, label: "Error de entrenamiento, de test y de validación cruzada según alpha" });
-  var poA = { xr: [-3, 1], yr: [-6, 6], xticks: 4, yticks: 4, ylabel: "coeficiente", pad: { l: 46, r: 12, t: 14, b: 34 }, xfmt: fmtA };
-  var poB = { xr: [-3, 1], yr: [0, 60], xticks: 4, yticks: 4, xlabel: "alpha (escala logarítmica)", ylabel: "error (MSE)", pad: { l: 46, r: 12, t: 12, b: 36 }, xfmt: fmtA };
-  var pA = api.plot(vA, poA), pB = api.plot(vB, poB);
-  function fmtA(v) { var a = Math.pow(10, v); return a >= 1 ? String(Math.round(a)) : String(+a.toFixed(3)); }
-  var ui = api.controls(root), out = api.readout(root);
-  var seg = ui.segmented({ label: "Penalización", options: [["ridge", "Ridge (L2)"], ["lasso", "Lasso (L1)"]], value: st.mode, onChange: function (v) { st.mode = v; update(); } });
-  var sl = ui.slider({ label: "alpha (fuerza de la regularización)", min: 0, max: STEPS, step: 1, value: st.idx, fmt: function (v) { return fmtAlpha(alphaAt(st.mode, v)); }, onInput: function (v) { st.idx = v; update(); } });
+  var ui = api.controls(root);
+  var seg = ui.segmented({ label: "1 · Tipo de impuesto a los pesos", options: [["lasso", "Lasso (L1)"], ["ridge", "Ridge (L2)"]], value: st.mode, onChange: function (v) { st.mode = v; update(); } });
+  var sl = ui.slider({ label: "2 · alpha: fuerza del impuesto", min: 0, max: STEPS, step: 1, value: st.idx, fmt: function (v) { return fmtAlpha(alphaAt(st.mode, v)).replace(".", ","); }, onInput: function (v) { st.idx = v; update(); } });
   ui.button("Ir al alpha elegido por validación cruzada", function () { var res = compute(st.mode); st.idx = argmin(res, "cv"); sl.set(st.idx, true); update(); }, "primary");
   ui.button("Nuevos datos", function () { st.seed++; gen(); update(); });
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "x1 actores famosos (β = 3)"], [C0.terracota, "x2 duración (β = −2)"], [C0.oliva, "x3 premios (β = 1,5)"], [C0.muted, "x4 … x10 otros datos (ruido, β = 0)"]]);
+  var out = api.readout(root);
+  var vA = api.view(root, { aspect: 1.9, minH: 250, maxH: 400, label: "Trayectorias de los diez coeficientes del modelo al aumentar alpha" });
+  var vB = api.view(root, { aspect: 2.7, minH: 180, maxH: 280, label: "Error de entrenamiento, de test y de validación cruzada según alpha" });
+  var poA = { xr: [-3, 1], yr: [-6, 6], xticks: 4, yticks: 4, ylabel: "peso de cada dato", pad: { l: 46, r: 12, t: 14, b: 34 }, xfmt: fmtA };
+  var poB = { xr: [-3, 1], yr: [0, 60], xticks: 4, yticks: 4, xlabel: "alpha (cada marca, ×10)", ylabel: "error (MSE)", pad: { l: 46, r: 12, t: 12, b: 36 }, xfmt: fmtA };
+  var pA = api.plot(vA, poA), pB = api.plot(vB, poB);
+  function fmtA(v) { var a = Math.pow(10, v); return a >= 1 ? String(Math.round(a)) : String(+a.toFixed(3)).replace(".", ","); }
   function fmtAlpha(a) { return a >= 100 ? a.toFixed(0) : a >= 1 ? a.toFixed(1) : a >= 0.1 ? a.toFixed(2) : a.toFixed(3); }
 
   function drawA(ctx, w, h, C) {
@@ -107,7 +106,7 @@ Lab.register("curso1/c1m5-regularizacion", function (root, api) {
     for (j = 0; j < P; j++) D.circle(ctx, sx, pA.y(res[st.idx].w[j]), j < 3 ? 4.5 : 3, j < 3 ? cols[j] : C.muted, C.paper, 1);
     ctx.restore();
     var left = st.idx < STEPS * 0.55;
-    D.text(ctx, "alpha = " + fmtAlpha(res[st.idx].a), sx + (left ? 8 : -8), pA.box.y + 14, { size: 11.5, weight: 700, align: left ? "left" : "right", color: C.ink });
+    D.text(ctx, "alpha = " + fmtAlpha(res[st.idx].a).replace(".", ","), sx + (left ? 8 : -8), pA.box.y + 14, { size: 11.5, weight: 700, align: left ? "left" : "right", color: C.ink });
   }
   function drawB(ctx, w, h, C) {
     var res = compute(st.mode), R = RANGE[st.mode], i, tmax = 0;
@@ -124,19 +123,23 @@ Lab.register("curso1/c1m5-regularizacion", function (root, api) {
     D.circle(ctx, xi(bc), pB.y(res[bc].cv), 5.5, C.oliva, C.ink, 1.8);
     var sx = xi(st.idx); D.line(ctx, sx, pB.box.y, sx, pB.box.y + pB.box.h, C.ink, 1.8, [5, 3]);
     ctx.restore();
-    D.text(ctx, "train", pB.box.x + 6, pB.box.y + pB.box.h - 8, { size: 10.5, weight: 600, color: C.cobaltoInk });
-    D.text(ctx, "test", pB.box.x + 46, pB.box.y + pB.box.h - 8, { size: 10.5, weight: 600, color: C.terracotaInk });
-    D.text(ctx, "validación cruzada", pB.box.x + 80, pB.box.y + pB.box.h - 8, { size: 10.5, weight: 600, color: C.olivaInk });
-    D.text(ctx, (w < 520 ? "ruido = " : "ruido irreducible = ") + floor, pB.box.x + pB.box.w - 6, pB.y(floor) - 5, { size: 10, align: "right", color: C.muted });
+    D.text(ctx, "train", pB.box.x + 6, pB.box.y + pB.box.h - 8, { size: 11, weight: 600, color: C.cobaltoInk });
+    D.text(ctx, "test", pB.box.x + 48, pB.box.y + pB.box.h - 8, { size: 11, weight: 600, color: C.terracotaInk });
+    D.text(ctx, "validación cruzada", pB.box.x + 84, pB.box.y + pB.box.h - 8, { size: 11, weight: 600, color: C.olivaInk });
+    D.text(ctx, (w < 520 ? "ruido = " : "ruido irreducible = ") + floor, pB.box.x + pB.box.w - 6, pB.y(floor) - 5, { size: 11, align: "right", color: C.muted });
   }
   function update() {
     var res = compute(st.mode), o = res[st.idx], nz = o.w.filter(function (v) { return Math.abs(v) > 1e-9; }).length;
     var noiseZero = o.w.slice(3).filter(function (v) { return Math.abs(v) <= 1e-9; }).length;
-    var bt = argmin(res, "te"), bc = argmin(res, "cv");
+    var bt = argmin(res, "te"), bc = argmin(res, "cv"), c2 = function (v) { return v.toFixed(1).replace(".", ","); };
+    var A = function (a) { return fmtAlpha(a).replace(".", ","); };
     vA.redraw(); vB.redraw();
-    out.set(st.mode.toUpperCase() + " · alpha = <b>" + fmtAlpha(o.a) + "</b> · coeficientes distintos de cero: <b>" + nz + "</b> de 10" + (st.mode === "lasso" ? " (ruido a cero: <b>" + noiseZero + "</b> de 7)" : " (Ridge nunca llega a 0 exacto)") + "<br>" +
-      "error train = <b>" + o.tr.toFixed(2) + "</b> · error test = <b>" + o.te.toFixed(2) + "</b> · error validación cruzada (solo con train) = <b>" + o.cv.toFixed(2) + "</b><br>" +
-      "alpha elegido por validación cruzada = <b>" + fmtAlpha(res[bc].a) + "</b> (test <b>" + res[bc].te.toFixed(2) + "</b>) · el mejor mirando el test habría sido " + fmtAlpha(res[bt].a) + " (test " + res[bt].te.toFixed(2) + ", no se puede usar de verdad: sería data snooping)");
+    var txt = "<b>" + (st.mode === "lasso" ? "Lasso" : "Ridge") + "</b> con alpha <b>" + A(o.a) + "</b>: el modelo usa <b>" + nz + " de 10</b> datos" + (nz < 10 ? " (los demás tienen peso 0)" : "") + ". ";
+    if (st.mode === "lasso") txt += noiseZero === 7 ? "<span class='good'>✓ Los 7 datos de ruido están en 0: Lasso los ha quitado.</span>" : "De los 7 datos de ruido, <b>" + noiseZero + "</b> están ya en 0.";
+    else txt += "Ridge encoge los pesos, pero <b>ninguno llega a 0</b> exacto.";
+    txt += "<br>Error al entrenar: <b>" + c2(o.tr) + "</b> · error en películas nuevas (test): <b>" + c2(o.te) + "</b>" + (o.te > res[bc].te * 1.15 ? " <span class='bad'>⚠ lejos del mejor</span>" : "") + ".";
+    txt += "<br>La validación cruzada (solo con el train) elige alpha <b>" + A(res[bc].a) + "</b>, que en test da " + c2(res[bc].te) + ". Mirando el test se habría elegido " + A(res[bt].a) + " (" + c2(res[bt].te) + "), pero eso es hacer trampa: <i>data snooping</i>.";
+    out.set(txt);
   }
   gen(); vA.draw(drawA); vB.draw(drawB); update();
 });

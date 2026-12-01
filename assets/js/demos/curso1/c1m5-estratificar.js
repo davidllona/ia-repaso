@@ -24,17 +24,16 @@ Lab.register("curso1/c1m5-estratificar", function (root, api) {
     mine = split(st.rs + 1000);
   }
 
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Semilla de tu reparto (random_state)", min: 0, max: 99, step: 1, value: st.rs, onInput: function (v) { st.rs = v; mine = split(st.rs + 1000); update(); } });
+  ui.slider({ label: "2 · Joyas de culto en el catálogo", min: 1, max: 20, step: 1, value: st.prev, fmt: function (v) { return v + " %"; }, onInput: function (v) { st.prev = v; recompute(); update(); } });
+  ui.slider({ label: "Películas en el catálogo", min: 100, max: 1000, step: 50, value: st.n, onInput: function (v) { st.n = v; recompute(); update(); } });
+  ui.slider({ label: "Parte que va al test (test_size)", min: 10, max: 40, step: 5, value: st.test, fmt: function (v) { return (v / 100).toFixed(2).replace(".", ",") + " (" + v + " %)"; }, onInput: function (v) { st.test = v; recompute(); update(); } });
+  ui.button("Otros 600 repartos", function () { st.seed++; recompute(); update(); }, "primary");
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.9, minH: 240, label: "Histograma de cuántas joyas de culto caen en test en 600 repartos, con y sin estratificar" });
   var po = { xr: [-0.5, 10.5], yr: [0, 100], xticks: 11, yticks: 4, ylabel: "repartos (de 600)", xfmt: function () { return ""; }, pad: { l: 50, r: 12, t: 16, b: 52 } };
   var plot = api.plot(view, po);
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Películas en el catálogo", min: 100, max: 1000, step: 50, value: st.n, onInput: function (v) { st.n = v; recompute(); update(); } });
-  ui.slider({ label: "Joyas de culto en el catálogo", min: 1, max: 20, step: 1, value: st.prev, fmt: function (v) { return v + " %"; }, onInput: function (v) { st.prev = v; recompute(); update(); } });
-  ui.slider({ label: "test_size", min: 10, max: 40, step: 5, value: st.test, fmt: function (v) { return (v / 100).toFixed(2); }, onInput: function (v) { st.test = v; recompute(); update(); } });
-  ui.slider({ label: "random_state (un reparto concreto)", min: 0, max: 99, step: 1, value: st.rs, onInput: function (v) { st.rs = v; mine = split(st.rs + 1000); update(); } });
-  ui.button("Otros 600 repartos", function () { st.seed++; recompute(); update(); }, "primary");
-  var C0 = api.colors();
-  api.legend(root, [[C0.terracota, "sin stratify (cada reparto cae donde le toca)"], [C0.olivaInk, "con stratify (siempre el mismo número)"], [C0.ink, "tu random_state"]]);
 
   function draw(ctx, w, h, C) {
     var xmax = Math.max(6, hist.length - 1), peak = Math.max.apply(null, hist), ytop = Math.ceil(peak * 1.25 / 40) * 40;
@@ -52,16 +51,19 @@ Lab.register("curso1/c1m5-estratificar", function (root, api) {
     D.circle(ctx, mx, b.y + 6, 4.5, C.ink);
     D.text(ctx, "tu reparto: " + mine, mx + (left ? 9 : -9), b.y + 16, { size: 11, weight: 600, align: left ? "left" : "right", color: C.ink });
     var sl2 = mx > plot.x(strat) ? false : true;
-    D.text(ctx, (w < 520 ? "stratify" : "stratify: " + REPS + " de " + REPS), plot.x(strat) + (sl2 ? 8 : -8), b.y + 34, { size: 11, weight: 600, align: sl2 ? "left" : "right", color: C.olivaInk });
+    D.text(ctx, (w < 520 ? "estratificado" : "estratificado: siempre " + strat), plot.x(strat) + (sl2 ? 8 : -8), b.y + 34, { size: 11, weight: 600, align: sl2 ? "left" : "right", color: C.olivaInk });
   }
 
   function update() {
     view.redraw();
     var mn = Math.min.apply(null, counts), mxv = Math.max.apply(null, counts), zero = counts.filter(function (c) { return c === 0; }).length;
-    var low = counts.filter(function (c) { return c < strat * 0.5; }).length;
-    out.set("catálogo: <b>" + st.n + "</b> películas, <b>" + nPos + "</b> joyas · test de <b>" + nTest + "</b> películas → lo «justo» serían <b>" + (nPos * nTest / st.n).toFixed(1) + "</b> joyas en test<br>" +
-      "sin stratify, en 600 repartos: de <b>" + mn + "</b> a <b>" + mxv + "</b> joyas en test · con <b>0</b> joyas: <span class='" + (zero ? "bad" : "good") + "'>" + zero + " repartos</span> · con menos de la mitad de lo justo: <b>" + low + "</b><br>" +
-      "con stratify: <b>" + strat + "</b> joyas en test, siempre");
+    var justo = (nPos * nTest / st.n).toFixed(1).replace(".", ",");
+    var txt = "El catálogo tiene <b>" + st.n + " películas</b> y <b>" + nPos + "</b> son joyas de culto. Al test van <b>" + nTest + "</b>, así que lo justo sería que le tocaran unas <b>" + justo + " joyas</b>.<br>" +
+      "<b>Tu reparto</b> (semilla " + st.rs + ") ha metido <b>" + mine + "</b> en el test. " +
+      "<b>Al azar</b>, en 600 repartos han caído entre <b>" + mn + "</b> y <b>" + mxv + "</b>";
+    txt += zero ? ", y <span class='bad'>⚠ en <b>" + zero + "</b> de 600 (" + (zero / 6).toFixed(1).replace(".", ",") + " %) no cayó ninguna: ese test no podría medir si el modelo encuentra joyas.</span>" : ".";
+    txt += "<br><span class='good'>✓ <b>Estratificando</b> caen siempre <b>" + strat + "</b>: la misma proporción que en el catálogo.</span>";
+    out.set(txt);
   }
   recompute(); view.draw(draw); update();
 });

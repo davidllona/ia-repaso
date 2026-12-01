@@ -23,15 +23,15 @@ Lab.register("curso1/c1m5-coste-umbral", function (root, api) {
     }
   }
 
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Coste de un descuento a quien no se iba (FP)", min: 1, max: 50, step: 1, value: st.cfp, fmt: function (v) { return v + " €"; }, onInput: function (v) { st.cfp = v; recompute(); update(); } });
+  ui.slider({ label: "2 · Coste de una baja que no detectas (FN)", min: 1, max: 200, step: 1, value: st.cfn, fmt: function (v) { return v + " €"; }, onInput: function (v) { st.cfn = v; recompute(); update(); } });
+  var sT = ui.slider({ label: "3 · Umbral que usas", min: 0.02, max: 0.98, step: 0.01, value: st.thr, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { st.thr = v; update(); } });
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.75, minH: 270, label: "Coste total en euros según el umbral, con la parte debida a descuentos innecesarios y la debida a bajas no detectadas" });
-  var plot = api.plot(view, { xr: [0, 1], yr: [0, 1], xticks: 5, yticks: 4, xlabel: "umbral de decisión", ylabel: "coste (€)", pad: { l: 56, r: 12, t: 20, b: 38 },
-    yfmt: function (v) { return v >= 1000 ? (v / 1000).toFixed(v % 1000 ? 1 : 0) + "k" : Math.round(v); } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Coste de un descuento a quien no se iba (FP)", min: 1, max: 50, step: 1, value: st.cfp, fmt: function (v) { return v + " €"; }, onInput: function (v) { st.cfp = v; recompute(); update(); } });
-  ui.slider({ label: "Coste de una baja no detectada (FN)", min: 1, max: 200, step: 1, value: st.cfn, fmt: function (v) { return v + " €"; }, onInput: function (v) { st.cfn = v; recompute(); update(); } });
-  var sT = ui.slider({ label: "Umbral que usas", min: 0.02, max: 0.98, step: 0.01, value: st.thr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { st.thr = v; update(); } });
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "coste de descuentos de más (FP)"], [C0.terracota, "coste de bajas no detectadas (FN)"], [C0.ink, "coste total"]]);
+  var plot = api.plot(view, { xr: [0, 1], yr: [0, 1], xticks: 5, yticks: 4, xlabel: "umbral de decisión", ylabel: "coste (€)", pad: { l: 68, r: 12, t: 20, b: 38 },
+    xfmt: function (v) { return String(+v.toFixed(2)).replace(".", ","); },
+    yfmt: function (v) { return v >= 1000 ? String(+(v / 1000).toFixed(1)).replace(".", ",") + " mil" : Math.round(v); } });
 
   function draw(ctx, w, h, C) {
     var ymax = Math.max.apply(null, curve.map(function (c) { return Math.max(c.total, c.cfp, c.cfn); }));
@@ -45,26 +45,32 @@ Lab.register("curso1/c1m5-coste-umbral", function (root, api) {
     var th = st.cfp / (st.cfp + st.cfn);
     D.line(ctx, plot.x(th), plot.box.y, plot.x(th), plot.box.y + plot.box.h, C.oliva, 1.8, [2, 4]);
     var cur = at(Math.round(st.thr * 100) / 100), bx = plot.x(cur.t);
-    D.line(ctx, bx, plot.box.y, bx, plot.box.y + plot.box.h, C.terracota, 1.5, [5, 4]);
-    D.circle(ctx, bx, plot.y(cur.total), 6.5, C.terracota, C.ink, 2);
+    D.line(ctx, bx, plot.box.y, bx, plot.box.y + plot.box.h, C.ink, 1.5, [5, 4]);
+    D.circle(ctx, bx, plot.y(cur.total), 6.5, C.paper, C.ink, 2.5);
     D.circle(ctx, plot.x(best.t), plot.y(best.total), 7, C.oliva, C.ink, 2);
     var bx2 = plot.box.x + plot.box.w - 8, by2 = plot.box.y + plot.box.h - 34;
     if (w >= 520) {
     D.circle(ctx, bx2 - 168, by2 - 4, 4.5, C.oliva, C.ink, 1.5);
-    D.text(ctx, "mínimo: " + Math.round(best.total).toLocaleString("es-ES") + " € (umbral " + best.t.toFixed(2) + ")", bx2, by2, { size: 11, weight: 600, color: C.olivaInk, align: "right" });
-    D.circle(ctx, bx2 - 168, by2 + 14, 4.5, C.terracota, C.ink, 1.5);
-    D.text(ctx, "tu umbral " + cur.t.toFixed(2) + ": " + cur.total.toLocaleString("es-ES") + " €", bx2, by2 + 18, { size: 11, weight: 600, color: C.terracotaInk, align: "right" });
+    D.text(ctx, "mínimo: " + Math.round(best.total).toLocaleString("es-ES") + " € (umbral " + best.t.toFixed(2).replace(".", ",") + ")", bx2, by2, { size: 11, weight: 600, color: C.olivaInk, align: "right" });
+    D.circle(ctx, bx2 - 168, by2 + 14, 4.5, C.paper, C.ink, 1.5);
+    D.text(ctx, "tu umbral " + cur.t.toFixed(2).replace(".", ",") + ": " + cur.total.toLocaleString("es-ES") + " €", bx2, by2 + 18, { size: 11, weight: 600, color: C.ink, align: "right" });
     }
-    var tl = "teoría p* = " + th.toFixed(2);
-    D.text(ctx, tl, plot.x(th) + (th < 0.6 ? 6 : -6), plot.box.y + plot.box.h - 8, { size: 10.5, color: C.olivaInk, align: th < 0.6 ? "left" : "right", weight: 600 });
+    var tl = "atajo p* = " + th.toFixed(2).replace(".", ",");
+    D.text(ctx, tl, plot.x(th) + (th < 0.6 ? 6 : -6), plot.box.y + plot.box.h - 8, { size: 11, color: C.olivaInk, align: th < 0.6 ? "left" : "right", weight: 600 });
   }
 
+  function c2(v) { return v.toFixed(2).replace(".", ","); }
+  function eur(v) { return Math.round(v).toLocaleString("es-ES") + " €"; }
   function update() {
     view.redraw();
-    var cur = at(Math.round(st.thr * 100) / 100), th = st.cfp / (st.cfp + st.cfn), ref = at(0.5);
-    out.set("umbral <b>" + cur.t.toFixed(2) + "</b>: FP=<b>" + cur.fp + "</b> · FN=<b>" + cur.fn + "</b> → coste = " + st.cfp + "·" + cur.fp + " + " + st.cfn + "·" + cur.fn + " = <b>" + cur.total.toLocaleString("es-ES") + " €</b><br>" +
-      "umbral con menor coste = <b>" + best.t.toFixed(2) + "</b> (" + Math.round(best.total).toLocaleString("es-ES") + " €) · con el umbral 0,50 pagarías <b>" + ref.total.toLocaleString("es-ES") + " €</b><br>" +
-      "si las probabilidades están bien calibradas: p* = C_FP/(C_FP+C_FN) = " + st.cfp + "/" + (st.cfp + st.cfn) + " = <b>" + th.toFixed(3) + "</b>");
+    var cur = at(Math.round(st.thr * 100) / 100), th = st.cfp / (st.cfp + st.cfn), ref = at(0.5), extra = cur.total - best.total;
+    var txt = "Con tu umbral en <b>" + c2(cur.t) + "</b> regalas descuento a <b>" + cur.fp + "</b> clientes que no se iban (FP) y se te escapan <b>" + cur.fn + "</b> bajas (FN). " +
+      "Coste: " + st.cfp + " € × " + cur.fp + " + " + st.cfn + " € × " + cur.fn + " = <b>" + eur(cur.total) + "</b>.<br>";
+    txt += extra <= Math.max(1, best.total * 0.01)
+      ? "<span class='good'>✓ Estás en el umbral más barato (o casi): <b>" + c2(best.t) + "</b>, " + eur(best.total) + ".</span>"
+      : "<span class='bad'>⚠ Pagas <b>" + eur(extra) + "</b> de más: el umbral más barato es <b>" + c2(best.t) + "</b>, con " + eur(best.total) + ".</span>";
+    txt += "<br>Con el 0,50 de fábrica pagarías " + eur(ref.total) + ". Atajo (si las probabilidades son fiables): p* = " + st.cfp + " / (" + st.cfp + " + " + st.cfn + ") = <b>" + c2(th) + "</b>, la línea verde de puntos.";
+    out.set(txt);
   }
   recompute(); view.draw(draw); update();
 });

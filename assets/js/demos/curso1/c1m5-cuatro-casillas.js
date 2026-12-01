@@ -15,12 +15,10 @@ Lab.register("curso1/c1m5-cuatro-casillas", function (root, api) {
 
   var view = api.view(root, { aspect: 1.45, minH: 330, label: "Arriba, una película con lo que te gusta y lo que dijo el modelo. Debajo, la matriz de confusión de dos por dos donde se van colocando las películas" });
   var ui = api.controls(root), out = api.readout(root);
-  ["TP", "FP", "FN", "TN"].forEach(function (k) { ui.button(k, function () { responder(k); }); });
+  [["TP", "TP · dijo sí y acertó"], ["FP", "FP · dijo sí y falló"], ["FN", "FN · dijo no y falló"], ["TN", "TN · dijo no y acertó"]].forEach(function (b) { ui.button(b[1], function () { responder(b[0]); }); });
   ui.button("Que lo haga solo", function () { if (st.i < PELIS.length) colocar(casilla(PELIS[st.i]), null); }, "primary");
   ui.button("Todas de golpe", function () { while (st.i < PELIS.length) colocar(casilla(PELIS[st.i]), null, true); st.vuelo = null; view.redraw(); texto(); });
   ui.button("Empezar de nuevo", function () { st = { i: 0, puestas: [], ok: 0, intentos: 0, ultima: null, vuelo: null }; view.redraw(); texto(); });
-  var C0 = api.colors();
-  api.legend(root, [[C0.olivaInk, "acierto (TN y TP)"], [C0.terracota, "error (FP y FN)"]]);
 
   var loop = api.loop(function (dt) {
     if (!st.vuelo) return false;
@@ -102,14 +100,17 @@ Lab.register("curso1/c1m5-cuatro-casillas", function (root, api) {
     }
   }
 
+  var LARGO = { TP: "verdadero positivo", FP: "falso positivo: una falsa alarma", FN: "falso negativo: se le escapó", TN: "verdadero negativo" };
   function texto() {
     var u = st.ultima, msg = "";
     if (u) {
-      var dijo = u.f[2] ? "dijo «sí» (P)" : "dijo «no» (N)", acerto = (u.f[1] === u.f[2]) ? "y acertó (T)" : "y falló (F)";
-      msg = "«" + u.f[0] + "»: el modelo " + dijo + " " + acerto + " → <b>" + u.k + "</b>";
-      if (u.resp) msg = (u.resp.bien ? "<span class='good'>¡Bien!</span> " : "<span class='bad'>Era " + u.k + ", no " + u.resp.elegida + ".</span> ") + msg;
-    } else msg = "Pulsa la casilla de la primera película (TP, FP, FN o TN).";
-    out.set(msg + "<br>colocadas: <b>" + st.i + "</b> de 20" + (st.intentos ? " · tus aciertos: <b>" + st.ok + "</b> de " + st.intentos : ""));
+      var dijo = u.f[2] ? "dijo <b>«sí»</b> (P de positivo)" : "dijo <b>«no»</b> (N de negativo)";
+      var acerto = (u.f[1] === u.f[2]) ? "<b>acertó</b> (T de <i>true</i>, verdadero)" : "<b>falló</b> (F de <i>false</i>, falso)";
+      msg = "«" + u.f[0] + "»: " + (u.f[1] ? "te gusta" : "no te gusta") + ", el modelo " + dijo + " y " + acerto + ". Va a <b>" + u.k + "</b>, " + LARGO[u.k] + ".";
+      if (u.resp) msg = (u.resp.bien ? "<span class='good'>✓ ¡Bien!</span> " : "<span class='bad'>⚠ Era " + u.k + ", no " + u.resp.elegida + ".</span> ") + msg;
+    } else msg = "Lee la película de arriba y pulsa el botón de su casilla. Truco: la <b>segunda letra</b> (P o N) es lo que <b>dijo</b> el modelo; la <b>primera</b> (T o F), si <b>acertó</b>.";
+    out.set(msg + "<br>Colocadas: <b>" + st.i + "</b> de 20" + (st.intentos ? " · Tus aciertos: <b>" + st.ok + "</b> de " + st.intentos : "") +
+      (st.i === PELIS.length ? "<br><span class='good'>✓ Ya está la tabla completa: TN 10, FP 2, FN 3 y TP 5, la misma que en el ejemplo de arriba.</span>" : ""));
   }
 
   view.draw(draw); texto();
