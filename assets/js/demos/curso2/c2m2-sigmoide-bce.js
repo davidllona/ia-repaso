@@ -4,13 +4,13 @@ Lab.register("curso2/c2m2-sigmoide-bce", function (root, api) {
   var row = api.el("div", { class: "lab-row" }), cA = api.el("div"), cB = api.el("div");
   row.appendChild(cA); row.appendChild(cB); root.appendChild(row);
   var viewA = api.view(cA, { aspect: 1.35, minH: 220, maxH: 320, label: "Curva sigmoide: logit z en el eje horizontal y probabilidad en el vertical" });
-  var plotA = api.plot(viewA, { xr: [-8, 8], yr: [0, 1], xticks: 4, yticks: 4, xlabel: "z (logit)", ylabel: "p = σ(z)", pad: { l: 40, r: 10, t: 10, b: 34 } });
+  var plotA = api.plot(viewA, { xr: [-8, 8], yr: [0, 1], xticks: 4, yticks: 4, xlabel: "z (logit)", ylabel: "p = σ(z) · probabilidad", pad: { l: 40, r: 10, t: 10, b: 34 } });
   var viewB = api.view(cB, { aspect: 1.35, minH: 220, maxH: 320, label: "Pérdida binary crossentropy según el logit, para etiqueta 1 y para etiqueta 0" });
   var plotB = api.plot(viewB, { xr: [-8, 8], yr: [0, 6], xticks: 4, yticks: 3, xlabel: "z (logit)", ylabel: "pérdida", pad: { l: 40, r: 10, t: 10, b: 34 } });
   var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "logit z (lo que da Dense(1) antes de la sigmoide)", min: -8, max: 8, step: 0.1, value: st.z, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { st.z = v; update(); } });
-  ui.segmented({ label: "Etiqueta real y", value: 1, options: [[1, "y = 1 (la terminó)"], [0, "y = 0 (la abandonó)"]], onChange: function (v) { st.y = v; update(); } });
-  ui.slider({ label: "Umbral de decisión", min: 0.1, max: 0.9, step: 0.05, value: st.thr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { st.thr = v; update(); } });
+  ui.slider({ label: "1 · Logit z (lo que sale de Dense(1) antes de la sigmoide)", min: -8, max: 8, step: 0.1, value: st.z, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { st.z = v; update(); } });
+  ui.segmented({ label: "2 · Respuesta real y", value: 1, options: [[1, "y = 1 (la terminó)"], [0, "y = 0 (la abandonó)"]], onChange: function (v) { st.y = v; update(); } });
+  ui.slider({ label: "3 · Umbral de decisión (por encima: «la termina»)", min: 0.1, max: 0.9, step: 0.05, value: st.thr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { st.thr = v; update(); } });
 
   function sig(z) { return 1 / (1 + Math.exp(-z)); }
   function bce(z, y) { var p = Math.min(1 - 1e-12, Math.max(1e-12, sig(z))); return -(y * Math.log(p) + (1 - y) * Math.log(1 - p)); }
@@ -56,11 +56,11 @@ Lab.register("curso2/c2m2-sigmoide-bce", function (root, api) {
   function update() {
     viewA.redraw(); viewB.redraw();
     var p = sig(st.z), cls = p > st.thr ? 1 : 0, L = bce(st.z, st.y), ok = cls === st.y;
-    var term = st.y ? "1·ln(" + p.toFixed(4) + ") + 0·ln(" + (1 - p).toFixed(4) + ")" : "0·ln(" + p.toFixed(4) + ") + 1·ln(" + (1 - p).toFixed(4) + ")";
-    out.set("p = σ(" + st.z.toFixed(1) + ") = 1 / (1 + e<sup>−" + st.z.toFixed(1) + "</sup>) = <b>" + p.toFixed(4) + "</b> → predice <b>" + (cls ? "«la termina»" : "«la abandona»") + "</b> (clase " + cls + ", umbral " + st.thr.toFixed(2) + ") · " + (ok ? "<span class='good'>acierta</span>" : "<span class='bad'>falla</span>") +
-      "<br>pérdida = −[y·ln p + (1−y)·ln(1−p)] = −[" + term + "] = <b>" + L.toFixed(4) + "</b>" +
-      "<br>gradiente respecto al logit: p − y = " + p.toFixed(4) + " − " + st.y + " = <b>" + (p - st.y).toFixed(4) + "</b>" +
-      (L > 3 ? "<br><span class='bad'>Muy seguro y muy equivocado: la pérdida se dispara. Es lo que más castiga la BCE.</span>" : ""));
+    out.set("La sigmoide convierte z = " + st.z.toFixed(1) + " en <b>p = " + p.toFixed(4) + "</b>: la red da un <b>" + (100 * p).toFixed(1) + " %</b> de que termine la peli. " +
+      "Con umbral " + st.thr.toFixed(2) + " predice <b>" + (cls ? "«la termina»" : "«la abandona»") + "</b> " + (ok ? "<span class='good'>✓ acierta</span>" : "<span class='bad'>✗ falla</span>") + "." +
+      "<br>Pérdida (binary crossentropy): como y = " + st.y + ", solo cuenta " + (st.y ? "−ln(p) = −ln(" + p.toFixed(4) + ")" : "−ln(1 − p) = −ln(" + (1 - p).toFixed(4) + ")") + " = <b>" + L.toFixed(4) + "</b>." +
+      " Señal para corregir el logit: p − y = <b>" + (p - st.y).toFixed(4) + "</b>." +
+      (L > 3 ? "<br><span class='bad'>⚠ Muy segura y muy equivocada: la pérdida se dispara. Es lo que más castiga esta pérdida.</span>" : L < 0.01 ? "<br><span class='good'>✓ Segura y acertada: pérdida casi 0, casi nada que corregir.</span>" : ""));
   }
   viewA.draw(drawA); viewB.draw(drawB); update();
 });

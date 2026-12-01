@@ -156,6 +156,7 @@ Lab.register("curso5/c5m2-grad-capas", function (root, api) {
   })();
   /* ===== fin del motor ===== */
 
+  function pot(e) { var m = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" }; return "10" + String(e).split("").map(function (c) { return m[c]; }).join(""); }
   var S = { depth: 8, act: "sigmoid", init: "default", lrExp: -0.3, seed: 1, run: false };
   var data = Eng.makeData("moons", 100, 300, 0.15, 3), net, hist, first;
   var INIT = { small: "Pequeños N(0; 0,05)", default: "Por defecto de nn.Linear", xavier: "Xavier (uniforme)", he: "He (normal)", big: "Grandes N(0; 1)" };
@@ -168,21 +169,19 @@ Lab.register("curso5/c5m2-grad-capas", function (root, api) {
     update();
   }
 
-  var vB = api.view(root, { aspect: 2.0, minH: 230, maxH: 330, label: "Norma del gradiente de cada capa, en escala logarítmica" });
-  var po = { xr: [0.5, 9.5], yr: [-9, 1], xticks: 1, yticks: 5, xlabel: "capa (1 = junto a la entrada · la última = salida)", pad: { l: 50, r: 10, t: 12, b: 38 }, xfmt: function () { return ""; }, yfmt: function (v) { return "1e" + Math.round(v); } };
-  var pB = api.plot(vB, po);
-  var vL = api.view(root, { aspect: 3.4, minH: 120, maxH: 170, label: "Pérdida de entrenamiento" });
-  var pL = api.plot(vL, { xr: [0, 600], yr: [0, 0.8], xticks: 4, yticks: 2, xlabel: "pasos", pad: { l: 50, r: 10, t: 10, b: 32 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return v.toFixed(1); } });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.select({ label: "Activación de las capas ocultas", value: S.act, options: [["sigmoid", "Sigmoide"], ["tanh", "tanh"], ["relu", "ReLU"]], onChange: function (v) { S.act = v; build(); } });
-  ui.select({ label: "Inicialización de los pesos", value: S.init, options: Object.keys(INIT).map(function (k) { return [k, INIT[k]]; }), onChange: function (v) { S.init = v; build(); } });
-  ui.slider({ label: "Capas ocultas", min: 2, max: 8, step: 1, value: S.depth, onInput: function (v) { S.depth = v; build(); } });
-  ui.slider({ label: "Learning rate (SGD, escala log)", min: -2, max: 0, step: 0.05, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toFixed(2); }, onInput: function (v) { S.lrExp = v; net.cfg.lr = Math.pow(10, v); update(); } });
+  ui.select({ label: "1 · Activación de las capas ocultas", value: S.act, options: [["sigmoid", "Sigmoide"], ["tanh", "tanh"], ["relu", "ReLU"]], onChange: function (v) { S.act = v; build(); } });
+  ui.select({ label: "2 · Pesos de partida (inicialización)", value: S.init, options: Object.keys(INIT).map(function (k) { return [k, INIT[k]]; }), onChange: function (v) { S.init = v; build(); } });
+  ui.slider({ label: "3 · Capas ocultas", min: 2, max: 8, step: 1, value: S.depth, onInput: function (v) { S.depth = v; build(); } });
+  ui.slider({ label: "4 · Tamaño del paso (learning rate)", min: -2, max: 0, step: 0.05, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toFixed(2); }, onInput: function (v) { S.lrExp = v; net.cfg.lr = Math.pow(10, v); update(); } });
   var btn = ui.button("▶ Entrenar", function () { if (S.run) { stop(); return; } if (api.reduceMotion) { for (var i = 0; i < 600; i++) one(); update(); return; } S.run = true; btn.textContent = "❚❚ Pausa"; loop.start(); }, "primary");
   ui.button("Dar 100 pasos", function () { stop(); for (var i = 0; i < 100; i++) one(); update(); });
   ui.button("Reiniciar (otros pesos)", function () { S.seed++; build(); });
-  api.legend(root, [[C0.cobalto, "tamaño razonable"], [C0.terracota, "menos del 1 % del de la última capa"], [C0.marker, "explota (> 100)"]]);
+  var vB = api.view(root, { aspect: 2.0, minH: 230, maxH: 330, label: "Norma del gradiente de cada capa, en escala logarítmica" });
+  var po = { xr: [0.5, 9.5], yr: [-9, 1], xticks: 1, yticks: 5, xlabel: "capa (1 = junto a la entrada → la última = salida)", ylabel: "tamaño del gradiente", pad: { l: 56, r: 10, t: 12, b: 38 }, xfmt: function () { return ""; }, yfmt: function (v) { return pot(Math.round(v)); } };
+  var pB = api.plot(vB, po);
+  var vL = api.view(root, { aspect: 3.4, minH: 120, maxH: 170, label: "Pérdida de entrenamiento" });
+  var pL = api.plot(vL, { xr: [0, 600], yr: [0, 0.8], xticks: 4, yticks: 2, xlabel: "pasos de entrenamiento", ylabel: "pérdida", pad: { l: 56, r: 10, t: 10, b: 32 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return v.toFixed(1); } });
   var loop = api.loop(function () { for (var i = 0; i < 6; i++) one(); update(); if (net.t >= 6000) { stop(); return false; } }, { fps: 30 });
   function stop() { S.run = false; if (loop) loop.stop(); btn.textContent = "▶ Entrenar"; }
   function one() { if (net.broken) return; net.step(); if (net.t % 4 === 1 || net.t < 30) hist.push([net.t, net.loss]); }
@@ -192,14 +191,14 @@ Lab.register("curso5/c5m2-grad-capas", function (root, api) {
     pB.axes(ctx); ctx.save(); pB.clip(ctx);
     var last = g[n - 1], bw = Math.max(5, Math.min(30, pB.box.w / n * 0.6)), y0 = pB.y(-9), i;
     for (i = 0; i < n; i++) {
-      var lv = Math.log10(Math.max(g[i], 1e-30)), col = g[i] < last * 0.01 ? C.terracota : (g[i] > 100 ? C.marker : C.cobalto);
+      var lv = Math.log10(Math.max(g[i], 1e-30)), col = g[i] < last * 0.01 ? C.terracota : (g[i] > 100 ? "#E5484D" : C.cobalto);
       var y1 = pB.y(Math.max(-9, Math.min(1, lv)));
       D.rect(ctx, pB.x(i + 1) - bw / 2, y1, bw, y0 - y1, col, C.ink, 1);
       if (first && net.t > 1) { var lf = Math.log10(Math.max(first[i], 1e-30)); D.circle(ctx, pB.x(i + 1), pB.y(Math.max(-9, Math.min(1, lf))), 4, null, C.ink, 1.6); }
     }
     ctx.restore();
     for (i = 1; i <= n; i++) D.text(ctx, String(i), pB.x(i), pB.box.y + pB.box.h + 14, { size: 11, mono: true, align: "center", color: C.muted });
-    D.text(ctx, "círculo hueco = paso 1", pB.box.x + pB.box.w - 4, pB.box.y + 12, { size: 10.5, align: "right", color: C.muted });
+    D.text(ctx, "○ = antes de entrenar (paso 1)", pB.box.x + pB.box.w - 4, pB.box.y + 12, { size: 11, align: "right", color: C.muted });
   }
   build();
   vB.draw(drawB);
@@ -209,19 +208,28 @@ Lab.register("curso5/c5m2-grad-capas", function (root, api) {
     D.line(ctx, pL.x(0), pL.y(Math.LN2), pL.x(xm), pL.y(Math.LN2), C.muted, 1, [4, 4]);
     D.path(ctx, hist.map(function (q) { return [pL.x(q[0]), pL.y(Math.min(q[1], 0.8))]; }), C.cobalto, 2.4);
     ctx.restore();
-    D.text(ctx, "0,693 = tirar una moneda", pL.box.x + pL.box.w - 4, pL.y(Math.LN2) - 4, { size: 10.5, align: "right", color: C.muted });
+    D.text(ctx, "0,693 = no aprende nada (como tirar una moneda)", pL.box.x + pL.box.w - 4, pL.y(Math.LN2) + 14, { size: 11, align: "right", color: C.muted });
   }
   vL.draw(drawL);
 
-  function sci(v) { if (!isFinite(v)) return "—"; var e = v.toExponential(1).split("e"); return e[0] + "·10<sup>" + String(parseInt(e[1], 10)).replace("-", "−") + "</sup>"; }
+  function sci(v) { if (!isFinite(v)) return "—"; var e = v.toExponential(1).split("e"); return e[0].replace(".", ",") + "·10<sup>" + String(parseInt(e[1], 10)).replace("-", "−") + "</sup>"; }
+  function veces(r) { if (!isFinite(r) || r <= 0) return "—"; if (r < 10) return r.toFixed(1).replace(".", ","); if (r < 1e4) return Math.round(r).toLocaleString("es-ES"); if (r < 1e6) return "unas " + Math.round(r / 1e3).toLocaleString("es-ES") + " mil"; return "unos " + Math.round(r / 1e6).toLocaleString("es-ES") + " millones de"; }
   function update() {
-    var g = net.gn, n = g.length, ratio = g[0] / g[n - 1], loss = hist.length ? hist[hist.length - 1][1] : NaN, v;
-    if (net.broken) v = "<span class='bad'>Los pesos se han vuelto infinitos (NaN): el gradiente explotó. Baja el learning rate o usa otra inicialización.</span>";
-    else if (net.t < 2) v = "Pulsa «Entrenar». Los círculos huecos y las barras coinciden porque todavía no se ha entrenado.";
-    else if (loss > 0.69 && net.t > 300) v = "<span class='bad'>La pérdida sigue en 0,693: la red no aprende nada (gradientes casi nulos en las primeras capas).</span>";
-    else if (loss < 0.3) v = "<span class='good'>La red está aprendiendo: pérdida " + loss.toFixed(3) + ".</span>";
+    var g = net.gn, n = g.length, ratio = g[0] / g[n - 1], loss = hist.length ? hist[hist.length - 1][1] : NaN, v, s;
+    if (net.t < 2) s = "Red de <b>" + S.depth + "</b> capas sin entrenar. Pulsa <b>▶ Entrenar</b>. ";
+    else s = "Paso <b>" + net.t + "</b> · pérdida <b>" + (isFinite(loss) ? loss.toFixed(3).replace(".", ",") : "—") + "</b>. ";
+    var r = 1 / ratio;
+    if (isFinite(r) && r > 1.5) s += "El gradiente que llega a la <b>capa 1</b> (" + sci(g[0]) + ") es <b>" + veces(r) + " veces más pequeño</b> que el de la última capa (" + sci(g[n - 1]) + ").";
+    else if (isFinite(r) && r < 0.67) s += "El gradiente de la <b>capa 1</b> (" + sci(g[0]) + ") es <b>" + veces(1 / r) + " veces más grande</b> que el de la última (" + sci(g[n - 1]) + ").";
+    else s += "La capa 1 (" + sci(g[0]) + ") y la última (" + sci(g[n - 1]) + ") reciben gradientes <b>de tamaño parecido</b>.";
+    var r0 = first[n - 1] / first[0];
+    if (net.t > 1 && isFinite(r0) && r0 > 1.5) s += " Antes de entrenar (círculos ○) era <b>" + veces(r0) + " veces más pequeño</b>.";
+    if (net.broken) v = "<span class='bad'>⚠ Los pesos se han vuelto infinitos: el gradiente <b>explotó</b>. Baja el tamaño del paso o elige otros pesos de partida.</span>";
+    else if (net.t < 2) v = "";
+    else if (loss > 0.69 && net.t > 300) v = "<span class='bad'>⚠ La pérdida sigue en 0,693: las primeras capas casi no reciben señal, así que no cambian y la red no aprende (gradiente que <b>se desvanece</b>).</span>";
+    else if (loss < 0.3) v = "<span class='good'>✓ La señal llega a todas las capas y la red aprende: la pérdida baja de 0,693.</span>";
     else v = "Entrenando…";
-    out.set("Paso <b>" + net.t + "</b> · pérdida = <b>" + (isFinite(loss) ? loss.toFixed(3) : "—") + "</b><br>Gradiente de la capa 1: <b>" + sci(g[0]) + "</b> · de la última: <b>" + sci(g[n - 1]) + "</b> · cociente capa 1 / última = <b>" + sci(ratio) + "</b><br>En el paso 1 (círculos huecos) el cociente era <b>" + sci(first[0] / first[n - 1]) + "</b><br>" + v);
+    out.set(s + (v ? "<br>" + v : ""));
     vB.redraw(); vL.redraw();
   }
   update();

@@ -11,18 +11,21 @@ Lab.register("curso4/c4m1-pendiente", function (root, api) {
     sig: { name: "sigmoide(x)", f: M.sigmoid, d: function (x) { var s = M.sigmoid(x); return s * (1 - s); }, yr: [-0.1, 1.1], dr: [-0.05, 0.4], sym: "σ(x)(1−σ(x))" }
   };
   var st = { fn: "x2", x0: 1.5, le: 0 };
-  var v1 = api.view(root, { aspect: 2.1, minH: 190, maxH: 270, label: "Curva f(x) con la recta secante y la tangente" });
-  var v2 = api.view(root, { aspect: 4.2, minH: 110, maxH: 150, label: "Curva de la derivada f'(x)" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root), sh;
+  ui.button("1 · h grande", function () { sh.set(0.3); });
+  ui.button("2 · Acercar h → 0", function () { sh.set(-4); }, "primary");
   ui.select({ label: "Función f(x)", value: "x2", options: Object.keys(F).map(function (k) { return [k, F[k].name]; }), onChange: function (v) { st.fn = v; update(); } });
-  var sx = ui.slider({ label: "Punto x", min: -3, max: 3, step: 0.1, value: st.x0, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { st.x0 = v; update(); } });
-  var sh = ui.slider({ label: "Salto h (en escala logarítmica)", min: -4, max: 0.4, step: 0.05, value: st.le, fmt: function (v) { var h = Math.pow(10, v); return h >= 0.1 ? h.toFixed(2) : h.toExponential(1); }, onInput: function (v) { st.le = v; update(); } });
-  ui.button("Acercar h → 0", function () { sh.set(-4); }, "primary");
-  ui.button("h grande", function () { sh.set(0.3); });
+  var sx = ui.slider({ label: "3 · Punto x (dónde mides la pendiente)", min: -3, max: 3, step: 0.1, value: st.x0, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { st.x0 = v; update(); } });
+  sh = ui.slider({ label: "Salto h (en escala logarítmica)", min: -4, max: 0.4, step: 0.05, value: st.le, fmt: function (v) { return fh(Math.pow(10, v)); }, onInput: function (v) { st.le = v; update(); } });
+  var out = api.readout(root);
+  var v1 = api.view(root, { aspect: 2.1, minH: 200, maxH: 270, label: "Curva f(x) con la recta secante y la tangente" });
+  var v2 = api.view(root, { aspect: 4.2, minH: 120, maxH: 150, label: "Curva de la derivada f'(x)" });
+  function fh(hv) { return (hv >= 0.1 ? hv.toFixed(2) : hv.toPrecision(2)).replace(".", ","); }
+  function n4(v) { return v.toFixed(4).replace(".", ",").replace("-", "−"); }
   var p1, p2;
   function h() { return Math.pow(10, st.le); }
   v1.draw(function (ctx, w, hh, C) {
-    var f = F[st.fn], x0 = st.x0, hv = h(), y0 = f.f(x0), y1 = f.f(x0 + hv), p = p1 = api.plot(v1, { xr: [-3.2, 3.6], yr: f.yr, xticks: 6, yticks: 4, pad: { l: 40, r: 10, t: 12, b: 22 }, xfmt: function (t) { return t.toFixed(1); } });
+    var f = F[st.fn], x0 = st.x0, hv = h(), y0 = f.f(x0), y1 = f.f(x0 + hv), p = p1 = api.plot(v1, { xr: [-3.2, 3.6], yr: f.yr, xticks: 6, yticks: 4, pad: { l: 40, r: 10, t: 12, b: 22 }, xfmt: function (t) { return t.toFixed(1).replace(".", ","); }, yfmt: function (t) { return String(+t.toFixed(1)).replace(".", ","); } });
     p.axes(ctx); ctx.save(); p.clip(ctx);
     var pts = M.linspace(-3.2, 3.6, 160).map(function (x) { return [p.x(x), p.y(f.f(x))]; }); D.path(ctx, pts, C.ink, 2.2);
     var m = (y1 - y0) / hv, md = f.d(x0), xa = -3.2, xb = 3.6;
@@ -38,12 +41,12 @@ Lab.register("curso4/c4m1-pendiente", function (root, api) {
       ctx.fillRect(al === "right" ? x - tw - 4 : x - 3, y - o.size - 1, tw + 8, o.size + 6); ctx.restore();
       o.align = al; D.text(ctx, txt, x, y, o);
     }
-    tag("f(x) = " + f.name, p.box.x + 6, p.box.y + 14, "left", { size: 11.5, weight: 700, mono: true });
+    tag("f(x) = " + f.name, p.box.x + 6, p.box.y + 14, "left", { size: 12, weight: 700, mono: true });
     tag("secante", p.box.x + p.box.w - 6, p.box.y + 14, "right", { size: 11, color: C.terracotaInk, weight: 600 });
     tag("tangente", p.box.x + p.box.w - 6, p.box.y + 30, "right", { size: 11, color: C.olivaInk, weight: 600 });
   });
   v2.draw(function (ctx, w, hh, C) {
-    var f = F[st.fn], p = p2 = api.plot(v2, { xr: [-3.2, 3.6], yr: f.dr, xticks: 6, yticks: 2, pad: { l: 40, r: 10, t: 10, b: 22 }, xfmt: function (t) { return t.toFixed(1); } });
+    var f = F[st.fn], p = p2 = api.plot(v2, { xr: [-3.2, 3.6], yr: f.dr, xticks: 6, yticks: 2, pad: { l: 40, r: 10, t: 10, b: 22 }, xfmt: function (t) { return t.toFixed(1).replace(".", ","); }, yfmt: function (t) { return String(+t.toFixed(2)).replace(".", ","); } });
     p.axes(ctx); ctx.save(); p.clip(ctx);
     D.path(ctx, M.linspace(-3.2, 3.6, 160).map(function (x) { return [p.x(x), p.y(f.d(x))]; }), C.olivaInk, 2);
     ctx.restore();
@@ -54,11 +57,12 @@ Lab.register("curso4/c4m1-pendiente", function (root, api) {
     D.text(ctx, "f'(x) = " + f.sym, p.box.x + 6, p.box.y + 13, { size: 11, weight: 700, mono: true, color: C.olivaInk });
   });
   function update() {
-    var f = F[st.fn], x0 = st.x0, hv = h(), m = (f.f(x0 + hv) - f.f(x0)) / hv, md = f.d(x0);
-    var s = "<b>f(x)</b> = " + f.name + " en x = " + x0.toFixed(1) + ": f(x) = <b>" + f.f(x0).toFixed(4) + "</b> · f(x+h) = " + f.f(x0 + hv).toFixed(4) +
-      "<br>Pendiente de la secante (f(x+h) − f(x)) / h = <b>" + m.toFixed(4) + "</b> (naranja) · derivada exacta f'(x) = <b>" + md.toFixed(4) + "</b> (verde)" +
-      "<br>Diferencia: " + Math.abs(m - md).toExponential(2);
-    if (st.fn === "x2") s += "<br>Si x son las estrellas que se equivoca la predicción de una nota, f(x) = x² es el castigo: la derivada dice cuánto sube el castigo por cada estrella más de error.";
+    var f = F[st.fn], x0 = st.x0, hv = h(), m = (f.f(x0 + hv) - f.f(x0)) / hv, md = f.d(x0), dif = Math.abs(m - md);
+    var xs = x0.toFixed(1).replace(".", ",").replace("-", "−"), x1 = (x0 + hv);
+    var s = "En x = <b>" + xs + "</b>, con un salto h = <b>" + fh(hv) + "</b>, la <b>secante</b> (naranja) une el punto azul con el naranja, h más a la derecha: pendiente (f(x+h) − f(x)) / h = (" + n4(f.f(x1)) + " − " + n4(f.f(x0)) + ") / " + fh(hv) + " = <b>" + n4(m) + "</b>." +
+      "<br>La <b>tangente</b> (verde) toca la curva solo en x; su pendiente es la derivada exacta, f'(" + xs + ") = " + f.sym + " = <b>" + n4(md) + "</b>." +
+      "<br>" + (dif > 0.01 ? "<span class='bad'>⚠ Se diferencian en " + dif.toFixed(2).replace(".", ",") + ": con un salto tan grande, la secante aún no se parece a la tangente.</span>"
+                           : "<span class='good'>✓ Se diferencian en solo " + dif.toPrecision(2).replace(".", ",") + ": con un salto diminuto, la secante y la tangente casi coinciden.</span>");
     if (st.fn === "relu" && Math.abs(x0) < 0.05) s += "<br><span class='bad'>En x = 0 ReLU tiene una esquina: la secante da 1 (h &gt; 0) pero la derivada «exacta» no existe. PyTorch usa por convención 0.</span>";
     out.set(s); v1.redraw(); v2.redraw();
   }

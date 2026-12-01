@@ -14,12 +14,12 @@ Lab.register("curso2/c2m2-playground", function (root, api) {
   var plot2 = api.plot(view2, { xr: [0, 100], yr: [0, 1], xticks: 4, yticks: 4, xlabel: "época (epoch)", ylabel: "loss", xfmt: function (v) { return Math.round(v); }, pad: { l: 50, r: 8, t: 8, b: 36 } });
   var ui = api.controls(root), out = api.readout(root);
 
-  ui.select({ label: "Datos", value: st.ds, options: [["moons", "Dos lunas"], ["circles", "Círculos"], ["spiral", "Espiral"], ["xor", "XOR (cuadrantes)"]], onChange: function (v) { st.ds = v; rebuild(true); } });
+  ui.select({ label: "Datos (forma de las películas en el plano)", value: st.ds, options: [["moons", "Dos lunas"], ["circles", "Círculos"], ["spiral", "Espiral"], ["xor", "XOR (cuadrantes)"]], onChange: function (v) { st.ds = v; rebuild(true); } });
   ui.segmented({ label: "Capas ocultas", value: 2, options: [[1, "1"], [2, "2"], [3, "3"]], onChange: function (v) { st.nh = v; rebuild(false); } });
   ui.slider({ label: "Neuronas por capa oculta", min: 2, max: 16, step: 1, value: st.units, onInput: function (v) { st.units = v; rebuild(false); } });
   ui.select({ label: "Activación oculta", value: st.act, options: [["relu", "relu"], ["tanh", "tanh"], ["sigmoid", "sigmoid"]], onChange: function (v) { st.act = v; rebuild(false); } });
-  ui.slider({ label: "learning_rate (Adam)", min: 0, max: LRS.length - 1, step: 1, value: st.lri, fmt: function (v) { return LRS[v]; }, onInput: function (v) { st.lri = v; update(); } });
-  ui.select({ label: "batch_size", value: st.batch, options: [[8, "8"], [16, "16"], [32, "32"], [64, "64"]], onChange: function (v) { st.batch = +v; update(); } });
+  ui.slider({ label: "learning_rate · tamaño del paso (Adam)", min: 0, max: LRS.length - 1, step: 1, value: st.lri, fmt: function (v) { return LRS[v]; }, onInput: function (v) { st.lri = v; update(); } });
+  ui.select({ label: "batch_size · películas por lote", value: st.batch, options: [[8, "8"], [16, "16"], [32, "32"], [64, "64"]], onChange: function (v) { st.batch = +v; update(); } });
   ui.slider({ label: "Ruido de los datos", min: 0.02, max: 0.35, step: 0.01, value: st.noise, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { st.noise = v; rebuild(true); } });
   var bGo = ui.button("▶ Entrenar", function () { toggle(); }, "primary");
   ui.button("+1 época", function () { stopLoop(); oneEpoch(); update(); });
@@ -97,17 +97,18 @@ Lab.register("curso2/c2m2-playground", function (root, api) {
     for (var l = 0; l < sz.length - 1; l++) parts.push("(" + sz[l] + "·" + sz[l + 1] + "+" + sz[l + 1] + ")");
     var code = "Sequential([" + (sz.length > 2 ? sz.slice(1, -1).map(function (u) { return "Dense(" + u + ",'" + st.act + "')"; }).join(", ") + ", " : "") + "Dense(1,'sigmoid')]) · Adam(" + lr + ") · batch " + st.batch;
     var steps = Math.ceil(train.X.length / st.batch);
-    var line = epoch ? "época <b>" + epoch + "</b> · loss <b>" + hist.loss[i].toFixed(3) + "</b> · val_loss <b>" + hist.vloss[i].toFixed(3) +
-      "</b> · accuracy <b>" + (100 * hist.acc[i]).toFixed(0) + " %</b> · val_accuracy <b>" + (100 * hist.vacc[i]).toFixed(0) + " %</b>" :
-      "época <b>0</b> · todavía sin entrenar (pesos aleatorios): pulsa «Entrenar»";
+    var line = epoch ? "Época <b>" + epoch + "</b>. Con las películas de entrenamiento: pérdida (<code>loss</code>) <b>" + hist.loss[i].toFixed(3) + "</b> y acierto <b>" + (100 * hist.acc[i]).toFixed(0) + " %</b>. " +
+      "Con las de validación, que no usa para aprender: <code>val_loss</code> <b>" + hist.vloss[i].toFixed(3) + "</b> y acierto <b>" + (100 * hist.vacc[i]).toFixed(0) + " %</b>." :
+      "Época <b>0</b>: la red aún tiene pesos al azar, así que el fondo no significa nada. Pulsa «▶ Entrenar».";
     var verdict = "";
     if (epoch > 40) {
       var gap = hist.vloss[i] - hist.loss[i];
-      if (hist.acc[i] < 0.8) verdict = "<br><span class='bad'>Aún no aprende bien: prueba más neuronas, más épocas o otra activación.</span>";
-      else if (gap > Math.max(0.06, 2 * hist.loss[i])) verdict = "<br><span class='bad'>val_loss muy por encima de loss: empieza el sobreajuste.</span>";
-      else verdict = "<br><span class='good'>loss y val_loss bajas y parecidas: la red generaliza.</span>";
+      if (lr >= 0.1 && hist.loss[i] > 0.15) verdict = "<br><span class='bad'>⚠ El paso es enorme: las curvas dan saltos y la red se atasca en una frontera mala.</span>";
+      else if (hist.acc[i] < 0.9 || hist.loss[i] > 0.3) verdict = "<br><span class='bad'>⚠ Aún no aprende bien (le falta capacidad o épocas): prueba más neuronas, más épocas u otra activación.</span>";
+      else if (gap > Math.max(0.06, 2 * hist.loss[i])) verdict = "<br><span class='bad'>⚠ <code>val_loss</code> está muy por encima de <code>loss</code>: acierta mejor con lo que ha visto que con lo nuevo. Empieza a memorizar (sobreajuste).</span>";
+      else verdict = "<br><span class='good'>✓ <code>loss</code> y <code>val_loss</code> bajas y parecidas: la red generaliza.</span>";
     }
-    out.set(line + "<br>" + parts.join(" + ") + " = <b>" + net.nParams() + "</b> parámetros · " + steps + " pasos por época<br><span style='opacity:.8'>" + code + "</span>" + verdict);
+    out.set(line + verdict + "<br><small>Red: " + parts.join(" + ") + " = " + net.nParams() + " parámetros · " + steps + " pasos por época · " + code + "</small>");
   }
   rebuild(true);
   view.draw(drawA); view2.draw(drawB);

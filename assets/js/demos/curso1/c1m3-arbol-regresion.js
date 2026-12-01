@@ -35,15 +35,15 @@ Lab.register("curso1/c1m3-arbol-regresion", function (root, api) {
   function leaves(nd, cap) { return (nd.left && nd.depth < cap) ? leaves(nd.left, cap) + leaves(nd.right, cap) : 1; }
   function cuts(nd, cap, arr) { if (nd.left && nd.depth < cap) { arr.push(nd.t); cuts(nd.left, cap, arr); cuts(nd.right, cap, arr); } return arr; }
 
-  var view = api.view(root, { aspect: 1.8, minH: 250, label: "Tensión de las escenas de una película según el minuto, y predicción escalonada de un árbol de regresión" });
-  var plot = api.plot(view, { xr: [0, 10], yr: [-1, 9], xticks: 5, yticks: 5, grid: false, xlabel: "minuto de la película", ylabel: "nivel de tensión de la escena", pad: { l: 40, r: 10, t: 10, b: 36 }, xfmt: function (v) { return v * 10; }, yfmt: function (v) { return ""; } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Profundidad máxima (max_depth)", min: 1, max: MAXD, step: 1, value: depth, onInput: function (v) { depth = v; update(); } });
-  ui.slider({ label: "Mínimo de datos por hoja (min_samples_leaf)", min: 1, max: 10, step: 1, value: minLeaf, onInput: function (v) { minLeaf = v; gen(); update(); } });
-  ui.slider({ label: "Ruido de los datos", min: 0.2, max: 1.6, step: 0.2, value: noise, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { noise = v; gen(); update(); } });
-  ui.toggle({ label: "Comparar con una recta (regresión lineal)", value: false, onChange: function (v) { showLine = v; update(); } });
-  ui.button("Generar otros datos", function () { seed += 3; gen(); update(); });
-  api.legend(root, [[api.colors().cobalto, "escenas medidas (entrenamiento)"], [api.colors().terracota, "predicción del árbol"], [api.colors().muted, "tensión real (desconocida)"]]);
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Profundidad máxima (preguntas seguidas)", min: 1, max: MAXD, step: 1, value: depth, onInput: function (v) { depth = v; update(); } });
+  ui.slider({ label: "2 · Mínimo de escenas por escalón", min: 1, max: 10, step: 1, value: minLeaf, onInput: function (v) { minLeaf = v; gen(); update(); } });
+  ui.slider({ label: "Ruido de las escenas", min: 0.2, max: 1.6, step: 0.2, value: noise, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { noise = v; gen(); update(); } });
+  ui.toggle({ label: "3 · Comparar con una recta", value: false, onChange: function (v) { showLine = v; update(); } });
+  ui.button("Generar otras escenas", function () { seed += 3; gen(); update(); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.8, minH: 250, label: "Tensión de las escenas de una película según el minuto, y predicción en escalera de un árbol de regresión" });
+  var plot = api.plot(view, { xr: [0, 10], yr: [-1, 9], xticks: 5, yticks: 5, grid: false, xlabel: "minuto de la película →", ylabel: "tensión de la escena →", pad: { l: 30, r: 10, t: 10, b: 36 }, xfmt: function (v) { return v * 10; }, yfmt: function (v) { return ""; } });
 
   function draw(ctx, w, h, C) {
     plot.axes(ctx); ctx.save(); plot.clip(ctx);
@@ -59,14 +59,16 @@ Lab.register("curso1/c1m3-arbol-regresion", function (root, api) {
   }
   function update() {
     view.redraw();
+    var c2 = function (v) { return v.toFixed(2).replace(".", ","); };
     var e = errs[depth - 1], linTe = M.mean(test.map(function (p) { var q = lin.b + lin.m * p[0] - p[1]; return q * q; }));
-    var bd = 1; errs.forEach(function (q) { if (q[2] < errs[bd - 1][2]) bd = q[0]; });
     var s2 = noise * noise;
-    var verdict = e[1] > 1.6 * s2 ? "<span class='bad'>Infraajuste: el error de train es mucho mayor que el ruido; faltan escalones para seguir la forma.</span>"
-      : (e[1] < 0.5 * s2 && e[2] > 1.8 * e[1] ? "<span class='bad'>Sobreajuste: el error de train es menor que el propio ruido de los datos (ha memorizado ruido) y el de test es mucho mayor.</span>"
-      : "<span class='good'>Buen equilibrio: el error de train ronda el ruido y el de test no se dispara.</span>");
-    out.set("max_depth = <b>" + depth + "</b> · hojas (escalones) = <b>" + leaves(tree, depth) + "</b> · error cuadrático medio: train = <b>" + e[1].toFixed(2) + "</b>, test = <b>" + e[2].toFixed(2) + "</b>" +
-      (showLine ? "<br>Recta: error de test = <b>" + linTe.toFixed(2) + "</b>" : "") + "<br>Ruido de los datos (σ²) = <b>" + (noise * noise).toFixed(2) + "</b> · profundidad con menor error de test: <b>" + bd + "</b><br>" + verdict);
+    var verdict = e[1] > 1.6 * s2 ? "<span class='bad'>⚠ Se queda corto: hay pocos escalones y no siguen la forma de la curva (falla incluso con las escenas que ya conoce).</span>"
+      : (e[1] < 0.5 * s2 && e[2] > 1.8 * e[1] ? "<span class='bad'>⚠ Memoriza: los escalones persiguen cada escena suelta. Con las escenas que ya conoce casi no falla, pero con escenas nuevas falla mucho más.</span>"
+      : "<span class='good'>✓ Buen equilibrio: la escalera sigue la forma de la curva sin perseguir cada punto.</span>");
+    out.set("El árbol hace <b>" + leaves(tree, depth) + "</b> escalones (hojas); cada uno predice la <b>media</b> de la tensión de sus escenas.<br>" +
+      "Error (cuadrático medio) con las 60 escenas que ya conoce: <b>" + c2(e[1]) + "</b> · con 150 escenas nuevas: <b>" + c2(e[2]) + "</b>" +
+      (showLine ? "<br>La recta, con esas escenas nuevas: <b>" + c2(linTe) + "</b>" + (linTe > e[2] ? " → <b>peor que el árbol</b>: una recta no puede subir y bajar." : "") : "") +
+      "<br><small>Ni el modelo perfecto bajaría de <b>" + c2(s2) + "</b> con escenas nuevas: es el ruido propio de los datos.</small><br>" + verdict);
   }
   gen(); view.draw(draw); update();
 });

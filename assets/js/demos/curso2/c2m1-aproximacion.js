@@ -25,12 +25,10 @@ Lab.register("curso2/c2m1-aproximacion", function (root, api) {
   var v1 = api.view(root, { aspect: 2.2, minH: 220, maxH: 360, label: "Curva de audiencia de una serie y su aproximación hecha con neuronas ReLU" });
   var p1 = api.plot(v1, { xr: [X0, X1], yr: [-2.6, 2.6], xticks: 6, yticks: 4, xlabel: "x · tiempo", ylabel: "y · audiencia", pad: { l: 46, r: 12, t: 12, b: 34 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return +v.toFixed(2); } });
   var v2 = api.view(root, { aspect: 3.6, minH: 150, maxH: 240, label: "Aporte de cada neurona ReLU a la curva final" });
-  var p2 = api.plot(v2, { xr: [X0, X1], yr: [-5, 5], xticks: 6, yticks: 4, xlabel: "x · tiempo", ylabel: "cᵢ·ReLU(x − tᵢ)", pad: { l: 46, r: 12, t: 10, b: 34 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return +v.toFixed(0); } });
+  var p2 = api.plot(v2, { xr: [X0, X1], yr: [-5, 5], xticks: 6, yticks: 4, xlabel: "x · tiempo", ylabel: "aporte", pad: { l: 46, r: 12, t: 10, b: 34 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return +v.toFixed(0); } });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.slider({ label: "Neuronas ocultas ReLU (n)", min: 1, max: 20, step: 1, value: S.n, fmt: function (v) { return v; }, onInput: function (v) { S.n = v; update(); } });
-  ui.select({ label: "Curva que hay que imitar", value: S.tgt, options: Object.keys(TARGETS).map(function (k) { return [k, TARGETS[k].name]; }), onChange: function (v) { S.tgt = v; update(); } });
-  api.legend(root, [[api.colors().ink, "curva objetivo"], [api.colors().cobalto, "salida de la red"], [api.colors().terracota, "neuronas ReLU: su codo (arriba) y su aporte (abajo)"]]);
+  ui.slider({ label: "1 · Neuronas ocultas ReLU (cada una añade un codo)", min: 1, max: 20, step: 1, value: S.n, fmt: function (v) { return v; }, onInput: function (v) { S.n = v; update(); } });
+  ui.select({ label: "2 · Curva que hay que imitar", value: S.tgt, options: Object.keys(TARGETS).map(function (k) { return [k, TARGETS[k].name]; }), onChange: function (v) { S.tgt = v; update(); } });
 
   var B = null, err = null;
   function analyse() {
@@ -78,11 +76,11 @@ Lab.register("curso2/c2m1-aproximacion", function (root, api) {
     analyse();
     var F = TARGETS[S.tgt].f;
     out.set(
-      "n = <b>" + S.n + "</b> neuronas ocultas → la curva tiene <b>" + S.n + "</b> trozos rectos · parámetros de la red 1-" + S.n + "-1: <b>" + (3 * S.n + 1) + "</b> (" + S.n + " pesos de entrada, " + S.n + " bias, " + S.n + " pesos de salida y 1 bias final)<br>" +
-      "Error máximo |f̂ − f| = <b>" + err.max.toFixed(3) + "</b> · error cuadrático medio = <b>" + err.mse.toExponential(2) + "</b><br>" +
-      "Primera neurona: codo en x = " + B.t[0].toFixed(2) + ", c₀ = " + B.c[0].toFixed(2) + " (pendiente inicial). " +
-      (S.n > 1 ? "Segunda: codo en x = " + B.t[1].toFixed(2) + ", c₁ = " + B.c[1].toFixed(2) + " (el cambio de pendiente que añade)." : "Con UNA neurona solo hay una recta entre los extremos.") +
-      "<br>Esto no es entrenar: los pesos se calculan a mano uniendo " + (S.n + 1) + " puntos de la curva. Muestra lo que ESTA arquitectura puede dibujar, no que el entrenamiento lo encuentre."
+      "Con <b>" + S.n + (S.n === 1 ? " neurona" : " neuronas") + "</b>, la red dibuja una línea quebrada de <b>" + S.n + (S.n === 1 ? " tramo recto" : " tramos rectos") + "</b>: cada neurona pone un codo (punto naranja) donde la línea cambia de inclinación.<br>" +
+      "Su mayor fallo respecto a la curva real es <b>" + err.max.toFixed(3) + "</b>" +
+      (err.max < 0.05 ? " <span class='good'>✓ casi la tapa.</span>" : err.max > 0.5 ? " <span class='bad'>⚠ muy lejos: faltan codos.</span>" : ".") +
+      " La red 1-" + S.n + "-1 tiene <b>" + (3 * S.n + 1) + "</b> parámetros.<br>" +
+      "<small>Aquí no se entrena: los pesos se calculan a mano para unir " + (S.n + 1) + " puntos de la curva. Enseña lo que una red de este tamaño <b>puede</b> dibujar, no que el entrenamiento lo vaya a encontrar.</small>"
     );
     v1.redraw(); v2.redraw();
   }

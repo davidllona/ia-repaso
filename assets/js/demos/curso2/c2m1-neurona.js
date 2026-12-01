@@ -31,14 +31,13 @@ Lab.register("curso2/c2m1-neurona", function (root, api) {
   var out = api.readout(root);
   var sl = {};
   function fmt1(v) { return v.toFixed(2); }
-  sl.x1 = ui.slider({ label: "x₁ · gusto por el género", min: -2, max: 2, step: 0.05, value: S.x1, fmt: fmt1, onInput: function (v) { S.x1 = v; update(); } });
-  sl.x2 = ui.slider({ label: "x₂ · lo larga que es", min: -2, max: 2, step: 0.05, value: S.x2, fmt: fmt1, onInput: function (v) { S.x2 = v; update(); } });
-  sl.w1 = ui.slider({ label: "Peso w₁ (importancia del género)", min: -4, max: 4, step: 0.1, value: S.w1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w1 = v; update(); } });
-  sl.w2 = ui.slider({ label: "Peso w₂ (importancia de la duración)", min: -4, max: 4, step: 0.1, value: S.w2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w2 = v; update(); } });
-  sl.b = ui.slider({ label: "Bias b (ganas de base)", min: -4, max: 4, step: 0.1, value: S.b, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.b = v; update(); } });
+  sl.x1 = ui.slider({ label: "La peli · x₁ gusto por su género", min: -2, max: 2, step: 0.05, value: S.x1, fmt: fmt1, onInput: function (v) { S.x1 = v; update(); } });
+  sl.x2 = ui.slider({ label: "La peli · x₂ lo larga que es", min: -2, max: 2, step: 0.05, value: S.x2, fmt: fmt1, onInput: function (v) { S.x2 = v; update(); } });
+  sl.w1 = ui.slider({ label: "Peso w₁ · cuánto importa el género", min: -4, max: 4, step: 0.1, value: S.w1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w1 = v; update(); } });
+  sl.w2 = ui.slider({ label: "Peso w₂ · cuánto importa la duración", min: -4, max: 4, step: 0.1, value: S.w2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w2 = v; update(); } });
+  sl.b = ui.slider({ label: "Bias b · ganas de partida", min: -4, max: 4, step: 0.1, value: S.b, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.b = v; update(); } });
   ui.select({ label: "Función de activación", value: S.act, options: Object.keys(ACT).map(function (k) { return [k, ACT[k].name]; }),
     onChange: function (v) { S.act = v; update(); } });
-  api.legend(root, [[C0.cobalto, "zona «sí la pongo» (z > 0)"], [C0.terracota, "zona «paso» (z < 0)"]]);
 
   function zOf() { return S.w1 * S.x1 + S.w2 * S.x2 + S.b; }
 
@@ -61,13 +60,13 @@ Lab.register("curso2/c2m1-neurona", function (root, api) {
       D.line(ctx, plot.x(p0x - 20 * ux), plot.y(p0y - 20 * uy), plot.x(p0x + 20 * ux), plot.y(p0y + 20 * uy), C.ink, 2.2);
       var tipx = p0x + 0.9 * S.w1 / nw, tipy = p0y + 0.9 * S.w2 / nw;
       D.arrow(ctx, plot.x(p0x), plot.y(p0y), plot.x(tipx), plot.y(tipy), C.ink, 2);
-      D.text(ctx, "w", plot.x(tipx) + 8 * (S.w1 >= 0 ? 1 : -1), plot.y(tipy) + (S.w2 >= 0 ? -6 : 14), { size: 13, weight: 600, color: C.ink, align: S.w1 >= 0 ? "left" : "right" });
+      D.text(ctx, "w → más ganas", plot.x(tipx) + 8 * (S.w1 >= 0 ? 1 : -1), plot.y(tipy) + (S.w2 >= 0 ? -6 : 14), { size: 13, weight: 600, color: C.ink, align: S.w1 >= 0 ? "left" : "right" });
     }
     ctx.restore();
     var qx = plot.x(S.x1), qy = plot.y(S.x2);
     D.circle(ctx, qx, qy, 8, C.marker, C.ink, 2);
     var flip = qx > b.x + b.w / 2;
-    D.text(ctx, "x = (" + S.x1.toFixed(2) + ", " + S.x2.toFixed(2) + ")", flip ? qx - 13 : qx + 13, qy < b.y + 24 ? qy + 18 : qy - 12,
+    D.text(ctx, "la peli (" + S.x1.toFixed(2) + ", " + S.x2.toFixed(2) + ")", flip ? qx - 13 : qx + 13, qy < b.y + 24 ? qy + 18 : qy - 12,
       { size: 11, color: C.ink, mono: true, align: flip ? "right" : "left", weight: 600 });
   }
 
@@ -90,21 +89,21 @@ Lab.register("curso2/c2m1-neurona", function (root, api) {
     D.text(ctx, "a = " + A.f(z).toFixed(3), left ? px - 11 : px + 11, ty, { size: 12, weight: 600, color: C.terracotaInk, align: left ? "right" : "left", mono: true });
   }
 
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
   function update() {
     var A = ACT[S.act], z = zOf(), a = A.f(z), good = z > 0;
     var t1 = S.w1 * S.x1, t2 = S.w2 * S.x2;
     function sg(v, k) { return v < 0 ? "(" + v.toFixed(k) + ")" : v.toFixed(k); }
     var nw = Math.hypot(S.w1, S.w2);
-    out.set(
-      "z = w₁·x₁ + w₂·x₂ + b<br>" +
-      "&nbsp;&nbsp;= " + sg(S.w1, 1) + "·" + sg(S.x1, 2) + " + " + sg(S.w2, 1) + "·" + sg(S.x2, 2) + " + " + sg(S.b, 1) + "<br>" +
-      "&nbsp;&nbsp;= " + sg(t1, 2) + " + " + sg(t2, 2) + " + " + sg(S.b, 1) + " = <b>" + z.toFixed(3) + "</b><br>" +
-      "a = " + A.sym + "(" + z.toFixed(3) + ") = <b>" + a.toFixed(3) + "</b><br>" +
-      (S.act === "linear" ? "Sin activación, la neurona devuelve z tal cual." :
-        "Decisión: <span class='" + (good ? "good" : "bad") + "'>" + (good ? "z &gt; 0 → SÍ la pones" : "z ≤ 0 → NO la pones") + "</span>") +
-      "<br>La recta z = 0 es la frontera; " + (nw > 1e-6 ? "b la desplaza (distancia al origen: " + (Math.abs(S.b) / nw).toFixed(2) + ")." : "con w = 0 no hay recta.")
-    );
+    var txt = "La neurona hace su cuenta: z = w₁·x₁ + w₂·x₂ + b = " + sg(S.w1, 1) + "·" + sg(S.x1, 2) + " + " + sg(S.w2, 1) + "·" + sg(S.x2, 2) + " + " + sg(S.b, 1) +
+      " = <b>" + z.toFixed(2) + "</b>. ";
+    if (S.act === "linear") txt += "Sin activación, devuelve z tal cual: <b>a = " + a.toFixed(2) + "</b>.";
+    else txt += "La activación (" + A.name + ") convierte ese número en <b>a = " + a.toFixed(3) + "</b>" +
+      (S.act === "sigmoid" ? " (unas ganas entre 0 y 1)." : S.act === "step" ? " (solo puede ser 0 o 1)." : ".");
+    txt += "<br>" + (good ? "<span class='good'>✓ z es positiva: la peli cae en la zona azul, <b>la pones</b>.</span>"
+                          : "<span class='bad'>⚠ z es negativa o cero: la peli cae en la zona naranja, <b>no la pones</b>.</span>");
+    txt += "<br>" + (nw > 1e-6 ? "La recta blanca es donde z vale justo 0. Los pesos deciden su inclinación; el bias la aleja del centro (ahora está a <b>" + (Math.abs(S.b) / nw).toFixed(2) + "</b>)."
+                               : "Con los dos pesos a 0 no hay recta: la decisión depende solo del bias.");
+    out.set(txt);
     view.redraw(); view2.redraw();
   }
 

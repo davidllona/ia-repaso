@@ -14,9 +14,9 @@ Lab.register("curso3/c3m1-tres-apis", function (root, api) {
   var ui = api.controls(root);
   REQ.forEach(function (r) { ui.toggle({ label: r[1], value: false, onChange: function (v) { on[r[0]] = v; update(); } }); });
   ui.button("Limpiar", function () { REQ.forEach(function (r) { on[r[0]] = false; }); root.querySelectorAll(".lab-btns .btn[aria-pressed]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); }); update(); }, "warm");
+  var out = api.readout(root);
   var box = el("div", { style: { display: "grid", gap: ".8rem", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,230px),1fr))", marginTop: ".8rem" } });
   root.appendChild(box);
-  var out = api.readout(root);
   var code = el("pre", { class: "ascii", style: { margin: ".8rem 0 0", fontSize: ".78rem" } });
   root.appendChild(code);
 
@@ -40,8 +40,8 @@ Lab.register("curso3/c3m1-tres-apis", function (root, api) {
   }
   var NAMES = { seq: "Sequential", fun: "API funcional", sub: "Subclassing" };
   var MARK = { ok: "✓ Sirve", meh: "~ Sirve, con peros", no: "✗ No puede" };
-  var COL = { ok: "var(--oliva-wash)", meh: "var(--marker-wash)", no: "var(--terracota-wash)" };
-  var BORDER = { ok: "var(--oliva)", meh: "var(--marker)", no: "var(--terracota)" };
+  var COL = { ok: "var(--oliva-wash)", meh: "var(--marker-wash)", no: "color-mix(in srgb,#E5484D 16%,transparent)" };
+  var BORDER = { ok: "var(--oliva)", meh: "var(--marker)", no: "#E5484D" };
   var CODE = {
     seq: "model = keras.Sequential([\n    keras.Input(shape=(n,)),\n    layers.Dense(32, activation=\"relu\"),\n    layers.Dense(1),\n])",
     fun: "x = keras.Input(shape=(n,))\nh = layers.Dense(32, activation=\"relu\")(x)\nh = layers.Add()([h, layers.Dense(32)(h)])   # atajo\ny = layers.Dense(1)(h)\nmodel = keras.Model(x, y)",
@@ -60,7 +60,12 @@ Lab.register("curso3/c3m1-tres-apis", function (root, api) {
       card.appendChild(ul); box.appendChild(card);
     });
     var any = REQ.some(function (r) { return on[r[0]]; });
-    out.set(any ? "Con esos requisitos la opción más sencilla que funciona es <b>" + NAMES[R.best] + "</b>." : "Sin requisitos especiales basta <b>Sequential</b>. Marca casillas para ver cómo cambia el veredicto.");
+    var marcados = REQ.filter(function (r) { return on[r[0]]; }).map(function (r) { return "«" + r[1].replace(/ \(.*\)$/, "") + "»"; });
+    var porque = R.best === "seq" ? "Una pila de capas, una detrás de otra, es justo lo que hace Sequential: es lo más corto."
+      : R.best === "fun" ? "Sequential no puede: " + R.v.seq.t.join("; ") + ". La funcional sí, porque dibuja el modelo como un grafo de capas que se conectan como quieras."
+      : "Ni Sequential ni la funcional pueden: las dos fijan el modelo una sola vez, antes de ver datos. Solo subclassing ejecuta tu Python (el if) con cada dato.";
+    out.set((any ? "Has marcado " + marcados.join(", ") + ".<br>" : "No has marcado nada: el modelo es una simple pila de capas.<br>") +
+      "<b>★ Recomendada: " + NAMES[R.best] + "</b>, la opción más sencilla que sirve. " + porque);
     code.textContent = "# esqueleto de la opción recomendada: " + NAMES[R.best] + "\n" + CODE[R.best];
   }
   update();

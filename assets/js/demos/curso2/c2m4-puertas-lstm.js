@@ -20,18 +20,18 @@ Lab.register("curso2/c2m4-puertas-lstm", function (root, api) {
     R = { z: z, f: f, i: i, g: g, o: o, keep: keep, add: add, c: c, tc: tc, h: h };
   }
 
-  var view = api.view(root, { aspect: 1.7, minH: 385, maxH: 400, label: "Cinta con el resumen de la trama (la celda de memoria) de una LSTM, con las puertas de olvido, entrada y salida" });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  function sl(label, key, lo, hi, step) {
-    ui.slider({ label: label, min: lo, max: hi, step: step, value: S[key], fmt: function (v) { return n(v, 2); }, onInput: function (v) { S[key] = v; update(); } });
+  var view = api.view(root, { aspect: 1.7, minH: 385, maxH: 400, label: "Cinta con el resumen de la trama (la celda de memoria) de una LSTM, con las puertas de olvido, entrada y salida" });
+  var ui2 = api.controls(root);
+  function sl(label, key, lo, hi, step, grupo) {
+    (grupo || ui).slider({ label: label, min: lo, max: hi, step: step, value: S[key], fmt: function (v) { return n(v, 2); }, onInput: function (v) { S[key] = v; update(); } });
   }
-  sl("Entrada xₜ (el capítulo de hoy)", "x", -2, 2, 0.05);
-  sl("Estado anterior hₜ₋₁ (lo que contaste ayer)", "h", -1, 1, 0.05);
-  sl("Memoria anterior cₜ₋₁ (tu resumen de la trama)", "c", -3, 3, 0.05);
   sl("Sesgo de la puerta de OLVIDO (b_f)", "bf", -5, 5, 0.1);
   sl("Sesgo de la puerta de ENTRADA (b_i)", "bi", -5, 5, 0.1);
   sl("Sesgo de la puerta de SALIDA (b_o)", "bo", -5, 5, 0.1);
+  sl("Entrada xₜ (el capítulo de hoy)", "x", -2, 2, 0.05, ui2);
+  sl("Estado anterior hₜ₋₁ (lo que contaste ayer)", "h", -1, 1, 0.05, ui2);
+  sl("Memoria anterior cₜ₋₁ (tu resumen de la trama)", "c", -3, 3, 0.05, ui2);
 
   function bar(ctx, cx, base, v, col, C, wd) {
     var hh = v * 20;
@@ -100,27 +100,27 @@ Lab.register("curso2/c2m4-puertas-lstm", function (root, api) {
     D.text(ctx, n(R.h, 3), xo, beltY + 152, { size: 11, align: "center", mono: true, color: C.ink2 });
     // medidores de las cuatro cajas
     var my = h - 56, mw = Math.min(w * 0.30, 160), mx = 14;
-    meter(ctx, mx, my, mw, "olvido f = σ(z_f)", R.f, 0, 1, C.terracota, C);
-    meter(ctx, mx, my + 30, mw, "entrada i = σ(z_i)", R.i, 0, 1, C.terracota, C);
+    meter(ctx, mx, my, mw, "olvido f (0 cerrada, 1 abierta)", R.f, 0, 1, C.muted, C);
+    meter(ctx, mx, my + 30, mw, "entrada i", R.i, 0, 1, C.muted, C);
     var mx2 = w * 0.52;
-    meter(ctx, mx2, my, mw, "candidato g = tanh(z_g)", R.g, -1, 1, C.oliva, C);
-    meter(ctx, mx2, my + 30, mw, "salida o = σ(z_o)", R.o, 0, 1, C.terracota, C);
+    meter(ctx, mx2, my, mw, "candidato g (lo nuevo)", R.g, -1, 1, C.oliva, C);
+    meter(ctx, mx2, my + 30, mw, "salida o", R.o, 0, 1, C.muted, C);
   }
   compute();
   view.draw(draw);
   function update() {
     compute();
     view.redraw();
+    function pc(v) { return Math.round(v * 100) + " %"; }
     var verdict;
-    if (R.f < 0.2) verdict = "<span class='bad'>Puerta de olvido casi cerrada: la memoria anterior se borra (se conserva el " + Math.round(R.f * 100) + " %).</span>";
-    else if (R.f > 0.9) verdict = "<span class='good'>Puerta de olvido casi abierta: la memoria pasa casi intacta (y el gradiente también).</span>";
-    else verdict = "Puerta de olvido a medias: se conserva el " + Math.round(R.f * 100) + " % de la memoria.";
-    out.set("z_f = 1·" + n(S.x, 2) + " + 1·" + n(S.h, 2) + " + " + n(S.bf, 1) + " = <b>" + n(R.z.f, 3) + "</b> → f = <b>" + n(R.f, 3) + "</b><br>" +
-      "z_i = 2·" + n(S.x, 2) + " + 0·" + n(S.h, 2) + " + " + n(S.bi, 1) + " = <b>" + n(R.z.i, 3) + "</b> → i = <b>" + n(R.i, 3) + "</b><br>" +
-      "z_g = 1·" + n(S.x, 2) + " − 1·" + n(S.h, 2) + " = <b>" + n(R.z.g, 3) + "</b> → g = <b>" + n(R.g, 3) + "</b><br>" +
-      "z_o = 1·" + n(S.x, 2) + " + 2·" + n(S.h, 2) + " + " + n(S.bo, 1) + " = <b>" + n(R.z.o, 3) + "</b> → o = <b>" + n(R.o, 3) + "</b><br>" +
-      "cₜ = f·cₜ₋₁ + i·g = " + n(R.f, 3) + "·" + n(S.c, 2) + " + " + n(R.i, 3) + "·" + n(R.g, 3) + " = <b>" + n(R.c, 4) + "</b><br>" +
-      "hₜ = o·tanh(cₜ) = " + n(R.o, 3) + "·" + n(R.tc, 4) + " = <b>" + n(R.h, 4) + "</b><br>" + verdict);
+    if (R.f < 0.2) verdict = "<span class='bad'>⚠ Puerta de olvido casi cerrada: la memoria de ayer se borra (solo queda el " + pc(R.f) + ").</span>";
+    else if (R.f > 0.9) verdict = "<span class='good'>✓ Puerta de olvido casi abierta: la memoria pasa casi intacta (y el gradiente también).</span>";
+    else verdict = "Puerta de olvido a medias: se conserva el " + pc(R.f) + " de la memoria.";
+    out.set("<b>Olvido</b>: f = <b>" + n(R.f, 2) + "</b>, así que conserva el " + pc(R.f) + " de la memoria de ayer: " + n(R.f, 2) + " × " + n(S.c, 2) + " = <b>" + n(R.keep, 2) + "</b>." +
+      "<br><b>Entrada</b>: i = <b>" + n(R.i, 2) + "</b>, así que apunta el " + pc(R.i) + " de lo nuevo (candidato g = " + n(R.g, 2) + "): " + n(R.i, 2) + " × " + n(R.g, 2) + " = <b>" + n(R.add, 2) + "</b>." +
+      "<br><b>Nueva memoria</b>: c = " + n(R.keep, 4) + " + " + n(R.add, 4) + " = <b>" + n(R.c, 4) + "</b>." +
+      "<br><b>Salida</b>: o = <b>" + n(R.o, 2) + "</b>; lo que cuenta hoy es h = " + n(R.o, 3) + " × tanh(" + n(R.c, 2) + ") = <b>" + n(R.h, 4) + "</b>." +
+      "<br>" + verdict);
   }
   update();
 });

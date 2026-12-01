@@ -4,14 +4,16 @@
 Lab.register("curso4/c4m1-grafo", function (root, api) {
   var D = api.d;
   var S = { x: 3, t: 10, b: 1, w: 2, rgW: true, rgB: true, rgX: false, detach: false, noGrad: false, retain: false, done: false };
-  var view = api.view(root, { aspect: 1.65, minH: 270, maxH: 360, label: "Grafo de cálculo: cada nodo con su requires_grad, su grad_fn y su gradiente tras backward" });
-  var ui = api.controls(root), out = api.readout(root);
-  var sw = ui.slider({ label: "Valor de w", min: 0, max: 4, step: 0.5, value: 2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w = v; S.done = false; update(); } });
-  function tg(label, key, val) { return ui.toggle({ label: label, value: val, onChange: function (v) { S[key] = v; S.done = false; update(); } }); }
-  tg("w.requires_grad", "rgW", true); tg("b.requires_grad", "rgB", true); tg("x.requires_grad", "rgX", false);
-  tg("m = (w * x).detach()", "detach", false); tg("with torch.no_grad():", "noGrad", false); tg("m.retain_grad() · z.retain_grad()", "retain", false);
+  var ui = api.controls(root);
   ui.button("L.backward()", function () { S.done = true; update(); }, "primary");
   ui.button("Borrar .grad", function () { S.done = false; update(); });
+  function tg(label, key, val) { return ui.toggle({ label: label, value: val, onChange: function (v) { S[key] = v; S.done = false; update(); } }); }
+  tg("m = (w * x).detach()", "detach", false); tg("with torch.no_grad():", "noGrad", false);
+  tg("w.requires_grad", "rgW", true); tg("b.requires_grad", "rgB", true); tg("x.requires_grad", "rgX", false);
+  tg("m.retain_grad() · z.retain_grad()", "retain", false);
+  var sw = ui.slider({ label: "Valor de w", min: 0, max: 4, step: 0.5, value: 2, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.w = v; S.done = false; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.65, minH: 310, maxH: 360, label: "Grafo de cálculo: cada nodo con su requires_grad, su grad_fn y su gradiente tras backward" });
 
   function model() {
     var m = S.w * S.x, z = m + S.b, e = z - S.t, L = e * e, ng = S.noGrad;
@@ -27,12 +29,24 @@ Lab.register("curso4/c4m1-grafo", function (root, api) {
   }
   function f1(v) { return (Math.round(v * 100) / 100).toString().replace("-", "−"); }
   function draw(ctx, w, h, C) {
-    var M = model(), narrow = w < 480, cw = w / 5, bwid = Math.min(86, cw - (narrow ? 4 : 12)), bh = narrow ? 66 : 70, ym = h * 0.40, yb = h * 0.78, ytop = h * 0.15, ybot = h * 0.60;
-    var P = {
-      w: [cw * 0.5, ytop + 10, "w", S.w, "leaf", S.rgW], x: [cw * 0.5, ybot - 4, "x", S.x, "leaf", S.rgX],
-      m: [cw * 1.5, ym, "m", M.v.m, "Mul", M.rg.m], z: [cw * 2.5, ym, "z", M.v.z, "Add", M.rg.z], b: [cw * 2.5, yb, "b", S.b, "leaf", S.rgB],
-      e: [cw * 3.5, ym, "e", M.v.e, "Sub", M.rg.e], t: [cw * 3.5, yb, "t", S.t, "leaf", false], L: [cw * 4.5, ym, "L", M.v.L, "Pow", M.rg.L]
-    };
+    var M = model(), narrow = w < 480, P, cw, bwid, bh;
+    if (narrow) {          /* en móvil: 4 columnas (m, z, e, L) y las hojas arriba y abajo, para que se vean las flechas */
+      cw = w / 4; bwid = Math.min(70, cw - 22); bh = 64;
+      var y0 = 8 + bh / 2, y1 = h * 0.47, y2 = h - 22 - bh / 2;
+      P = {
+        w: [cw * 0.5, y0, "w", S.w, "leaf", S.rgW], x: [cw * 0.5, y2, "x", S.x, "leaf", S.rgX],
+        m: [cw * 0.5, y1, "m", M.v.m, "Mul", M.rg.m], z: [cw * 1.5, y1, "z", M.v.z, "Add", M.rg.z], b: [cw * 1.5, y2, "b", S.b, "leaf", S.rgB],
+        e: [cw * 2.5, y1, "e", M.v.e, "Sub", M.rg.e], t: [cw * 2.5, y2, "t", S.t, "leaf", false], L: [cw * 3.5, y1, "L", M.v.L, "Pow", M.rg.L]
+      };
+    } else {
+      cw = w / 5; bwid = Math.min(86, cw - 12); bh = 70;
+      var ym = h * 0.40, yb = h * 0.78, ytop = h * 0.15, ybot = h * 0.60;
+      P = {
+        w: [cw * 0.5, ytop + 10, "w", S.w, "leaf", S.rgW], x: [cw * 0.5, ybot - 4, "x", S.x, "leaf", S.rgX],
+        m: [cw * 1.5, ym, "m", M.v.m, "Mul", M.rg.m], z: [cw * 2.5, ym, "z", M.v.z, "Add", M.rg.z], b: [cw * 2.5, yb, "b", S.b, "leaf", S.rgB],
+        e: [cw * 3.5, ym, "e", M.v.e, "Sub", M.rg.e], t: [cw * 3.5, yb, "t", S.t, "leaf", false], L: [cw * 4.5, ym, "L", M.v.L, "Pow", M.rg.L]
+      };
+    }
     function clip(k, tx, ty) {
       var p = P[k], dx = tx - p[0], dy = ty - p[1], hw = bwid / 2, hh = bh / 2;
       var sc = Math.min(dx !== 0 ? hw / Math.abs(dx) : 1e9, dy !== 0 ? hh / Math.abs(dy) : 1e9);
@@ -65,17 +79,22 @@ Lab.register("curso4/c4m1-grafo", function (root, api) {
         else D.text(ctx, (narrow ? "g=" : ".grad=") + (has ? f1(gv) : "None"), p[0], p[1] - bh / 2 + 57, { align: "center", size: fs, mono: true, weight: has ? 700 : 400, color: has ? C.terracotaInk : C.muted });
       }
     });
-    D.text(ctx, S.done ? (narrow ? "naranja = camino del gradiente · g = .grad" : "tras L.backward(): flechas naranja = por dónde viajó el gradiente") : (narrow ? "pulsa L.backward()" : "pulsa L.backward() para recorrer el grafo hacia atrás"), w / 2, h - 6, { align: "center", size: 11, color: C.ink2, weight: 600 });
+    D.text(ctx, S.done ? (narrow ? "flechas naranjas: camino del gradiente" : "tras L.backward(): flechas naranjas = por dónde viajó el gradiente") : (narrow ? "pulsa L.backward()" : "pulsa L.backward() para recorrer el grafo hacia atrás"), w / 2, h - 6, { align: "center", size: 11, color: C.ink2, weight: 600 });
   }
   view.draw(draw);
   function gs(v) { return v === null ? "None" : "tensor(" + f1(v) + ")"; }
   function update() {
-    var M = model(), s = "x = horas de acción vistas · t = afinidad real · z = afinidad predicha · L = error<br>";
-    s += "L.requires_grad = <b>" + (M.rg.L ? "True" : "False") + "</b> · L.grad_fn = <b>" + (M.rg.L ? "PowBackward0" : "None") + "</b>";
-    if (!S.done) s += "<br>Aún no has llamado a backward(): w.grad = None, b.grad = None, x.grad = None.";
-    else if (!M.ok) s += "<br><span class='bad'>L.backward() → RuntimeError: element 0 of tensors does not require grad and does not have a grad_fn</span><br>Ningún camino de L llega a un tensor con requires_grad=True, así que no hay nada que derivar.";
-    else s += "<br>w.grad = <b>" + gs(M.g.w) + "</b> · b.grad = <b>" + gs(M.g.b) + "</b> · x.grad = <b>" + gs(M.g.x) + "</b><br>m.grad = <b>" + gs(M.g.m) + "</b> · z.grad = <b>" + gs(M.g.z) + "</b>" + (S.retain ? "" : " (tensores intermedios: PyTorch no guarda su .grad salvo con retain_grad())");
-    if (S.done && M.ok) s += "<br>Comprobación a mano: e = " + f1(M.v.e) + " → 2e = " + f1(2 * M.v.e) + "; ∂L/∂w = 2e·x = " + f1(2 * M.v.e * S.x) + "; ∂L/∂b = 2e = " + f1(2 * M.v.e);
+    var M = model(), s = "L = (w·x + b − t)² = (" + f1(S.w) + "·" + f1(S.x) + " + " + f1(S.b) + " − " + f1(S.t) + ")² = <b>" + f1(M.v.L) + "</b>. ";
+    s += M.rg.L ? "L tiene <code>grad_fn = PowBackward0</code>: PyTorch ha apuntado cómo se calculó, así que podrá ir hacia atrás."
+                : "<span class='bad'>L no tiene <code>grad_fn</code>: PyTorch no ha apuntado cómo se calculó" + (S.noGrad ? " (dentro de <code>no_grad</code> no se apunta nada)" : "") + ".</span>";
+    if (!S.done) s += "<br>Aún no has llamado a <code>L.backward()</code>: todos los <code>.grad</code> están en None.";
+    else if (!M.ok) s += "<br><span class='bad'>⚠ <code>L.backward()</code> falla: «RuntimeError: element 0 of tensors does not require grad and does not have a grad_fn». Ningún camino de L llega a un tensor que pida gradiente.</span>";
+    else {
+      s += "<br>Tras <code>L.backward()</code>: <b>w.grad = " + gs(M.g.w) + "</b>, <b>b.grad = " + gs(M.g.b) + "</b>, x.grad = " + gs(M.g.x) + (S.rgX ? "" : " (x no pidió gradiente)") + "." +
+        "<br>A mano: e = " + f1(M.v.e) + ", así que ∂L/∂w = 2·e·x = " + f1(2 * M.v.e * S.x) + " y ∂L/∂b = 2·e = " + f1(2 * M.v.e) + ".";
+      if (S.detach) s += "<br><span class='bad'>⚠ Con <code>detach()</code>, m queda desenganchada del grafo: el gradiente no llega a w (None), aunque b sigue recibiendo el suyo.</span>";
+      if (S.retain) s += "<br>Con <code>retain_grad()</code> también se guardan los intermedios: m.grad = " + gs(M.g.m) + ", z.grad = " + gs(M.g.z) + ".";
+    }
     out.set(s); view.redraw();
   }
   update();

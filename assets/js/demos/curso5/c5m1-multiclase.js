@@ -121,18 +121,10 @@ Lab.register("curso5/c5m1-multiclase", function (root, api) {
     stop(); net = new Net(S.H, 2, K, S.act, api.rng(S.seed * 101 + 7), false); S.step = 0;
     S.hist = [[0, net.lossAcc(Xtr, Ytr).loss]]; update();
   }
-  var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
-  row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
-  var view = api.view(colA, { aspect: 1.0, minH: 250, maxH: 420, drag: !matchMedia("(pointer:coarse)").matches, label: "Mapa de tráilers con el género que predice la red (acción, comedia o terror) y los tráilers de entrenamiento" });
-  var plot = api.plot(view, { xr: [-HM, HM], yr: [-HM, HM], xticks: 4, yticks: 4, xlabel: "x₁ · ritmo del tráiler", ylabel: "x₂ · humor", pad: { l: 40, r: 14, t: 8, b: 38 }, xfmt: function (v) { return +v.toFixed(1); }, yfmt: function (v) { return +v.toFixed(1); } });
-  var viewP = api.view(colB, { aspect: 1.25, minH: 190, maxH: 300, label: "Logits y probabilidades del punto marcado" });
-  var viewL = api.view(colB, { aspect: 2.4, minH: 110, maxH: 180, label: "Curva de pérdida" });
-  var plotL = api.plot(viewL, { xr: [0, 100], yr: [0, 1.2], xticks: 4, yticks: 2, xlabel: "pasos", pad: { l: 40, r: 24, t: 20, b: 34 }, xfmt: function (v) { return Math.round(v); } });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.select({ label: "Datos", value: S.data, options: [["spiral3", "Tres espirales"], ["blobs3", "Tres nubes"]], onChange: function (v) { S.data = v; genData(); build(); } });
-  ui.slider({ label: "H: neuronas ocultas", min: 2, max: 24, step: 1, value: S.H, fmt: function (v) { return v; }, onInput: function (v) { S.H = v; build(); } });
-  ui.select({ label: "Activación oculta", value: S.act, options: Object.keys(ACTS).map(function (k) { return [k, ACTS[k].n]; }), onChange: function (v) { S.act = v; build(); } });
+  ui.select({ label: "1 · Datos", value: S.data, options: [["spiral3", "Tres espirales"], ["blobs3", "Tres nubes"]], onChange: function (v) { S.data = v; genData(); build(); } });
+  ui.slider({ label: "Neuronas ocultas (H)", min: 2, max: 24, step: 1, value: S.H, fmt: function (v) { return v; }, onInput: function (v) { S.H = v; build(); } });
+  ui.select({ label: "Activación de la capa oculta", value: S.act, options: Object.keys(ACTS).map(function (k) { return [k, ACTS[k].n]; }), onChange: function (v) { S.act = v; build(); } });
   var btn = ui.button("▶ Entrenar", function () {
     if (S.run) { stop(); return; }
     if (api.reduceMotion) { for (var i = 0; i < 1500; i++) one(); update(); return; }
@@ -141,7 +133,13 @@ Lab.register("curso5/c5m1-multiclase", function (root, api) {
   ui.button("+100 pasos", function () { stop(); for (var i = 0; i < 100; i++) one(); update(); });
   ui.button("Reiniciar pesos", function () { S.seed++; build(); });
   ui.button("Otros datos", function () { S.dseed++; genData(); build(); });
-  api.legend(root, [[C0.cobalto, "0 · acción"], [C0.terracota, "1 · comedia"], [C0.oliva, "2 · terror"], [C0.ink, "tu tráiler de prueba (toca o haz clic en el mapa)"]]);
+  var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
+  row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
+  var view = api.view(colA, { aspect: 1.0, minH: 250, maxH: 420, drag: !matchMedia("(pointer:coarse)").matches, label: "Mapa de tráilers con el género que predice la red (acción, comedia o terror) y los tráilers de entrenamiento" });
+  var plot = api.plot(view, { xr: [-HM, HM], yr: [-HM, HM], xticks: 4, yticks: 4, xlabel: "x₁ · ritmo del tráiler", ylabel: "x₂ · humor", pad: { l: 40, r: 14, t: 8, b: 38 }, xfmt: function (v) { return +v.toFixed(1); }, yfmt: function (v) { return +v.toFixed(1); } });
+  var viewP = api.view(colB, { aspect: 1.25, minH: 190, maxH: 300, label: "Logits y probabilidades del punto marcado" });
+  var viewL = api.view(colB, { aspect: 2.4, minH: 110, maxH: 180, label: "Curva de pérdida" });
+  var plotL = api.plot(viewL, { xr: [0, 100], yr: [0, 1.2], xticks: 4, yticks: 2, xlabel: "pasos", pad: { l: 40, r: 24, t: 20, b: 34 }, xfmt: function (v) { return Math.round(v); } });
 
   function one() {
     net.step(Xtr, Ytr, Math.pow(10, S.lrExp), "adam"); S.step++;
@@ -177,20 +175,20 @@ Lab.register("curso5/c5m1-multiclase", function (root, api) {
     net.forward(S.probe);
     var raw = [], k; net.forward(S.probe);
     for (k = 0; k < K; k++) { var s = net.b2[k], j; for (j = 0; j < net.H; j++) s += net.W2[k * net.H + j] * net.h[j]; raw.push(s); }
-    var p = net.o, cl = cls(C), mx = Math.max.apply(null, raw.map(Math.abs).concat([1])), midx = w * 0.36, bh = Math.min(26, (h - 40) / 3 - 8);
-    D.text(ctx, "logits z", midx / 2, 14, { size: 11, weight: 700, align: "center", color: C.ink2 });
-    D.text(ctx, "softmax → probabilidades", (w + midx) / 2, 14, { size: 11, weight: 700, align: "center", color: C.ink2 });
+    var p = net.o, cl = cls(C), mx = Math.max.apply(null, raw.map(Math.abs).concat([1])), midx = w * 0.36, bh = Math.min(24, (h - 44) / 3 - 18);
+    D.text(ctx, "puntuación z", midx / 2, 14, { size: 11, weight: 700, align: "center", color: C.ink2 });
+    D.text(ctx, w < 360 ? "probabilidad" : "probabilidad (softmax)", (w + midx) / 2, 14, { size: 11, weight: 700, align: "center", color: C.ink2 });
     for (k = 0; k < K; k++) {
-      var y = 26 + k * (bh + 14);
+      var y = 30 + k * (bh + 18);
       var zx = 40 + (midx - 44) / 2, zw = (midx - 44) / 2 * raw[k] / mx;
-      D.text(ctx, raw[k].toFixed(1).replace("-", "−"), 4, y + bh / 2 + 4, { size: 10.5, mono: true, color: C.ink2 });
+      D.text(ctx, raw[k].toFixed(1).replace("-", "−"), 4, y + bh / 2 + 4, { size: 11, mono: true, color: C.ink2 });
       D.line(ctx, zx, y - 3, zx, y + bh + 3, C.muted, 1);
       D.rect(ctx, Math.min(zx, zx + zw), y, Math.abs(zw), bh, cl[k]);
       var x0 = midx + 22, wmax = w - x0 - 52;
-      D.text(ctx, String(k), midx + 10, y + bh / 2 + 5, { size: 13, weight: 700, align: "center", color: C.ink });
+      D.text(ctx, ["acción", "comedia", "terror"][k], midx + 22, y - 3, { size: 11, weight: 700, color: C.ink2 });
       D.rect(ctx, x0, y, wmax, bh, C.surface, C.line, 1);
       D.rect(ctx, x0, y, Math.max(1, wmax * p[k]), bh, cl[k]);
-      D.text(ctx, (p[k] * 100).toFixed(1) + "%", x0 + wmax + 4, y + bh / 2 + 4, { size: 10.5, mono: true });
+      D.text(ctx, (p[k] * 100).toFixed(0) + " %", x0 + wmax + 4, y + bh / 2 + 4, { size: 11, mono: true });
     }
   });
   viewL.draw(function (ctx, w, h, C) {
@@ -199,15 +197,17 @@ Lab.register("curso5/c5m1-multiclase", function (root, api) {
     plotL.xr = [0, xmax]; plotL.yr = [0, ymax]; plotL.axes(ctx); ctx.save(); plotL.clip(ctx);
     D.path(ctx, H.map(function (q) { return [plotL.x(q[0]), plotL.y(Math.min(q[1], ymax))]; }), C.cobalto, 2.5);
     D.line(ctx, plotL.box.x, plotL.y(Math.log(3)), plotL.box.x + plotL.box.w, plotL.y(Math.log(3)), C.muted, 1.2, [4, 3]);
-    ctx.restore(); D.text(ctx, "pérdida (línea de puntos: ln 3 = 1.099, adivinar al azar)", plotL.box.x + 4, 13, { size: 10, color: C.cobaltoInk, weight: 600 });
+    ctx.restore(); D.text(ctx, w < 400 ? "pérdida · puntos: adivinar (1,10)" : "pérdida (línea de puntos: ln 3 = 1,10, adivinar al azar)", plotL.box.x + 4, 13, { size: 11, color: C.cobaltoInk, weight: 600 });
   });
   function update() {
     var a = net.lossAcc(Xtr, Ytr), b = net.lossAcc(Xte, Yte);
     net.forward(S.probe);
     var p = net.o, best = 0, k; for (k = 1; k < K; k++) if (p[k] > p[best]) best = k;
-    out.set("Paso <b>" + S.step + "</b> · parámetros: <b>" + net.nparams() + "</b> (capa de salida: <b>" + K + "</b> neuronas × " + S.H + " + " + K + " sesgos) · pérdida = <b>" + a.loss.toFixed(3) + "</b><br>" +
-      "acierto train = <b>" + (a.acc * 100).toFixed(0) + " %</b> · test = <b>" + (b.acc * 100).toFixed(0) + " %</b><br>" +
-      "Punto (" + S.probe[0].toFixed(2) + ", " + S.probe[1].toFixed(2) + "): probabilidades " + [0, 1, 2].map(function (q) { return (p[q] * 100).toFixed(1) + "%"; }).join(" / ") + " → <b>argmax = clase " + best + " (" + ["acción", "comedia", "terror"][best] + ")</b>");
+    var G = ["acción", "comedia", "terror"], order = [0, 1, 2].sort(function (i, j) { return p[j] - p[i]; });
+    var txt = (S.step === 0 ? "Red sin entrenar (pesos al azar). Pulsa <b>▶ Entrenar</b>." : "Paso <b>" + S.step + "</b>: pérdida <b>" + a.loss.toFixed(3).replace(".", ",") + "</b>; acierta el <b>" + (a.acc * 100).toFixed(0) + " %</b> en entrenamiento y el <b>" + (b.acc * 100).toFixed(0) + " %</b> en test.") +
+      "<br>Tráiler de la cruz: la red elige <b>" + G[best] + "</b> (" + (p[best] * 100).toFixed(0) + " %), por delante de " + G[order[1]] + " (" + (p[order[1]] * 100).toFixed(0) + " %) y " + G[order[2]] + " (" + (p[order[2]] * 100).toFixed(0) + " %).";
+    if (S.step > 0) txt += p[best] < 0.6 ? " <span class='bad'>⚠ Duda: la cruz está cerca de una frontera.</span>" : (p[best] > 0.95 ? " <span class='good'>✓ Muy segura: zona clara.</span>" : "");
+    out.set(txt);
     view.redraw(); viewP.redraw(); viewL.redraw();
   }
   genData(); build();

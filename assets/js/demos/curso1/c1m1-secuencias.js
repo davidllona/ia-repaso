@@ -4,12 +4,12 @@ Lab.register("curso1/c1m1-secuencias", function (root, api) {
   var ui = api.controls(root), out = api.readout(root);
   var ej = api.el("div", { style: { fontFamily: "'IBM Plex Mono',monospace", fontSize: "0.78rem", lineHeight: "1.5", display: "grid", gap: "0.25rem" } });
   root.appendChild(ej);
-  var tabla = api.table(root, ["Transición (A → B)", "Veces", ""]);
+  var tabla = api.table(root, ["Paso: pantalla → la siguiente", "Nº de veces", ""]);
   (function () { var st = document.createElement("style"); st.textContent = ".lab-table.c1m1-tb td,.lab-table.c1m1-tb th{padding:.3rem .28rem!important}@media (max-width:560px){.lab-table.c1m1-tb{font-size:.72rem!important}.lab-table.c1m1-tb th{font-size:.6rem!important}}"; root.appendChild(st); tabla.el.firstChild.classList.add("c1m1-tb"); })();
 
-  ui.slider({ label: "Prob. de abandonar al ver el pago extra", min: 0.05, max: 0.95, step: 0.05, value: pPago,
+  ui.slider({ label: "2 · De cada 100 que ven el pago extra, ¿cuántos abandonan?", min: 0.05, max: 0.95, step: 0.05, value: pPago,
     fmt: function (v) { return Math.round(v * 100) + " %"; }, onInput: function (v) { pPago = v; simular(); } });
-  ui.button("Simular otras 300 sesiones", function () { seed += 7; simular(); }, "primary");
+  ui.button("1 · Simular otras 300 sesiones", function () { seed += 7; simular(); }, "primary");
 
   function grafo() {
     return {
@@ -57,9 +57,12 @@ Lab.register("curso1/c1m1-secuencias", function (root, api) {
       var origen = k.split(" → ")[0], frac = trans[k] / visitas[origen];
       if (!peor || frac > peor.frac) peor = { origen: origen, n: trans[k], v: visitas[origen], frac: frac };
     });
-    out.set("Sesiones: <b>" + N + "</b> · llegan al final de la temporada: <b>" + finales + "</b> (" + (100 * finales / N).toFixed(1) + " %) · abandonos: <b>" + (N - finales) + "</b><br>" +
-      "Mayor fuga: <span class='bad'>" + peor.origen + " → Abandona</span> en <b>" + peor.n + " de " + peor.v + "</b> visitas (<b>" + (100 * peor.frac).toFixed(0) + " %</b>)");
+    out.set("De <b>" + N + "</b> sesiones simuladas, <b>" + finales + "</b> (" + (100 * finales / N).toFixed(0) + " %) llegan al final de la temporada y <b>" + (N - finales) + "</b> abandonan por el camino.<br>" +
+      "La pantalla que más gente pierde (la <b>mayor fuga</b>) es <b>" + peor.origen + "</b>: de las " + peor.v + " veces que alguien llega ahí, <b>" + peor.n + "</b> se van (<b>" + (100 * peor.frac).toFixed(0) + " %</b>).<br>" +
+      (peor.origen === "Pago extra" ? "<span class='bad'>⚠ Ese es el punto débil del recorrido: es donde conviene actuar primero.</span>"
+        : "<span class='good'>✓ El pago extra ya no es el problema: ahora la mayor fuga es otra pantalla, y mucho más pequeña.</span>"));
     ej.innerHTML = "";
+    ej.appendChild(api.el("div", { style: { fontFamily: "'IBM Plex Sans',system-ui,sans-serif", color: "var(--ink-2)" } }, "Así se ven 4 de las sesiones (verde = llega al final · naranja = abandona):"));
     sesiones.slice(0, 4).forEach(function (s, i) {
       var buena = s[s.length - 1] === "Final";
       ej.appendChild(api.el("div", { style: { color: buena ? "var(--oliva-ink)" : "var(--terracota-ink)" } }, "Sesión " + (i + 1) + ": " + s.join(" → ")));

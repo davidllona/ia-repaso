@@ -2,7 +2,10 @@
    tiene el logit z0; las otras K−1 clases valen 0. Se compara pérdida y gradiente con el caso correcto. */
 Lab.register("curso4/c4m5-doble-softmax", function (root, api) {
   var D = api.d, M = api.math;
-  var S = { z0: 5, K: 10 };
+  var S = { z0: 0, K: 10 };
+  var ui = api.controls(root), out = api.readout(root);
+  ui.slider({ label: "1 · Logit del género correcto (z0; los demás valen 0)", min: 0, max: 20, step: 0.1, value: S.z0, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.z0 = v; update(); } });
+  ui.slider({ label: "2 · Número de géneros (K)", min: 2, max: 20, step: 1, value: S.K, fmt: function (v) { return v; }, onInput: function (v) { S.K = v; update(); } });
   var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
   row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
   var vA = api.view(colA, { aspect: 1.45, minH: 190, maxH: 300, label: "Pérdida según el logit del género correcto, bien y con doble softmax" });
@@ -10,10 +13,6 @@ Lab.register("curso4/c4m5-doble-softmax", function (root, api) {
   var pA = api.plot(vA, optA);
   var vB = api.view(colB, { aspect: 1.45, minH: 190, maxH: 300, label: "Gradiente respecto a z0, bien y con doble softmax" });
   var pB = api.plot(vB, { xr: [0, 20], yr: [-1, 0], xticks: 4, yticks: 4, xlabel: "z0 (logit del género correcto)", pad: { l: 44, r: 10, t: 22, b: 36 } });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.68rem, 2.5vw, .8rem)";
-  ui.slider({ label: "z0: logit del género correcto (los demás valen 0)", min: 0, max: 20, step: 0.1, value: S.z0, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.z0 = v; update(); } });
-  ui.slider({ label: "K: número de géneros (clases)", min: 2, max: 20, step: 1, value: S.K, fmt: function (v) { return v; }, onInput: function (v) { S.K = v; update(); } });
   function calc(z0, K) {
     var e0 = Math.exp(z0), p0 = e0 / (e0 + K - 1), po = (1 - p0) / (K - 1);
     var L1 = -Math.log(p0), g1 = p0 - 1;
@@ -39,19 +38,22 @@ Lab.register("curso4/c4m5-doble-softmax", function (root, api) {
     var floor = Math.log(1 + (S.K - 1) / Math.E);
     ctx.save(); pA.clip(ctx); D.line(ctx, pA.box.x, pA.y(floor), pA.box.x + pA.box.w, pA.y(floor), C.terracota, 1.2, [5, 3]); ctx.restore();
     D.text(ctx, "pérdida", 8, 14, { size: 11, weight: 700, color: C.ink2 });
-    D.text(ctx, "bien", pA.box.x + 6, pA.box.y + 12, { size: 10.5, weight: 700, color: C.cobaltoInk });
-    D.text(ctx, "doble softmax (suelo " + floor.toFixed(2) + ")", pA.box.x + pA.box.w - 4, pA.y(floor) - 5, { size: 10, weight: 700, color: C.terracotaInk, align: "right" });
+    D.text(ctx, "bien hecho", pA.box.x + 6, pA.box.y + 12, { size: 11, weight: 700, color: C.cobaltoInk });
+    D.text(ctx, "doble softmax (suelo " + floor.toFixed(2) + ")", pA.box.x + pA.box.w - 4, pA.y(floor) - 5, { size: 11, weight: 700, color: C.terracotaInk, align: "right" });
   });
   vB.draw(function (ctx, w, h, C) {
     pB.yr = [-1, 0];
     curves(ctx, pB, "g1", "g2", C);
-    D.text(ctx, "gradiente dL/dz0", 8, 14, { size: 11, weight: 700, color: C.ink2 });
+    D.text(ctx, "gradiente (empuje para mejorar)", 8, 14, { size: 11, weight: 700, color: C.ink2 });
   });
+  function f(v, n) { return v.toFixed(n).replace("-", "−").replace(".", ","); }
   function update() {
-    var r = calc(S.z0, S.K);
-    out.set("K = <b>" + S.K + "</b> · z0 = <b>" + S.z0.toFixed(1) + "</b> · la red dice p0 = <b>" + (r.p0 * 100).toFixed(2) + "%</b> al género correcto<br>" +
-      "<span class='good'>bien</span>: pérdida <b>" + r.L1.toFixed(4) + "</b>, gradiente <b>" + (r.g1 >= 0 ? "+" : "") + r.g1.toFixed(5) + "</b><br>" +
-      "<span class='bad'>doble softmax</span>: pérdida <b>" + r.L2.toFixed(4) + "</b>, gradiente <b>" + (r.g2 >= 0 ? "+" : "") + r.g2.toFixed(5) + "</b> · suelo ln(1 + (K−1)/e) = " + Math.log(1 + (S.K - 1) / Math.E).toFixed(4));
+    var r = calc(S.z0, S.K), floor = Math.log(1 + (S.K - 1) / Math.E);
+    out.set("Con " + S.K + " géneros y z0 = " + f(S.z0, 1) + ", el modelo da un <b>" + f(r.p0 * 100, 1) + " %</b> al género correcto.<br>" +
+      "<span class='good'>✓ Bien hecho</span> (softmax solo dentro de la pérdida): pérdida <b>" + f(r.L1, 3) + "</b>, gradiente <b>" + f(r.g1, 3) + "</b>.<br>" +
+      "<span class='bad'>⚠ Doble softmax</span>: pérdida <b>" + f(r.L2, 3) + "</b>, gradiente <b>" + f(r.g2, 3) + "</b>" +
+      (Math.abs(r.g1) > 0.05 && Math.abs(r.g2) < Math.abs(r.g1) / 1.5 ? " (" + f(Math.abs(r.g1 / r.g2), 1) + " veces menos empuje)" : "") +
+      ". Por mucho que suba z0, nunca bajará de <b>" + f(floor, 2) + "</b>.");
     vA.redraw(); vB.redraw();
   }
   update();

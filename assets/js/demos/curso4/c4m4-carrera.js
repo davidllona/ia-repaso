@@ -9,18 +9,18 @@ Lab.register("curso4/c4m4-carrera", function (root, api) {
   var S = { start: "malo", lr: 0.1, epoch: 0, max: 2000 };
   var A, B, hist, loop, ready = false;
 
-  var view = api.view(root, { aspect: 1.9, minH: 230, maxH: 360, label: "Los 14 usuarios y las dos curvas sigmoides, una entrenada con MSE y otra con entropía cruzada" });
-  var plot = api.plot(view, { xr: [0, 9], yr: [-0.2, 1.2], xticks: 9, yticks: 7, xlabel: "días sin abrir la app", ylabel: "p (cancelar)", pad: { l: 50, r: 10, t: 10, b: 36 }, yfmt: function (v) { return (+v.toFixed(1)).toString(); } });
-  var view2 = api.view(root, { aspect: 3.4, minH: 150, maxH: 230, label: "Pérdida de entropía cruzada de cada modelo en cada época" });
-  var plot2 = api.plot(view2, { xr: [0, S.max], yr: [0, 4], xticks: 4, yticks: 4, xlabel: "época", ylabel: "BCE medida", pad: { l: 46, r: 16, t: 10, b: 34 } });
-  api.legend(root, [[api.colors().cobalto, "entrenado con BCE"], [api.colors().terracota, "entrenado con MSE"]]);
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
   var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "Punto de partida", value: S.start, options: [["malo", "Confiado y equivocado (w = −2, b = 8)"], ["neutro", "Neutro (w = 0, b = 0)"], ["inv", "Al revés (w = −2.5, b = 5)"]], onChange: function (v) { S.start = v; reset(); } });
-  ui.slider({ label: "Learning rate", min: 0.02, max: 1, step: 0.02, value: S.lr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.lr = v; reset(); } });
+  ui.select({ label: "1 · Punto de partida", value: S.start, options: [["malo", "Confiado y equivocado (w = −2, b = 8)"], ["neutro", "Neutro (w = 0, b = 0)"], ["inv", "Al revés (w = −2,5, b = 5)"]], onChange: function (v) { S.start = v; reset(); } });
+  ui.slider({ label: "2 · Learning rate (tamaño del paso)", min: 0.02, max: 1, step: 0.02, value: S.lr, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { S.lr = v; reset(); } });
   var bPlay = ui.button("Ejecutar", function () { if (loop.running) loop.stop(); else { if (S.epoch >= S.max) reset(); if (api.reduceMotion) { advance(S.max - S.epoch); redraw(); } else loop.start(); } }, "primary");
   ui.button("+ 100 épocas", function () { advance(100); redraw(); });
   ui.button("Volver al inicio", function () { reset(); });
 
+  var view = api.view(root, { aspect: 1.9, minH: 230, maxH: 360, label: "Los 14 usuarios y las dos curvas sigmoides, una entrenada con MSE y otra con entropía cruzada" });
+  var plot = api.plot(view, { xr: [0, 9], yr: [-0.2, 1.2], xticks: 9, yticks: 7, xlabel: "días sin abrir la app", ylabel: "p (cancelar)", pad: { l: 50, r: 10, t: 10, b: 36 }, yfmt: function (v) { return (+v.toFixed(1)).toString(); } });
+  var view2 = api.view(root, { aspect: 3.4, minH: 150, maxH: 230, label: "Pérdida de entropía cruzada de cada modelo en cada época" });
+  var plot2 = api.plot(view2, { xr: [0, S.max], yr: [0, 4], xticks: 4, yticks: 4, xlabel: "época", ylabel: "entropía cruzada", pad: { l: 46, r: 16, t: 10, b: 34 } });
   function sig(z) { return 1 / (1 + Math.exp(-z)); }
   function loss(m, kind) { var s = 0, i, p; for (i = 0; i < X.length; i++) { p = sig(m.w * X[i] + m.b); if (kind === "bce") { p = M.clamp(p, 1e-12, 1 - 1e-12); s -= Y[i] ? Math.log(p) : Math.log(1 - p); } else s += (p - Y[i]) * (p - Y[i]); } return s / X.length; }
   function acc(m) { var ok = 0, i; for (i = 0; i < X.length; i++) if ((sig(m.w * X[i] + m.b) > 0.5) === (Y[i] === 1)) ok++; return ok / X.length; }
@@ -48,7 +48,7 @@ Lab.register("curso4/c4m4-carrera", function (root, api) {
     D.line(ctx, plot.x(0), plot.y(0.5), plot.x(9), plot.y(0.5), C.line, 1.2, [5, 4]);
     for (i = 0; i <= 90; i++) { xx = 9 * i / 90; a.push([plot.x(xx), plot.y(sig(A.w * xx + A.b))]); b.push([plot.x(xx), plot.y(sig(B.w * xx + B.b))]); }
     D.path(ctx, b, C.terracota, 3); D.path(ctx, a, C.cobalto, 3);
-    for (i = 0; i < X.length; i++) D.circle(ctx, plot.x(X[i]), plot.y(Y[i]), 5.5, Y[i] ? C.cobaltoWash : C.terracotaWash, C.ink, 1.8);
+    for (i = 0; i < X.length; i++) D.circle(ctx, plot.x(X[i]), plot.y(Y[i]), 5.5, C.surface, C.muted, 1.8);
     ctx.restore();
   });
   view2.draw(function (ctx, w, h, C) {
@@ -62,9 +62,12 @@ Lab.register("curso4/c4m4-carrera", function (root, api) {
   });
   function redraw() {
     view.redraw(); view2.redraw();
-    out.set("época <b>" + S.epoch + "</b> de " + S.max + " · lr = " + S.lr.toFixed(2) + "<br>" +
-      "<span style='color:" + api.colors().cobaltoInk + "'>BCE</span>: w = <b>" + A.w.toFixed(3) + "</b>, b = <b>" + A.b.toFixed(3) + "</b> · BCE = <b>" + loss(A, "bce").toFixed(4) + "</b> · accuracy = <b>" + acc(A).toFixed(3) + "</b><br>" +
-      "<span style='color:" + api.colors().terracotaInk + "'>MSE</span>: w = <b>" + B.w.toFixed(3) + "</b>, b = <b>" + B.b.toFixed(3) + "</b> · MSE = " + loss(B, "mse").toFixed(4) + " · BCE medida = <b>" + loss(B, "bce").toFixed(4) + "</b> · accuracy = <b>" + acc(B).toFixed(3) + "</b>");
+    var la = loss(A, "bce"), lb = loss(B, "bce");
+    var t = "Época <b>" + S.epoch + "</b> de " + S.max + ". Para compararlos, a los dos se les mide lo mismo: la entropía cruzada.<br>" +
+      "<span style='color:" + api.colors().cobaltoInk + "'><b>Entrenado con entropía cruzada</b></span>: error <b>" + fc(la, 3) + "</b>, acierta <b>" + Math.round(acc(A) * 14) + " de 14</b> (w = " + fc(A.w, 2) + ", b = " + fc(A.b, 2) + ").<br>" +
+      "<span style='color:" + api.colors().terracotaInk + "'><b>Entrenado con MSE</b></span>: error <b>" + fc(lb, 3) + "</b>, acierta <b>" + Math.round(acc(B) * 14) + " de 14</b> (w = " + fc(B.w, 2) + ", b = " + fc(B.b, 2) + ").";
+    if (S.epoch > 0) t += "<br>" + (lb > la + 0.3 ? "<span class='bad'>⚠ El de MSE está atascado en una meseta: su gradiente es diminuto.</span>" : "<span class='good'>✓ Los dos han aprendido.</span>");
+    out.set(t);
   }
   ready = true; reset();
   return { destroy: function () { loop.stop(); } };

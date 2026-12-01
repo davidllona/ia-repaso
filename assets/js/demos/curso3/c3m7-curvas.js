@@ -53,17 +53,17 @@ Lab.register("curso3/c3m7-curvas", function (root, api) {
     run = { LT: LT, LV: LV, n: n2, best: bestS, stop: S.es && stop >= 0 ? stop : -1, jumps: jumps };
   }
 
-  var view = api.view(root, { aspect: 1.9, minH: 250, maxH: 340, label: "Pérdida de entrenamiento (25 películas) y de validación (100 películas) por época, en escala logarítmica" });
-  var plot = api.plot(view, { xr: [0, NMAX], yr: [-2, 0], xticks: 4, yticks: 2, grid: true, pad: { l: 46, r: 12, t: 12, b: 34 }, xlabel: "época",
-    yfmt: function (v) { return v === -2 ? "0,01" : v === -1 ? "0,1" : "1"; } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Neuronas ocultas (capacidad)", min: 2, max: 60, step: 1, value: S.H, onInput: function (v) { S.H = v; update(); } });
-  var l2s = ui.slider({ label: "Regularización L2 (λ)", min: 0, max: 6, step: 1, value: 0, fmt: function (v) { return L2V[v] === 0 ? "0" : String(L2V[v]).replace(".", ","); }, onInput: function (v) { S.l2 = L2V[v]; update(); } });
-  ui.slider({ label: "Learning rate", min: 0.002, max: 0.4, step: 0.002, value: S.lr, fmt: function (v) { return v.toFixed(3).replace(".", ","); }, onInput: function (v) { S.lr = v; update(); } });
-  ui.slider({ label: "EarlyStopping · patience", min: 3, max: 80, step: 1, value: S.pat, onInput: function (v) { S.pat = v; update(); } });
-  ui.toggle({ label: "EarlyStopping activo", value: S.es, onChange: function (v) { S.es = v; update(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "Regularización L2 (λ): freno a los pesos grandes", min: 0, max: 6, step: 1, value: 0, fmt: function (v) { return L2V[v] === 0 ? "0" : String(L2V[v]).replace(".", ","); }, onInput: function (v) { S.l2 = L2V[v]; update(); } });
+  ui.slider({ label: "Learning rate (tamaño de cada paso)", min: 0.002, max: 0.4, step: 0.002, value: S.lr, fmt: function (v) { return v.toFixed(3).replace(".", ","); }, onInput: function (v) { S.lr = v; update(); } });
+  ui.slider({ label: "Neuronas ocultas (capacidad de la red)", min: 2, max: 60, step: 1, value: S.H, onInput: function (v) { S.H = v; update(); } });
+  ui.slider({ label: "Paciencia de EarlyStopping (épocas sin mejorar)", min: 3, max: 80, step: 1, value: S.pat, onInput: function (v) { S.pat = v; update(); } });
+  ui.toggle({ label: "Activar EarlyStopping", value: S.es, onChange: function (v) { S.es = v; update(); } });
   ui.button("Otro ruido (otra semilla)", function () { S.seed = S.seed % 9 + 1; makeData(); update(); });
-  api.legend(root, [[api.colors().cobalto, "pérdida de entrenamiento"], [api.colors().terracota, "pérdida de validación"], [api.colors().oliva, "mejor época"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.9, minH: 260, maxH: 340, label: "Pérdida de entrenamiento (25 películas) y de validación (100 películas) por época, en escala logarítmica" });
+  var plot = api.plot(view, { xr: [0, NMAX], yr: [-2, 0], xticks: 4, yticks: 2, grid: true, pad: { l: 54, r: 12, t: 12, b: 36 }, xlabel: "época (vueltas a los datos)", ylabel: "error",
+    yfmt: function (v) { return v === -2 ? "0,01" : v === -1 ? "0,1" : "1"; } });
 
   function lg(v) { return Math.log10(Math.max(v, 1e-3)); }
   view.draw(function (ctx, w, h, C) {
@@ -77,26 +77,28 @@ Lab.register("curso3/c3m7-curvas", function (root, api) {
       D.path(ctx, pts, c[1], 2.2);
     });
     ctx.restore();
-    D.text(ctx, "ruido de los datos (σ² = 0,09)", b.x + b.w - 5, plot.y(lg(SIG * SIG)) - 5, { align: "right", size: 10.5, color: C.muted });
+    D.text(ctx, "suelo: ruido de los datos (0,09)", b.x + b.w - 5, plot.y(lg(SIG * SIG)) + 14, { align: "right", size: 11, color: C.muted });
     D.circle(ctx, plot.x(run.best + 1), plot.y(lg(run.LV[run.best])), 5.5, C.oliva, C.ink, 1.5);
     if (run.stop >= 0) {
       D.line(ctx, plot.x(run.stop + 1), b.y, plot.x(run.stop + 1), b.y + b.h, C.ink, 2);
-      D.text(ctx, "para", plot.x(run.stop + 1) - 4, b.y + 12, { align: "right", size: 11, weight: 700, color: C.ink });
+      D.text(ctx, "se para", plot.x(run.stop + 1) + 4, b.y + 12, { size: 11, weight: 700, color: C.ink });
     }
   });
 
+  function f3(v) { return v.toFixed(3).replace(".", ","); }
   function diagnose() {
     var r = run, lastT = r.LT[r.n - 1], lastV = r.LV[r.n - 1], bestV = r.LV[r.best], noise = SIG * SIG;
-    if (r.jumps > 8) return "<span class='bad'>Learning rate demasiado alto</span>: la pérdida de entrenamiento sube y baja a saltos (" + r.jumps + " subidas bruscas). Baja el learning rate.";
-    if (bestV > 2.2 * noise && lastT > 1.6 * noise) return "<span class='bad'>Infraajuste</span>: las dos curvas siguen altas, por encima del ruido. Faltan neuronas, épocas o menos regularización.";
-    if (lastV > 1.25 * bestV && lastV > lastT * 1.6) return "<span class='bad'>Sobreajuste</span>: el entrenamiento sigue bajando pero la validación ha subido " + Math.round((lastV / bestV - 1) * 100) + " % desde su mínimo. Activa EarlyStopping, sube λ o reduce neuronas.";
-    return "<span class='good'>Ajuste sano</span>: la validación está cerca del mínimo y de la curva de entrenamiento. Detenerse en la mejor época es lo correcto.";
+    if (r.jumps > 8) return "<span class='bad'>⚠ <b>Learning rate demasiado alto</b>: la curva azul sube y baja a saltos (" + r.jumps + " subidas bruscas). Los pasos son tan largos que se pasa de largo.</span>";
+    if (lastT > noise && lastV > 1.4 * noise) return "<span class='bad'>⚠ <b>Infraajuste</b>: la curva azul ya no baja de la raya del ruido y la naranja acaba muy por encima. El modelo no llega a captar la forma de los datos (demasiado freno, pocas neuronas o pocas épocas).</span>";
+    if (lastV > 1.25 * bestV && lastV > lastT * 1.6) return "<span class='bad'>⚠ <b>Sobreajuste</b>: la curva naranja ha subido un " + Math.round((lastV / bestV - 1) * 100) + " % desde su mínimo y queda muy por encima de la azul. La red se aprende de memoria las 25 películas y falla con las nuevas.</span>";
+    return "<span class='good'>✓ <b>Ajuste sano</b>: la curva naranja termina cerca de su mínimo y cerca de la azul.</span>";
   }
   function update() {
     train();
     var r = run;
-    out.set("<b>Épocas entrenadas:</b> " + r.n + (r.stop >= 0 ? " (EarlyStopping paró en la " + (r.stop + 1) + ")" : " (sin parada)") +
-      "<br><b>Mejor val_loss:</b> " + r.LV[r.best].toFixed(3).replace(".", ",") + " en la época " + (r.best + 1) + " · <b>train_loss final:</b> " + r.LT[r.n - 1].toFixed(3).replace(".", ",") + " · <b>val_loss final:</b> " + r.LV[r.n - 1].toFixed(3).replace(".", ",") +
+    out.set((r.stop >= 0 ? "EarlyStopping ha <b>parado en la época " + (r.stop + 1) + "</b>: llevaba " + S.pat + " épocas seguidas sin mejorar la validación, y se queda con los pesos de la mejor."
+                          : "Ha entrenado las <b>" + r.n + " épocas</b> enteras" + (S.es ? " (la validación nunca dejó de mejorar " + S.pat + " épocas seguidas)." : ", sin parada automática.")) +
+      "<br>La validación tocó su mínimo, <b>" + f3(r.LV[r.best]) + "</b>, en la época <b>" + (r.best + 1) + "</b> (punto verde). En la última época: entrenamiento <b>" + f3(r.LT[r.n - 1]) + "</b>, validación <b>" + f3(r.LV[r.n - 1]) + "</b>." +
       "<br>" + diagnose());
     view.redraw();
   }

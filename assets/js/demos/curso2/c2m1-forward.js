@@ -24,17 +24,17 @@ Lab.register("curso2/c2m1-forward", function (root, api) {
     return R;
   }
 
+  var uiPasos = api.controls(root), out = api.readout(root);
+  uiPasos.button("◀ Paso anterior", function () { S.step = Math.max(0, S.step - 1); update(); });
+  uiPasos.button("Paso siguiente ▶", function () { S.step = Math.min(7, S.step + 1); update(); }, "primary");
+  uiPasos.button("Calcular todo", function () { S.step = 7; update(); });
   var view = api.view(root, { aspect: 2.0, minH: 290, maxH: 400, label: "Red neuronal 2-2-1 que predice si un usuario terminará una película, con los valores calculados paso a paso" });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
+  var ui = api.controls(root);
   function upd() { S.step = Math.min(S.step, 7); update(); }
   ui.slider({ label: "x₁ · encaje del género con el usuario", min: -2, max: 2, step: 0.1, value: S.x1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x1 = v; upd(); } });
   ui.slider({ label: "x₂ · duración de la peli", min: -2, max: 2, step: 0.1, value: S.x2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x2 = v; upd(); } });
   ui.select({ label: "Activación de la capa oculta", value: "sigmoid", options: [["sigmoid", "Sigmoide"], ["tanh", "tanh"], ["relu", "ReLU"]], onChange: function (v) { S.act = v; upd(); } });
-  ui.segmented({ label: "Respuesta correcta y (para la pérdida)", value: 1, options: [[1, "y = 1 (la termina)"], [0, "y = 0 (la abandona)"]], onChange: function (v) { S.y = v; upd(); } });
-  ui.button("◀ Paso anterior", function () { S.step = Math.max(0, S.step - 1); update(); });
-  ui.button("Paso siguiente ▶", function () { S.step = Math.min(7, S.step + 1); update(); }, "primary");
-  ui.button("Calcular todo", function () { S.step = 7; update(); });
+  ui.segmented({ label: "Respuesta correcta y (solo se usa en el último paso, la pérdida)", value: 1, options: [[1, "y = 1 (la termina)"], [0, "y = 0 (la abandona)"]], onChange: function (v) { S.y = v; upd(); } });
   ui.button("Pesos al azar", function () {
     var r = api.rng(S.seed++); Object.keys(S.P).forEach(function (k) { S.P[k] = Math.round(r.normal(0, 0.8) * 10) / 10; }); update();
   });
@@ -79,19 +79,20 @@ Lab.register("curso2/c2m1-forward", function (root, api) {
 
   function update() {
     var R = calc(), P = S.P, A = ACT[S.act], st = S.step, s = "";
-    var titles = ["Paso 0 · Entran los datos", "Paso 1 · Suma ponderada de la neurona oculta 1", "Paso 2 · Activación de la neurona oculta 1",
-      "Paso 3 · Suma ponderada de la neurona oculta 2", "Paso 4 · Activación de la neurona oculta 2", "Paso 5 · Suma ponderada de la salida",
-      "Paso 6 · Activación de la salida: la predicción (¿la termina?)", "Paso 7 · Pérdida (entropía cruzada binaria)"];
+    var titles = ["Paso 0 de 7 · Entran los datos", "Paso 1 de 7 · La neurona oculta 1 suma", "Paso 2 de 7 · La neurona oculta 1 se activa",
+      "Paso 3 de 7 · La neurona oculta 2 suma", "Paso 4 de 7 · La neurona oculta 2 se activa", "Paso 5 de 7 · La salida suma",
+      "Paso 6 de 7 · La salida se activa: la predicción", "Paso 7 de 7 · La nota: la pérdida"];
+    var actNom = { sigmoid: "sigmoide", tanh: "tanh", relu: "ReLU" }[S.act];
     s += "<b>" + titles[st] + "</b><br>";
-    if (st === 0) s += "x₁ = " + S.x1.toFixed(1) + " · x₂ = " + S.x2.toFixed(1) + ". Pulsa «Paso siguiente» y sigue cada multiplicación.";
-    if (st === 1) s += "z₁ = w₁₁·x₁ + w₁₂·x₂ + b₁<br>&nbsp;&nbsp;&nbsp;= " + par(P.w11, 2) + "·" + par(S.x1, 1) + " + " + par(P.w12, 2) + "·" + par(S.x2, 1) + " + " + par(P.b1, 2) + "<br>&nbsp;&nbsp;&nbsp;= " + n4(P.w11 * S.x1) + " + " + par(P.w12 * S.x2, 4) + " + " + par(P.b1, 4) + " = <b>" + n4(R.z1) + "</b>";
-    if (st === 2) s += "h₁ = " + A.sym + "(z₁) = " + A.def(R.z1) + " = <b>" + n4(R.h1) + "</b>";
-    if (st === 3) s += "z₂ = w₂₁·x₁ + w₂₂·x₂ + b₂<br>&nbsp;&nbsp;&nbsp;= " + par(P.w21, 2) + "·" + par(S.x1, 1) + " + " + par(P.w22, 2) + "·" + par(S.x2, 1) + " + " + par(P.b2, 2) + "<br>&nbsp;&nbsp;&nbsp;= " + n4(P.w21 * S.x1) + " + " + par(P.w22 * S.x2, 4) + " + " + par(P.b2, 4) + " = <b>" + n4(R.z2) + "</b>";
-    if (st === 4) s += "h₂ = " + A.sym + "(z₂) = " + A.def(R.z2) + " = <b>" + n4(R.h2) + "</b>";
-    if (st === 5) s += "z_o = v₁·h₁ + v₂·h₂ + c<br>&nbsp;&nbsp;&nbsp;= " + par(P.v1, 2) + "·" + n4(R.h1) + " + " + par(P.v2, 2) + "·" + n4(R.h2) + " + " + par(P.c, 2) + "<br>&nbsp;&nbsp;&nbsp;= " + n4(P.v1 * R.h1) + " + " + par(P.v2 * R.h2, 4) + " + " + par(P.c, 4) + " = <b>" + n4(R.zo) + "</b>";
-    if (st === 6) s += "ŷ = σ(z_o) = 1 / (1 + e^(−" + n4(R.zo) + ")) = <b>" + n4(R.yh) + "</b> → la red dice «" + (R.yh > 0.5 ? "la terminará, probabilidad " : "la abandonará; probabilidad de terminarla ") + (R.yh * 100).toFixed(1) + " %»";
-    if (st === 7) s += "L = −[y·ln(ŷ) + (1 − y)·ln(1 − ŷ)]<br>&nbsp;&nbsp;= " + (S.y === 1 ? "−ln(" + n4(R.yh) + ")" : "−ln(1 − " + n4(R.yh) + ")") + " = <b>" + n4(R.L) + "</b>" +
-      (R.L > 0.6 ? "<br><span class='bad'>Pérdida alta: la red todavía no acierta.</span>" : "<br><span class='good'>Pérdida baja: la red acierta.</span>");
+    if (st === 0) s += "El usuario tiene x₁ = <b>" + S.x1.toFixed(1) + "</b> (encaje del género) y x₂ = <b>" + S.x2.toFixed(1) + "</b> (duración). Las neuronas de dentro aún no han calculado nada: por eso tienen «?». Pulsa «Paso siguiente ▶».";
+    if (st === 1) s += "Multiplica cada dato por el peso de su línea y suma el bias: z₁ = " + par(P.w11, 2) + "·" + par(S.x1, 1) + " + " + par(P.w12, 2) + "·" + par(S.x2, 1) + " + " + par(P.b1, 2) + " = " + n4(P.w11 * S.x1) + " + " + par(P.w12 * S.x2, 4) + " + " + par(P.b1, 4) + " = <b>" + n4(R.z1) + "</b>.";
+    if (st === 2) s += "La activación (" + actNom + ") transforma esa suma: h₁ = " + A.sym + "(" + n4(R.z1) + ") = <b>" + n4(R.h1) + "</b>. Ese número ya aparece dentro del círculo h₁.";
+    if (st === 3) s += "La misma cuenta, con sus propios pesos: z₂ = " + par(P.w21, 2) + "·" + par(S.x1, 1) + " + " + par(P.w22, 2) + "·" + par(S.x2, 1) + " + " + par(P.b2, 2) + " = " + n4(P.w21 * S.x1) + " + " + par(P.w22 * S.x2, 4) + " + " + par(P.b2, 4) + " = <b>" + n4(R.z2) + "</b>.";
+    if (st === 4) s += "Activación: h₂ = " + A.sym + "(" + n4(R.z2) + ") = <b>" + n4(R.h2) + "</b>. La capa oculta ya está completa.";
+    if (st === 5) s += "Ahora las entradas de la salida son h₁ y h₂: z_o = " + par(P.v1, 2) + "·" + n4(R.h1) + " + " + par(P.v2, 2) + "·" + n4(R.h2) + " + " + par(P.c, 2) + " = " + n4(P.v1 * R.h1) + " + " + par(P.v2 * R.h2, 4) + " + " + par(P.c, 4) + " = <b>" + n4(R.zo) + "</b>.";
+    if (st === 6) s += "La sigmoide de la salida lo convierte en probabilidad: ŷ = σ(" + n4(R.zo) + ") = <b>" + n4(R.yh) + "</b>. La red dice: <b>" + (R.yh * 100).toFixed(1) + " %</b> de que termine la peli" + (Math.abs(R.yh - 0.5) < 0.05 ? ", casi una moneda al aire." : ".");
+    if (st === 7) s += "Ahora sí se usa la respuesta correcta (y = " + S.y + ", " + (S.y ? "la termina" : "la abandona") + "): pérdida L = " + (S.y === 1 ? "−ln(" + n4(R.yh) + ")" : "−ln(1 − " + n4(R.yh) + ")") + " = <b>" + n4(R.L) + "</b>. Cuanto más baja, mejor." +
+      (R.L > 0.6 ? "<br><span class='bad'>⚠ Pérdida alta: la red todavía no acierta.</span>" : "<br><span class='good'>✓ Pérdida baja: la red acierta.</span>");
     out.set(s);
     view.redraw();
   }

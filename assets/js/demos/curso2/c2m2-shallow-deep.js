@@ -19,7 +19,7 @@ Lab.register("curso2/c2m2-shallow-deep", function (root, api) {
   var vC = api.view(root, { aspect: 3.4, minH: 140, maxH: 200, label: "Accuracy en test de las dos redes por época" });
   var pC = api.plot(vC, { xr: [0, 100], yr: [0.4, 1], xticks: 5, yticks: 3, xlabel: "época (epoch)", ylabel: "accuracy test", yfmt: function (v) { return Math.round(v * 100) + "%"; }, pad: { l: 46, r: 10, t: 8, b: 40 } });
   var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "Datos", value: st.ds, options: Object.keys(DS).map(function (k) { return [k, DS[k].name]; }), onChange: function (v) { st.ds = v; rebuild(true); } });
+  ui.select({ label: "Datos (forma de las películas en el plano)", value: st.ds, options: Object.keys(DS).map(function (k) { return [k, DS[k].name]; }), onChange: function (v) { st.ds = v; rebuild(true); } });
   ui.slider({ label: "A · poco profunda: neuronas de su única capa", min: 4, max: 128, step: 1, value: st.wide, onInput: function (v) { st.wide = v; rebuild(false); } });
   ui.slider({ label: "B · profunda: neuronas por capa", min: 2, max: 16, step: 1, value: st.narrow, onInput: function (v) { st.narrow = v; rebuild(false); } });
   ui.segmented({ label: "B · profunda: capas ocultas", value: st.depth, options: [[2, "2"], [3, "3"], [4, "4"]], onChange: function (v) { st.depth = v; rebuild(false); } });
@@ -87,13 +87,14 @@ Lab.register("curso2/c2m2-shallow-deep", function (root, api) {
     var a = info(A, hA), b = info(B, hB), archB = B.sizes.slice(1, -1).join("·");
     var msg = "";
     if (epoch >= 100) {
-      if (b.te - a.te > 0.08) msg = "<br><span class='good'>Con los mismos parámetros, la red profunda ya separa mucho mejor.</span>";
-      else if (a.te - b.te > 0.08) msg = "<br><span class='bad'>Aquí la poco profunda va por delante: con datos sencillos, o pocas capas, la profundidad no ayuda.</span>";
-      else msg = "<br>Rendimiento parecido: este problema no necesita profundidad (o a alguna le faltan épocas).";
+      if (b.te - a.te > 0.08) msg = "<br><span class='good'>✓ Con los mismos parámetros, la red profunda separa mucho mejor.</span>";
+      else if (a.te - b.te > 0.08) msg = "<br><span class='bad'>⚠ Aquí la poco profunda va por delante: con datos sencillos, o pocas capas, la profundidad no ayuda.</span>";
+      else msg = "<br>Rendimiento parecido: este problema no necesita profundidad.";
     }
-    out.set("época <b>" + epoch + "</b> / " + MAXEP + " · mismo optimizador (Adam 0.01), mismo batch (32) y mismos datos<br>" +
-      "<b>A</b> 1 capa de " + st.wide + " → <b>" + a.p + "</b> parámetros · acc train " + pct(a.tr) + " · acc test <b>" + pct(a.te) + "</b><br>" +
-      "<b>B</b> " + st.depth + " capas de " + st.narrow + " (" + archB + ") → <b>" + b.p + "</b> parámetros · acc train " + pct(b.tr) + " · acc test <b>" + pct(b.te) + "</b>" + msg);
+    var same = a.p === b.p ? "Las dos tienen <b>" + a.p + "</b> parámetros" : "A tiene <b>" + a.p + "</b> parámetros y B <b>" + b.p + "</b>";
+    out.set((epoch ? "Época <b>" + epoch + "</b> de " + MAXEP + ". " : "Aún sin entrenar. Pulsa «▶ Entrenar las dos». ") + same + ", y entrenan igual (Adam 0.01, lotes de 32, mismos datos)." +
+      "<br><b>A</b> · 1 capa de " + st.wide + ": acierta el <b>" + pct(a.te) + "</b> de las pelis de test (" + pct(a.tr) + " en las de entrenamiento)." +
+      "<br><b>B</b> · " + st.depth + " capas de " + st.narrow + ": acierta el <b>" + pct(b.te) + "</b> de las de test (" + pct(b.tr) + " en las de entrenamiento)." + msg);
   }
   rebuild(true);
   vA.draw(drawNet(pA, function () { return A; }, "A · poco profunda", function (C) { return C.cobaltoInk; }));

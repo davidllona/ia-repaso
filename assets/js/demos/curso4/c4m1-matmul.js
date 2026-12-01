@@ -7,13 +7,7 @@ Lab.register("curso4/c4m1-matmul", function (root, api) {
   var TB = [[1, 0, 2, 1], [0, 1, 1, 0], [1, 1, 0, 2], [2, 1, 1, 0]];
   function A(r, c) { return TA[r][c]; }
   function B(r, c) { return TB[r][c]; }
-  var view = api.view(root, { aspect: 2.2, minH: 230, maxH: 320, label: "Producto de matrices: fila de A por columna de B da una celda de C" });
-  var ui = api.controls(root), out = api.readout(root);
-  var OPT = [[1, "1"], [2, "2"], [3, "3"], [4, "4"]];
-  var selM = ui.select({ label: "A tiene m filas (usuarios)", value: 2, options: OPT, onChange: function (v) { st.m = +v; clamp(); update(); } });
-  var selN = ui.select({ label: "A tiene n columnas (géneros)", value: 3, options: OPT, onChange: function (v) { st.n = +v; update(); } });
-  var selP = ui.select({ label: "B tiene p filas (géneros)", value: 3, options: OPT, onChange: function (v) { st.p = +v; update(); } });
-  var selK = ui.select({ label: "B tiene k columnas (películas)", value: 2, options: OPT, onChange: function (v) { st.k = +v; clamp(); update(); } });
+  var ui = api.controls(root);
   ui.button("Siguiente celda ▶", function () {
     if (st.n !== st.p) return;
     st.j++; if (st.j >= st.k) { st.j = 0; st.i = (st.i + 1) % st.m; } update();
@@ -21,6 +15,13 @@ Lab.register("curso4/c4m1-matmul", function (root, api) {
   ui.button("Ejemplo del texto (2×3 por 3×2)", function () { set(2, 3, 3, 2); });
   ui.button("Producto escalar (1×3 por 3×1)", function () { set(1, 3, 3, 1); });
   ui.button("Forma incompatible (2×3 por 2×3)", function () { set(2, 3, 2, 3); });
+  var OPT = [[1, "1"], [2, "2"], [3, "3"], [4, "4"]];
+  var selM = ui.select({ label: "A: filas (usuarios)", value: 2, options: OPT, onChange: function (v) { st.m = +v; clamp(); update(); } });
+  var selN = ui.select({ label: "A: columnas (géneros)", value: 3, options: OPT, onChange: function (v) { st.n = +v; update(); } });
+  var selP = ui.select({ label: "B: filas (géneros)", value: 3, options: OPT, onChange: function (v) { st.p = +v; update(); } });
+  var selK = ui.select({ label: "B: columnas (películas)", value: 2, options: OPT, onChange: function (v) { st.k = +v; clamp(); update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.2, minH: 230, maxH: 320, label: "Producto de matrices: fila de A por columna de B da una celda de C" });
   function set(m, n, p, k) { st.m = m; st.n = n; st.p = p; st.k = k; st.i = 0; st.j = 0; selM.set(m); selN.set(n); selP.set(p); selK.set(k); update(); }
   function clamp() { st.i = Math.min(st.i, st.m - 1); st.j = Math.min(st.j, st.k - 1); }
   var G = null;
@@ -43,8 +44,7 @@ Lab.register("curso4/c4m1-matmul", function (root, api) {
           hot = ok && r === st.i && c === st.j; fill = hot ? C.olivaWash : C.surface;
           txt = ok ? cval(r, c) : "?";
         }
-        if (q === 2 && !ok) fill = C.terracotaWash;
-        D.rect(ctx, xs[q] + c * cs, oy + r * cs, cs, cs, fill, hot ? C.ink : C.line, hot ? 2 : 1);
+        D.rect(ctx, xs[q] + c * cs, oy + r * cs, cs, cs, fill, q === 2 && !ok ? "#E5484D" : hot ? C.ink : C.line, hot || (q === 2 && !ok) ? 2 : 1);
         D.text(ctx, String(txt), xs[q] + c * cs + cs / 2, oy + r * cs + cs / 2 + 4, { align: "center", size: cs < 24 ? 11 : 12.5, mono: true, color: C.ink, weight: hot ? 700 : 400 });
       }
     });
@@ -59,14 +59,16 @@ Lab.register("curso4/c4m1-matmul", function (root, api) {
     if (c >= 0 && c < st.k && r >= 0 && r < st.m) { st.i = r; st.j = c; update(); }
   } });
   function update() {
-    var ok = st.n === st.p, s = "<b>A</b> (" + st.m + "×" + st.n + ") @ <b>B</b> (" + st.p + "×" + st.k + ")<br>";
+    var ok = st.n === st.p, s = "";
     if (!ok) {
-      s += "<span class='bad'>RuntimeError: mat1 and mat2 shapes cannot be multiplied (" + st.m + "x" + st.n + " and " + st.p + "x" + st.k + ")</span><br>Las columnas de A (" + st.n + ") deben ser tantas como las filas de B (" + st.p + ").";
+      s = "<span class='bad'>⚠ No se pueden multiplicar: A tiene <b>" + st.n + " columnas</b> y B tiene <b>" + st.p + " filas</b>, y tienen que coincidir (cada fila de A se empareja número a número con cada columna de B).</span>" +
+        "<br>PyTorch lo dice así: <code>RuntimeError: mat1 and mat2 shapes cannot be multiplied (" + st.m + "x" + st.n + " and " + st.p + "x" + st.k + ")</code>";
     } else {
       var parts = [], terms = [];
-      for (var t = 0; t < st.n; t++) { parts.push("(" + A(st.i, t) + ")·(" + B(t, st.j) + ")"); terms.push(A(st.i, t) * B(t, st.j)); }
-      s += "<span class='good'>Compatibles</span> → C tiene forma <b>(" + st.m + ", " + st.k + ")</b> y " + st.m * st.k + " celdas, cada una con " + st.n + " productos.<br>";
-      s += "C[" + st.i + "," + st.j + "] = afinidad del usuario " + st.i + " con la película " + st.j + " = fila " + st.i + " de A · columna " + st.j + " de B = " + parts.join(" + ") + " = " + terms.map(function (q) { return q < 0 ? "(" + q + ")" : q; }).join(" + ") + " = <b>" + cval(st.i, st.j) + "</b>";
+      for (var t = 0; t < st.n; t++) { parts.push(A(st.i, t) + "·" + B(t, st.j)); terms.push(A(st.i, t) * B(t, st.j)); }
+      s = "A (" + st.m + "×" + st.n + ") @ B (" + st.p + "×" + st.k + "): <span class='good'>✓ las columnas de A y las filas de B coinciden (" + st.n + ")</span>, así que C sale de <b>" + st.m + "×" + st.k + "</b>: las filas de A y las columnas de B; el " + st.n + " compartido desaparece." +
+        "<br>Casilla <b>C[" + st.i + ", " + st.j + "]</b> (afinidad del usuario " + st.i + " con la película " + st.j + "): fila " + st.i + " de A por columna " + st.j + " de B, multiplicando número a número y sumando: " +
+        parts.join(" + ") + " = " + terms.join(" + ") + " = <b>" + cval(st.i, st.j) + "</b>.";
     }
     out.set(s); view.redraw();
   }

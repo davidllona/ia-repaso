@@ -11,11 +11,11 @@ Lab.register("curso2/c2m2-earlystopping", function (root, api) {
   var view2 = api.view(cB, { aspect: 1.25, minH: 250, maxH: 380, label: "Frontera de decisión del modelo en la época mostrada" });
   var plot2 = api.plot(view2, { xr: [-1.4, 1.4], yr: [-1.3, 1.3], grid: false, xticks: 1, yticks: 1, xfmt: function () { return ""; }, yfmt: function () { return ""; }, pad: { l: 6, r: 6, t: 8, b: 22 } });
   var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "patience (épocas de paciencia)", min: 1, max: 60, step: 1, value: st.patience, onInput: function (v) { st.patience = v; recompute(true); } });
-  ui.slider({ label: "min_delta (mejora mínima que cuenta)", min: 0, max: 0.02, step: 0.001, value: st.minDelta, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { st.minDelta = v; recompute(true); } });
+  ui.slider({ label: "patience · épocas que espera sin mejorar", min: 1, max: 60, step: 1, value: st.patience, onInput: function (v) { st.patience = v; recompute(true); } });
+  ui.slider({ label: "min_delta · mejora mínima que cuenta", min: 0, max: 0.02, step: 0.001, value: st.minDelta, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { st.minDelta = v; recompute(true); } });
   ui.toggle({ label: "restore_best_weights", value: st.restore, onChange: function (v) { st.restore = v; recompute(false); } });
   ui.toggle({ label: "Usar EarlyStopping", value: st.use, onChange: function (v) { st.use = v; recompute(true); } });
-  var sEp = ui.slider({ label: "Época que mira el gráfico de la derecha", min: 1, max: MAXEP, step: 1, value: 1, onInput: function (v) { stopLoop(); shown = v; drawAll(); } });
+  var sEp = ui.slider({ label: "Época que enseña el dibujo de la derecha", min: 1, max: MAXEP, step: 1, value: 1, onInput: function (v) { stopLoop(); shown = v; drawAll(); } });
   var bGo = ui.button("▶ Entrenar", function () { toggle(); }, "primary");
   ui.button("Otros datos", function () { st.seed += 3; train(); recompute(true); }, "warm");
 
@@ -84,12 +84,12 @@ Lab.register("curso2/c2m2-earlystopping", function (root, api) {
     }
     if (res.stop && shown >= res.stop) D.line(ctx, plot.x(res.stop), b.y, plot.x(res.stop), b.y + b.h, C.terracota, 2);
     D.line(ctx, plot.x(Math.min(shown, xmax)), b.y, plot.x(Math.min(shown, xmax)), b.y + b.h, C.ink, 1, [2, 3]);
-    D.text(ctx, "loss (train)", b.x + b.w - 6, b.y + 14, { align: "right", size: 11, weight: 600, color: C.cobaltoInk });
+    D.text(ctx, "loss (entrenamiento)", b.x + b.w - 6, b.y + 14, { align: "right", size: 11, weight: 600, color: C.cobaltoInk });
     D.text(ctx, "val_loss", b.x + b.w - 6, b.y + 28, { align: "right", size: 11, weight: 600, color: C.terracotaInk });
     if (res.stop && shown >= res.stop) D.text(ctx, "- - lo que habría pasado sin parar", b.x + b.w - 6, b.y + 42, { align: "right", size: 11, color: C.muted });
     var bx = Math.min(b.x + b.w - 52, plot.x(res.bestEp) + 6);
     if (shown >= res.bestEp) { C2.halo(ctx, "mejor: " + res.bestEp, bx, b.y + b.h - 8, { size: 11, bg: C.surface }); D.text(ctx, "mejor: " + res.bestEp, bx, b.y + b.h - 8, { size: 11, weight: 600, color: C.olivaInk }); }
-    if (res.stop && shown >= res.stop) { var sx = Math.min(b.x + b.w - 46, plot.x(res.stop) + 6); C2.halo(ctx, "stop: " + res.stop, sx, b.y + b.h - 24, { size: 11, bg: C.surface }); D.text(ctx, "stop: " + res.stop, sx, b.y + b.h - 24, { size: 11, weight: 600, color: C.terracotaInk }); }
+    if (res.stop && shown >= res.stop) { var sx = Math.min(b.x + b.w - 46, plot.x(res.stop) + 6); C2.halo(ctx, "para: " + res.stop, sx, b.y + b.h - 24, { size: 11, bg: C.surface }); D.text(ctx, "para: " + res.stop, sx, b.y + b.h - 24, { size: 11, weight: 600, color: C.terracotaInk }); }
   }
   function draw2(ctx, w, h, C) {
     var D = api.d, b = plot2.box, asp = b.w / b.h;
@@ -107,12 +107,14 @@ Lab.register("curso2/c2m2-earlystopping", function (root, api) {
   function drawAll() {
     view.redraw(); view2.redraw();
     var e = modelEpoch(), vl = hist.vloss[e - 1], va_ = hist.vacc[e - 1], tl = hist.loss[e - 1];
-    var line1 = st.use ? "EarlyStopping(monitor='val_loss', patience=" + st.patience + ", min_delta=" + st.minDelta.toFixed(3) + ", restore_best_weights=" + (st.restore ? "True" : "False") + ")" : "sin EarlyStopping: entrena las " + MAXEP + " épocas";
-    var line2 = res.stop ? "mejor val_loss <b>" + res.best.toFixed(3) + "</b> en la época <b>" + res.bestEp + "</b> → tras " + st.patience + " épocas sin mejorar para en la <b>" + res.stop + "</b> (se ahorran " + (MAXEP - res.stop) + " épocas)" :
-      (st.use ? "no se dispara: val_loss siguió mejorando hasta el final" : "la mejor val_loss fue <b>" + res.best.toFixed(3) + "</b> en la época <b>" + res.bestEp + "</b>, pero se ha entrenado hasta la " + MAXEP);
+    var line2 = res.stop ? "La mejor val_loss (<b>" + res.best.toFixed(3) + "</b>) llega en la época <b>" + res.bestEp + "</b>. Tras " + st.patience + " épocas sin mejorar, EarlyStopping <b>para en la " + res.stop + "</b> y se ahorra " + (MAXEP - res.stop) + " épocas." :
+      (st.use ? "EarlyStopping no llega a saltar: val_loss siguió mejorando hasta el final." : "<b>Sin EarlyStopping</b>: entrena las " + MAXEP + " épocas, aunque la mejor val_loss (<b>" + res.best.toFixed(3) + "</b>) llegó en la época <b>" + res.bestEp + "</b>.");
     var gap = hist.vloss[Math.min(shown, MAXEP) - 1] - hist.loss[Math.min(shown, MAXEP) - 1];
-    out.set(line1 + "<br>" + line2 + "<br>modelo mostrado: época <b>" + e + "</b> · loss " + tl.toFixed(3) + " · val_loss <b>" + vl.toFixed(3) + "</b> · val_accuracy <b>" + (100 * va_).toFixed(1) + " %</b>" +
-      (shown >= 80 && gap > 0.25 && !(res.stop && shown >= res.stop && st.restore) ? "<br><span class='bad'>Sobreajuste: loss sigue bajando, val_loss sube. El modelo memoriza las " + tr.X.length + " películas de entrenamiento.</span>" : ""));
+    out.set(line2 + "<br>El dibujo de la derecha es el modelo de la época <b>" + e + "</b>" + (e !== shown ? " (pesos restaurados: <code>restore_best_weights</code>)" : "") +
+      ": val_loss " + vl.toFixed(3) + " y acierto con pelis nuevas del <b>" + (100 * va_).toFixed(1) + " %</b> (loss de entrenamiento " + tl.toFixed(3) + ")." +
+      (shown >= 80 && gap > 0.25 && !(res.stop && shown >= res.stop && st.restore) ? "<br><span class='bad'>⚠ Sobreajuste: loss sigue bajando y val_loss sube. El modelo se aprende de memoria las " + tr.X.length + " películas de entrenamiento.</span>" :
+        res.stop && shown >= res.stop && st.restore ? "<br><span class='good'>✓ Se queda con el mejor modelo, el de antes de empezar a memorizar.</span>" : "") +
+      (st.use ? "<br><small>EarlyStopping(monitor='val_loss', patience=" + st.patience + ", min_delta=" + st.minDelta.toFixed(3) + ", restore_best_weights=" + (st.restore ? "True" : "False") + ")</small>" : ""));
   }
   train(); recompute(true);
   view.draw(draw); view2.draw(draw2);

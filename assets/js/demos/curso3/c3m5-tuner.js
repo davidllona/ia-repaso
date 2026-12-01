@@ -5,10 +5,11 @@
    · Bayesiana (BayesianOptimization): proceso gaussiano (kernel RBF) + criterio UCB sobre lo ya medido.
    · Hyperband: reducción sucesiva (max_epochs = 27, factor = 3): muchos modelos con pocas épocas y solo los mejores siguen. */
 Lab.register("curso3/c3m5-tuner", function (root, api) {
-  var D = api.d, M = api.math, C0 = api.colors();
+  var D = api.d, M = api.math;
   var XR = [-4, -1], UR = [8, 128], RMAX = 27, ETA = 3;
   var NAMES = [["grid", "Rejilla"], ["random", "Aleatoria"], ["bayes", "Bayesiana"], ["hb", "Hyperband"]];
-  var COL = { grid: "ink", random: "terracota", bayes: "cobalto", hb: "oliva" };
+  var LARGO = { grid: "Rejilla (GridSearch)", random: "Aleatoria (RandomSearch)", bayes: "Bayesiana (BayesianOptimization)", hb: "Hyperband" };
+  var COL = { grid: "muted", random: "terracota", bayes: "cobalto", hb: "oliva" };
   var S = { sel: "bayes", budget: 270, seed: 1, surf: true, res: null };
 
   function base(x, u) { return 0.92 - 0.2 * Math.pow((x + 2.3) / 1.0, 2) - 0.1 * Math.pow((u - 72) / 60, 2) + 0.02 * Math.sin(2.4 * x) * Math.cos(u / 22); }
@@ -77,20 +78,19 @@ Lab.register("curso3/c3m5-tuner", function (root, api) {
     S.res = res;
   }
 
-  var vA = api.view(root, { aspect: 1.7, minH: 250, maxH: 380, label: "Espacio de búsqueda con los trials de la estrategia elegida" });
-  var pA = api.plot(vA, { xr: XR, yr: UR, xticks: 3, yticks: 4, xlabel: "log10(learning rate)", ylabel: "unidades", pad: { l: 40, r: 12, t: 12, b: 36 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
-  var vB = api.view(root, { aspect: 2.8, minH: 170, maxH: 240, label: "Mejor accuracy de validación encontrada según las épocas gastadas, por estrategia" });
-  var pB = api.plot(vB, { xr: [0, 540], yr: [0.5, 0.95], xticks: 6, yticks: 3, xlabel: "épocas de entrenamiento gastadas", pad: { l: 44, r: 12, t: 12, b: 34 }, yfmt: function (v) { return v.toFixed(2); } });
   var ui = api.controls(root);
-  ui.select({ label: "Estrategia que se dibuja arriba", value: S.sel, options: NAMES, onChange: function (v) { S.sel = v; update(); } });
-  ui.slider({ label: "Presupuesto total (épocas); un entrenamiento completo = 27", min: 108, max: 540, step: 27, value: S.budget, onInput: function (v) { S.budget = v; compute(); update(); } });
-  ui.toggle({ label: "mostrar la superficie real (oculta para el tuner)", value: true, onChange: function (v) { S.surf = v; update(); } });
-  ui.button("Otro paisaje y otras semillas", function () { S.seed = S.seed % 6 + 1; compute(); update(); }, "warm");
-  api.legend(root, NAMES.map(function (k) { return [k[0] === "grid" ? C0.ink : C0[COL[k[0]]], k[1]]; }));
-  var table = api.table(root, ["Método", "trials", "épocas", "val_acc"]);
+  ui.select({ label: "1 · Estrategia que ves en el mapa", value: S.sel, options: NAMES.map(function (n) { return [n[0], LARGO[n[0]]]; }), onChange: function (v) { S.sel = v; update(); } });
+  ui.slider({ label: "Presupuesto en épocas (27 = un entrenamiento completo)", min: 108, max: 540, step: 27, value: S.budget, onInput: function (v) { S.budget = v; compute(); update(); } });
+  ui.toggle({ label: "Ver el paisaje real (el tuner no lo ve)", value: true, onChange: function (v) { S.surf = v; update(); } });
+  ui.button("Otro paisaje (otra semilla)", function () { S.seed = S.seed % 6 + 1; compute(); update(); }, "warm");
   var out = api.readout(root);
+  var vA = api.view(root, { aspect: 1.7, minH: 260, maxH: 380, label: "Mapa de los dos hiperparámetros con las pruebas de la estrategia elegida" });
+  var pA = api.plot(vA, { xr: XR, yr: UR, xticks: 3, yticks: 4, xlabel: "learning rate (10 elevado a…)", ylabel: "neuronas", pad: { l: 40, r: 12, t: 12, b: 36 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
+  var vB = api.view(root, { aspect: 2.8, minH: 180, maxH: 240, label: "Mejor nota de validación encontrada según las épocas gastadas, por estrategia" });
+  var pB = api.plot(vB, { xr: [0, 540], yr: [0.5, 0.95], xticks: 6, yticks: 3, xlabel: "épocas gastadas", pad: { l: 44, r: 12, t: 22, b: 34 }, yfmt: function (v) { return v.toFixed(2).replace(".", ","); } });
+  var table = api.table(root, ["Estrategia", "Pruebas", "Épocas", "Mejor nota"]);
 
-  function col(C, k) { return COL[k] === "ink" ? C.ink : C[COL[k]]; }
+  function col(C, k) { return C[COL[k]]; }
   function drawA(ctx, w, h, C) {
     pA.axes(ctx);
     var b = pA.box, i, j;
@@ -100,7 +100,7 @@ Lab.register("curso3/c3m5-tuner", function (root, api) {
       for (i = 0; i < nx; i++) for (j = 0; j < ny; j++) {
         var v = base(pA.ix(b.x + (i + 0.5) * cw), pA.iy(b.y + (j + 0.5) * ch)), lvl = Math.max(0, Math.min(8, Math.floor((v - 0.5) / 0.05)));
         var x0 = Math.round(b.x + i * cw), x1 = Math.round(b.x + (i + 1) * cw), y0 = Math.round(b.y + j * ch), y1 = Math.round(b.y + (j + 1) * ch);
-        ctx.globalAlpha = 0.04 + 0.05 * lvl; ctx.fillStyle = C.oliva; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+        ctx.globalAlpha = 0.03 + 0.045 * lvl; ctx.fillStyle = C.marker; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
       }
       ctx.globalAlpha = 1;
     }
@@ -112,8 +112,9 @@ Lab.register("curso3/c3m5-tuner", function (root, api) {
     });
     if (r.best) D.circle(ctx, pA.x(r.best.c[0]), pA.y(r.best.c[1]), 13, null, C.terracota, 3);
     ctx.restore();
-    if (k === "hb") D.text(ctx, "grande = más épocas · vacío = descartado", b.x + 6, b.y + b.h - 8, { size: 11, color: C.ink2 });
-    else D.text(ctx, "anillo naranja = el mejor", b.x + 6, b.y + b.h - 8, { size: 11, color: C.ink2 });
+    var nar = b.w < 360;
+    if (k === "hb") D.text(ctx, nar ? "grande = más épocas · hueco = descartada" : "más grande = más épocas · hueco = descartada pronto", b.x + 6, b.y + b.h - 8, { size: 11, color: C.ink2 });
+    else D.text(ctx, nar ? "anillo = la mejor · nº = orden" : "anillo naranja = la mejor · nº = orden de prueba", b.x + 6, b.y + b.h - 8, { size: 11, color: C.ink2 });
   }
   function drawB(ctx, w, h, C) {
     pB.xr = [0, S.budget]; pB.axes(ctx);
@@ -125,20 +126,31 @@ Lab.register("curso3/c3m5-tuner", function (root, api) {
       D.path(ctx, pts, col(C, n[0]), n[0] === S.sel ? 3.2 : 1.6);
     });
     ctx.restore();
+    D.text(ctx, "MEJOR NOTA encontrada hasta ese momento", pB.box.x, 13, { size: 11, weight: 700, color: C.ink2 });
   }
   compute();
   vA.draw(drawA); vB.draw(drawB);
 
+  function uniq(r) { var seen = [], n = 0; r.t.forEach(function (q) { if (seen.indexOf(q.c) < 0) { seen.push(q.c); n++; } }); return n; }
+  function f3(v) { return v.toFixed(3).replace(".", ","); }
   function update() {
-    var rows = [], peak = 0, i, j;
+    var rows = [], peak = 0, i, j, top = null;
     NAMES.forEach(function (n) {
       var r = S.res[n[0]], b = r.best;
-      rows.push(["<b>" + n[1] + "</b>", r.t.length, r.spent, b ? b.y.toFixed(3) : "—"]);
+      rows.push(["<b>" + n[1] + "</b>", r.t.length, r.spent, b ? f3(b.y) : "—"]);
+      if (b && (!top || b.y > S.res[top].best.y)) top = n[0];
     });
     table.set(rows);
     for (i = 0; i < 60; i++) for (j = 1; j <= 16; j++) peak = Math.max(peak, base(XR[0] + 3 * i / 59, 8 * j));
-    out.set("Presupuesto: <b>" + S.budget + "</b> épocas = " + Math.floor(S.budget / RMAX) + " entrenamientos completos. El techo teórico (sin ruido) de esta superficie es <b>" + peak.toFixed(3) + "</b>. " +
-      "Hyperband prueba <b>" + S.res.hb.t.length + "</b> trials (cada uno con su nº de épocas) porque descarta pronto los malos: ve muchas más configuraciones con el mismo presupuesto, aunque solo las supervivientes llegan a 27 épocas.");
+    var r = S.res[S.sel], k = S.sel, nom = LARGO[k];
+    var porque = {
+      grid: "Sus puntos forman columnas: aunque haga " + uniq(r) + " pruebas, solo mira <b>" + Math.floor(Math.sqrt(uniq(r))) + " learning rates distintos</b>, y es lo que más importa.",
+      random: "Cada punto cae al azar, así que cada prueba mira un learning rate distinto: explora más lo que importa.",
+      bayes: "Las 5 primeras son al azar; después elige cada prueba según cómo le fueron las anteriores, y se acerca a la zona buena (mira el orden de los números).",
+      hb: "Hace muchas más pruebas porque la mayoría solo entrena 1, 3 o 9 épocas y se descarta (círculos huecos); solo las mejores llegan a 27."
+    }[k];
+    out.set("<b>" + nom + "</b>, con " + S.budget + " épocas: ha hecho <b>" + r.t.length + " pruebas</b>" + (k === "hb" ? " (con " + uniq(r) + " configuraciones distintas: cada vez que una superviviente sigue entrenando cuenta como prueba nueva)" : "") + " y su mejor nota es <b>" + (r.best ? f3(r.best.y) : "—") + "</b> (el techo de este paisaje, sin contar el ruido, es " + f3(peak) + ").<br>" + porque +
+      "<br>En este paisaje gana <b>" + LARGO[top] + "</b>. Pulsa «Otro paisaje» y mira si repite.");
     vA.redraw(); vB.redraw();
   }
   update();

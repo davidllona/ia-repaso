@@ -4,15 +4,6 @@ Lab.register("curso5/c5m2-backprop-mano", function (root, api) {
   var D = api.d, C0 = api.colors();
   var P = { w11: 1, w12: 0.5, b1: -1, w21: -1, w22: 1, b2: 0.5, v1: 2, v2: -1, c: 0.5 };
   var S = { x1: 1, x2: 2, y: 2, lr: 0.01, phase: 0, steps: 0 };
-  var PH = [
-    "Forward: del usuario (x₁ acción, x₂ comedia) a la nota predicha para Shrek: z₁ = w₁₁x₁ + w₁₂x₂ + b₁, h = ReLU(z), ŷ = v₁h₁ + v₂h₂ + c, L = (ŷ − y)²",
-    "Empezamos por el final, por la queja de las reseñas: ∂L/∂ŷ = 2(ŷ − y)",
-    "Capa de salida: ∂L/∂v_j = (∂L/∂ŷ)·h_j y ∂L/∂c = ∂L/∂ŷ",
-    "Retroceder una capa: ∂L/∂h_j = (∂L/∂ŷ)·v_j",
-    "Cruzar la ReLU: δ_j = ∂L/∂z_j = (∂L/∂h_j)·[z_j > 0]  (la derivada de ReLU es 1 o 0)",
-    "Capa oculta: ∂L/∂w_jk = δ_j·x_k y ∂L/∂b_j = δ_j",
-    "Actualizar: parámetro ← parámetro − lr·gradiente, y repetir el forward"
-  ];
   function relu(z) { return z > 0 ? z : 0; }
   function fwd(p, x1, x2, y) {
     var z1 = p.w11 * x1 + p.w12 * x2 + p.b1, z2 = p.w21 * x1 + p.w22 * x2 + p.b2, h1 = relu(z1), h2 = relu(z2);
@@ -32,19 +23,18 @@ Lab.register("curso5/c5m2-backprop-mano", function (root, api) {
   function f4(v) { return (Math.abs(v) < 5e-5 ? 0 : v).toFixed(4).replace("-", "−"); }
   function f3(v) { return (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3).replace("-", "−"); }
 
-  var view = api.view(root, { aspect: 1.9, minH: 230, maxH: 300, label: "Red 2-2-1 de gustos (acción y comedia) a nota predicha, con los valores del forward arriba de cada neurona y los deltas del backward debajo" });
   var ui = api.controls(root);
   var bstep = ui.button("Paso siguiente ▸", function () { if (S.phase < 6) S.phase++; update(); }, "primary");
   ui.button("◂ Paso anterior", function () { if (S.phase > 0) S.phase--; update(); });
   ui.button("Aplicar la actualización y repetir", function () { applyStep(); });
   ui.slider({ label: "Gusto por la acción x₁", min: -2, max: 2, step: 0.1, value: S.x1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x1 = v; update(); } });
   ui.slider({ label: "Gusto por la comedia x₂", min: -2, max: 2, step: 0.1, value: S.x2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x2 = v; update(); } });
-  ui.slider({ label: "Nota real que puso el usuario y", min: -2, max: 4, step: 0.1, value: S.y, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.y = v; update(); } });
-  var sb2 = ui.slider({ label: "Bias b₂ de la neurona oculta 2 (bájalo para «matarla»)", min: -4, max: 2, step: 0.1, value: P.b2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { P.b2 = v; update(); } });
-  ui.slider({ label: "Learning rate", min: 0.002, max: 0.04, step: 0.002, value: S.lr, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { S.lr = v; update(); } });
+  ui.slider({ label: "Nota real que puso el usuario (y)", min: -2, max: 4, step: 0.1, value: S.y, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.y = v; update(); } });
+  var sb2 = ui.slider({ label: "Sesgo b₂ de la neurona oculta 2", min: -4, max: 2, step: 0.1, value: P.b2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { P.b2 = v; update(); } });
+  ui.slider({ label: "Tamaño del paso (learning rate)", min: 0.002, max: 0.04, step: 0.002, value: S.lr, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { S.lr = v; update(); } });
   var out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  var tb = api.table(root, ["parám.", "valor", "∂L/∂parám.", "nuevo"]);
+  var view = api.view(root, { aspect: 1.9, minH: 230, maxH: 300, label: "Red 2-2-1 de gustos (acción y comedia) a nota predicha, con los valores del forward arriba de cada neurona y los deltas del backward debajo" });
+  var tb = api.table(root, ["Parámetro", "Ahora", "Gradiente", "Nuevo"]);
 
   function applyStep() {
     var g = grads(P, S.x1, S.x2, S.y);
@@ -65,7 +55,7 @@ Lab.register("curso5/c5m2-backprop-mano", function (root, api) {
     node(N.x1, "x₁", C.paper); node(N.x2, "x₂", C.paper);
     var dead1 = f.z1 <= 0, dead2 = f.z2 <= 0;
     node(N.h1, "h₁", dead1 ? C.line : C.cobaltoWash); node(N.h2, "h₂", dead2 ? C.line : C.cobaltoWash); node(N.o, "ŷ", C.terracotaWash);
-    var small = w < 480, fs = small ? 10 : 11.5;
+    var small = w < 480, fs = small ? 11 : 11.5;
     function tag(txt, x, y, align, color, weight) {
       ctx.save(); ctx.font = (weight || 400) + " " + fs + "px 'IBM Plex Mono',monospace";
       var tw = ctx.measureText(txt).width, x0 = align === "center" ? x - tw / 2 : align === "right" ? x - tw : x;
@@ -88,7 +78,9 @@ Lab.register("curso5/c5m2-backprop-mano", function (root, api) {
     if (ph >= 1) tag((small ? "∂ŷ=" : "∂L/∂ŷ=") + f2(g.dy), N.o[0], N.o[1] + r + 13, "center", tc, 500);
     if (ph >= 3) { var nm = small ? "∂h=" : "∂L/∂h="; tag(nm + f2(g.dh1), N.h1[0] + r + 6, N.h1[1] + 4 - (small ? 12 : 0), "left", tc, 400); tag(nm + f2(g.dh2), N.h2[0] + r + 6, N.h2[1] + 4 + (small ? 12 : 0), "left", tc, 400); }
     if (ph >= 4) { tag("δ₁=" + f2(g.d1), N.h1[0] - r - 6, N.h1[1] + 4, "right", tc, 500); tag("δ₂=" + f2(g.d2), N.h2[0] - r - 6, N.h2[1] + 4, "right", tc, 500); }
-    if (dead1 || dead2) D.text(ctx, "neurona apagada (z ≤ 0): ya no opina", w / 2, h - 5, { size: 11, align: "center", color: C.muted });
+    var ban = ph === 0 ? "FASE 1/7 · HACIA DELANTE →  (valores en azul)" : ph === 6 ? "FASE 7/7 · ACTUALIZAR LOS PESOS" : "FASE " + (ph + 1) + "/7 · ← HACIA ATRÁS  (gradientes en naranja)";
+    D.text(ctx, ban, w / 2, 13, { size: 11, align: "center", weight: 700, color: ph === 0 ? C.cobaltoInk : C.terracotaInk });
+    if (dead1 || dead2) D.text(ctx, "neurona gris = apagada (z ≤ 0): ya no opina", w / 2, h - 5, { size: 11, align: "center", color: C.muted });
   }
   view.draw(draw);
 
@@ -103,11 +95,17 @@ Lab.register("curso5/c5m2-backprop-mano", function (root, api) {
     tb.set(rows);
     var eps = 1e-6, pp = {}, pm = {}; KEYS.forEach(function (kk) { pp[kk] = P[kk]; pm[kk] = P[kk]; }); pp.w11 += eps; pm.w11 -= eps;
     var num = (fwd(pp, S.x1, S.x2, S.y).L - fwd(pm, S.x1, S.x2, S.y).L) / (2 * eps);
-    var s = "<b>Fase " + (ph + 1) + " de 7.</b> " + PH[ph] + "<br>";
-    if (ph >= 5) s += "Comprobación: ∂L/∂w₁₁ por la regla de la cadena = <b>" + f4(g.w11) + "</b> · derivada numérica (diferencias centrales) = <b>" + f4(num) + "</b><br>";
-    if (ph >= 6) s += "Pérdida antes: <b>" + f4(g.f.L) + "</b> → después de un paso con lr = " + S.lr.toFixed(3) + ": <b>" + f4(after.L) + "</b>" + (after.L < g.f.L ? " <span class='good'>(baja)</span>" : " <span class='bad'>(¡sube! el paso es demasiado grande)</span>") + "<br>";
-    if (g.f.z1 <= 0 || g.f.z2 <= 0) s += "<span class='bad'>Una neurona oculta tiene z ≤ 0: su ReLU corta el gradiente (δ = 0), y sus tres parámetros no se mueven.</span> ";
-    if (S.steps) s += "Pasos aplicados: " + S.steps + ".";
+    var f = g.f, c = function (v) { return f2(v).replace(".", ","); }, n = function (v) { return "<b>" + c(v) + "</b>"; };
+    var s = "<b>Fase " + (ph + 1) + " de 7 · </b>";
+    if (ph === 0) s += "<b>Hacia delante.</b> El usuario entra por la izquierda (acción " + n(S.x1) + ", comedia " + n(S.x2) + "). Cada neurona oculta suma sus entradas por sus pesos (z) y la ReLU deja pasar solo lo positivo (h): h₁ = " + n(f.h1) + ", h₂ = " + n(f.h2) + ". La red predice " + n(f.yh) + " para Shrek, pero la nota real es " + n(S.y) + ". El fallo al cuadrado es la pérdida: L = (ŷ − y)² = " + n(f.L) + ".";
+    else if (ph === 1) s += "<b>Hacia atrás, empezando por el final.</b> ¿Cuánto cambia la pérdida si cambia la predicción? ∂L/∂ŷ = 2·(ŷ − y) = 2·(" + c(f.yh) + " − " + c(S.y) + ") = " + n(g.dy) + ". " + (g.dy < 0 ? "Negativo: la predicción se queda corta y hay que subirla." : g.dy > 0 ? "Positivo: la predicción se pasa y hay que bajarla." : "Cero: la predicción ya es perfecta.");
+    else if (ph === 2) s += "<b>Pesos de la salida.</b> Cada peso v recibe la culpa del final multiplicada por lo que le llegaba: ∂L/∂v₁ = ∂L/∂ŷ · h₁ = " + c(g.dy) + " · " + c(f.h1) + " = " + n(g.v1) + ". Ya aparecen en la columna «Gradiente» de la tabla (v₁, v₂, c).";
+    else if (ph === 3) s += "<b>Una capa más atrás.</b> ¿Cuánta culpa tiene cada neurona oculta? La del final multiplicada por el peso que la une a la salida: ∂L/∂h₁ = " + c(g.dy) + " · " + c(P.v1) + " = " + n(g.dh1) + " y ∂L/∂h₂ = " + c(g.dy) + " · " + c(P.v2) + " = " + n(g.dh2) + ".";
+    else if (ph === 4) s += "<b>Cruzar la ReLU.</b> Si la neurona estaba encendida (z > 0), la culpa pasa entera (×1); si estaba apagada, se corta (×0). Así salen δ₁ = " + n(g.d1) + " y δ₂ = " + n(g.d2) + ".";
+    else if (ph === 5) s += "<b>Pesos de la capa oculta.</b> Cada peso w recibe la δ de su neurona por la entrada que lo cruza: ∂L/∂w₁₁ = δ₁ · x₁ = " + n(g.w11) + ". Comprobación a lo bruto (mover w₁₁ una milésima y medir cuánto cambia L): " + n(num) + ". <span class='good'>✓ Coinciden: la regla de la cadena no se inventa nada.</span>";
+    else s += "<b>Actualizar.</b> Cada parámetro da un pasito en contra de su gradiente: nuevo = valor − " + S.lr.toFixed(3).replace(".", ",") + " · gradiente (columna «Valor nuevo»). Con esos pesos la pérdida pasaría de " + n(g.f.L) + " a " + n(after.L) + " " + (after.L < g.f.L ? "<span class='good'>✓ baja</span>" : "<span class='bad'>⚠ ¡sube! El paso es demasiado grande</span>") + ". Pulsa <b>Aplicar la actualización y repetir</b> para darlo.";
+    if (f.z1 <= 0 || f.z2 <= 0) s += "<br><span class='bad'>⚠ La neurona oculta " + (f.z2 <= 0 ? "2" : "1") + " está apagada (z ≤ 0): la ReLU corta su culpa (δ = 0) y sus tres parámetros tienen gradiente 0. No aprende: es una <b>neurona muerta</b>.</span>";
+    if (S.steps) s += "<br>Actualizaciones aplicadas: <b>" + S.steps + "</b>.";
     out.set(s); view.redraw();
   }
   update();

@@ -54,16 +54,16 @@ Lab.register("curso3/c3m7-tuner", function (root, api) {
   function near(curve, tol) { for (var i = 0; i < curve.length; i++) if (curve[i] <= best * tol) return i + 1; return NT + "+"; }
   function distinct(seq, n, key) { var s = {}; for (var i = 0; i < n; i++) s[seq[i][key].toFixed(5)] = 1; return Object.keys(s).length; }
 
-  var vG = api.view(root, { aspect: 1.25, minH: 280, maxH: 380, label: "Cuadrícula de 64 redes entrenadas (learning rate por neuronas) con las pruebas realizadas por el método elegido" });
-  var pG = api.plot(vG, { xr: [0, 8], yr: [0, 8], xticks: 8, yticks: 8, grid: false, pad: { l: 36, r: 10, t: 14, b: 36 }, xfmt: function () { return ""; }, yfmt: function () { return ""; } });
-  var vC = api.view(root, { aspect: 2.4, minH: 150, maxH: 210, label: "Mejor error de validación encontrado según el número de pruebas, para cuadrícula y búsqueda aleatoria" });
-  var pC = api.plot(vC, { xr: [0, NT], yr: [-1, 0.5], xticks: 4, yticks: 3, grid: true, pad: { l: 44, r: 10, t: 10, b: 30 }, xlabel: "pruebas realizadas",
-    yfmt: function (v) { return v === -1 ? "0,1" : v === -0.5 ? "0,3" : v === 0 ? "1" : "3"; } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Método", options: [["grid", "Cuadrícula (en orden)"], ["random", "Aleatoria"]], value: S.method, onChange: function (v) { S.method = v; update(); } });
-  ui.slider({ label: "Pruebas que te permites", min: 1, max: NT, step: 1, value: S.trials, onInput: function (v) { S.trials = v; update(); } });
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · Cómo eliges qué probar", options: [["random", "Aleatoria"], ["grid", "Cuadrícula (en orden)"]], value: S.method, onChange: function (v) { S.method = v; update(); } });
+  ui.slider({ label: "2 · Pruebas que te permites", min: 1, max: NT, step: 1, value: S.trials, onInput: function (v) { S.trials = v; update(); } });
   ui.button("Otro orden aleatorio", function () { S.seed = S.seed % 50 + 1; recomputeRandom(); update(); });
-  api.legend(root, [[api.colors().cobalto, "cuadrícula en orden"], [api.colors().terracota, "aleatoria (este orden)"], [api.colors().muted, "aleatoria, mediana de " + NMED + " órdenes"]]);
+  var out = api.readout(root);
+  var vG = api.view(root, { aspect: 1.25, minH: 290, maxH: 380, label: "Cuadrícula de 64 redes entrenadas (learning rate por neuronas) con las pruebas realizadas por el método elegido" });
+  var pG = api.plot(vG, { xr: [0, 8], yr: [0, 8], xticks: 8, yticks: 8, grid: false, pad: { l: 36, r: 10, t: 18, b: 38 }, xfmt: function () { return ""; }, yfmt: function () { return ""; } });
+  var vC = api.view(root, { aspect: 2.2, minH: 170, maxH: 220, label: "Mejor error de validación encontrado según el número de pruebas, para cuadrícula y búsqueda aleatoria" });
+  var pC = api.plot(vC, { xr: [0, NT], yr: [-1, 0.5], xticks: 4, yticks: 3, grid: true, pad: { l: 54, r: 10, t: 10, b: 32 }, xlabel: "pruebas hechas", ylabel: "mejor error",
+    yfmt: function (v) { return v === -1 ? "0,1" : v === -0.5 ? "0,3" : v === 0 ? "1" : "3"; } });
 
   function bad(v) { return Math.min(1, Math.max(0, (Math.log10(v) + 0.9) / 1.3)); }
   var curTrials = [];
@@ -77,15 +77,15 @@ Lab.register("curso3/c3m7-tuner", function (root, api) {
     }
     D.rect(ctx, b.x + (bestCell % 8) * cw + 2, b.y + (7 - Math.floor(bestCell / 8)) * ch + 2, cw - 4, ch - 4, null, C.oliva, 3);
     D.rect(ctx, b.x, b.y, b.w, b.h, null, C.ink, 1.5);
-    for (k = 0; k < 8; k++) if (k % 2 === 0 || cw > 44) D.text(ctx, LRS[k] < 0.01 ? LRS[k].toFixed(4).replace(".", ",") : LRS[k].toFixed(3).replace(".", ","), b.x + (k + 0.5) * cw, b.y + b.h + 14, { align: "center", size: 9.5, color: C.muted, mono: true });
-    for (i = 0; i < 8; i++) D.text(ctx, String(HS[i]), b.x - 6, b.y + (7 - i + 0.5) * ch + 4, { align: "right", size: 10.5, color: C.muted, mono: true });
-    D.text(ctx, "learning rate (escala log) →", b.x + b.w, b.y + b.h + 29, { align: "right", size: 10.5, color: C.ink2 });
-    D.text(ctx, "neuronas ocultas ↑", 4, b.y - 3, { size: 10.5, color: C.ink2 });
-    var r = Math.min(10, Math.min(cw, ch) * 0.34);
+    for (k = 0; k < 8; k++) if (k % 2 === 0 || cw > 44) D.text(ctx, LRS[k] < 0.01 ? LRS[k].toFixed(4).replace(".", ",") : LRS[k].toFixed(3).replace(".", ","), b.x + (k + 0.5) * cw, b.y + b.h + 14, { align: "center", size: 11, color: C.muted, mono: true });
+    for (i = 0; i < 8; i++) D.text(ctx, String(HS[i]), b.x - 6, b.y + (7 - i + 0.5) * ch + 4, { align: "right", size: 11, color: C.muted, mono: true });
+    D.text(ctx, "learning rate →", b.x + b.w, b.y + b.h + 31, { align: "right", size: 11, weight: 600, color: C.ink2 });
+    D.text(ctx, "↑ neuronas ocultas", 4, b.y - 5, { size: 11, weight: 600, color: C.ink2 });
+    var r = Math.min(11, Math.max(9, Math.min(cw, ch) * 0.34));
     curTrials.forEach(function (t, q) {
       var px = b.x + ((Math.log(t.lr / LMIN) / Math.log(LMAX / LMIN) * 7 + 0.5) / 8) * b.w, py = Math.min(b.y + b.h - r - 1, Math.max(b.y + r + 1, b.y + b.h - ((t.H - 1) / 16) * b.h));
       D.circle(ctx, px, py, r, C.paper, C.ink, 1.5);
-      D.text(ctx, String(q + 1), px, py + 3.5, { align: "center", size: q > 8 ? 8.5 : 10, weight: 700, color: C.ink });
+      D.text(ctx, String(q + 1), px, py + 3.5, { align: "center", size: 11, weight: 700, color: C.ink });
     });
   });
   vC.draw(function (ctx, w, h, C) {
@@ -101,7 +101,7 @@ Lab.register("curso3/c3m7-tuner", function (root, api) {
     });
     D.line(ctx, pC.x(S.trials), pC.box.y, pC.x(S.trials), pC.box.y + pC.box.h, C.ink, 1.5);
     ctx.restore();
-    D.text(ctx, "mejor celda de la cuadrícula", pC.box.x + pC.box.w - 4, pC.y(Math.log10(best)) + 13, { align: "right", size: 10.5, color: C.olivaInk });
+    D.text(ctx, "la mejor de las 64", pC.box.x + pC.box.w - 4, pC.y(Math.log10(best)) + 14, { align: "right", size: 11, weight: 600, color: C.olivaInk });
   });
 
   function recomputeRandom() { randT = randSeq(S.seed); randCurve = bsf(randT); }
@@ -109,11 +109,13 @@ Lab.register("curso3/c3m7-tuner", function (root, api) {
     var seq = S.method === "grid" ? gridT : randT, cur = S.method === "grid" ? gridCurve : randCurve, n = S.trials, tol = 1.25;
     curTrials = seq.slice(0, n);
     function pc(v) { return v.toFixed(3).replace(".", ","); }
-    out.set("<b>Mejor celda de la cuadrícula</b> (las 64 redes entrenadas): val_loss = " + pc(best) +
-      "<br><b>Con " + n + " pruebas (" + (S.method === "grid" ? "cuadrícula en orden" : "aleatoria") + "):</b> val_loss = <b>" + pc(cur[n - 1]) + "</b> &nbsp;(" +
-      (cur[n - 1] <= best * tol ? "<span class='good'>a menos de un 25 % del mejor</span>" : "<span class='bad'>aún lejos del mejor</span>") + ")" +
-      "<br>Valores distintos de learning rate probados: cuadrícula <b>" + distinct(gridT, n, "lr") + "</b> · aleatoria <b>" + distinct(randT, n, "lr") + "</b>" +
-      "<br>Pruebas para llegar a ≤ 1,25 × la mejor celda: cuadrícula <b>" + near(gridCurve, tol) + "</b> · aleatoria (este orden) <b>" + near(randCurve, tol) + "</b> · aleatoria (mediana) <b>" + (medCurve ? near(medCurve, tol) : "calculando…") + "</b>");
+    var lrG = distinct(gridT, n, "lr"), lrR = distinct(randT, n, "lr"), lrMe = S.method === "grid" ? lrG : lrR, lrOtro = S.method === "grid" ? lrR : lrG;
+    out.set("Con <b>" + n + (n === 1 ? " prueba" : " pruebas") + "</b> " + (S.method === "grid" ? "recorriendo la <b>cuadrícula en orden</b>" : "<b>sorteadas al azar</b>") +
+      (lrMe === 1 ? ", has probado <b>un solo learning rate</b>" : ", has probado <b>" + lrMe + " learning rates distintos</b>") + " (con el otro método serían " + lrOtro + ")." +
+      "<br>La mejor red que has encontrado se equivoca <b>" + pc(cur[n - 1]) + "</b>; la mejor de las 64 posibles, <b>" + pc(best) + "</b>. " +
+      (cur[n - 1] <= best * tol ? "<span class='good'>✓ Casi tan buena como la mejor (a menos de un 25 %).</span>" : "<span class='bad'>⚠ Aún lejos de la mejor.</span>") +
+      "<br>Pruebas necesarias para quedarte así de cerca: cuadrícula en orden <b>" + near(gridCurve, tol) + "</b> · sorteo (este) <b>" + near(randCurve, tol) +
+      "</b> · sorteo (lo típico, mediana de " + NMED + ") <b>" + (medCurve ? near(medCurve, tol) : "calculando…") + "</b>.");
     vG.redraw(); vC.redraw();
   }
   function computeMedian() {

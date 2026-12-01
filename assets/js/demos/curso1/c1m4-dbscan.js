@@ -206,18 +206,14 @@ function gen() {
 function run() { res = dbscan(P, EPS, MIN); }
 function startSel() { for (var i = 0; i < P.length; i++) if (res.core[i]) { sel = i; return; } sel = 0; }
 
-var view = api.view(root, { aspect: 1.6, minH: 230, maxH: 600, drag: true, label: "Usuarios situados según sus gustos y coloreados según DBSCAN: núcleo, borde y ruido" });
-var plot = api.plot(view, { xr: [0, 16], yr: [0, 10], pad: { l: 18, r: 8, t: 8, b: 22 } });
 var ui = api.controls(root);
-ui.slider({ label: "eps (radio del vecindario)", min: 0.15, max: 2.4, step: 0.05, value: EPS, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { EPS = v; run(); update(); } });
-ui.slider({ label: "min_samples (usuarios mínimos para ser núcleo)", min: 2, max: 12, step: 1, value: MIN, onInput: function (v) { MIN = v; run(); update(); } });
+ui.slider({ label: "1 · eps: radio del vecindario", min: 0.15, max: 2.4, step: 0.05, value: EPS, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { EPS = v; run(); update(); } });
+ui.slider({ label: "2 · min_samples: vecinos mínimos para ser núcleo", min: 2, max: 12, step: 1, value: MIN, onInput: function (v) { MIN = v; run(); update(); } });
 ui.segmented({ label: "Al tocar el gráfico…", options: [["inspect", "Inspeccionar un usuario"], ["add", "Añadir usuarios"]], value: mode, onChange: function (v) { mode = v; update(); } });
 ui.button("Quitar los usuarios añadidos", function () { P.length = base; run(); if (sel >= P.length) sel = 0; update(); });
 var out = api.readout(root);
-var lg = api.el("div", { class: "lab-legend" });
-lg.appendChild(api.el("span", { text: "● núcleo (relleno)" })); lg.appendChild(api.el("span", { text: "○ borde (más pequeño, hueco)" })); lg.appendChild(api.el("span", { text: "✕ ruido" })); lg.appendChild(api.el("span", { text: "forma y color = grupo" }));
-root.appendChild(lg);
-
+var view = api.view(root, { aspect: 1.6, minH: 230, maxH: 600, drag: true, label: "Usuarios situados según sus gustos y coloreados según DBSCAN: núcleo, borde y ruido" });
+var plot = api.plot(view, { xr: [0, 16], yr: [0, 10], pad: { l: 18, r: 8, t: 8, b: 22 } });
 function fit() { var b = plot.box; plot.xr = [0, 10 * b.w / b.h]; }
 function draw(ctx, w, h, C) {
   var D = api.d, pal = palette(C), i, j;
@@ -241,16 +237,16 @@ function draw(ctx, w, h, C) {
 }
 function update() {
   view.redraw();
-  var nc = 0, nb = 0, nn = 0, i; res.type.forEach(function (t) { if (t === "nucleo") nc++; else if (t === "borde") nb++; else nn++; });
-  var s = "eps = <b>" + EPS.toFixed(2) + "</b> · min_samples = <b>" + MIN + "</b> → <b>" + res.k + " grupos</b> · núcleo: <b>" + nc + "</b> · borde: <b>" + nb + "</b> · ruido: <b>" + nn + "</b> · usuarios totales: <b>" + P.length + "</b>";
+  var nc = 0, nb = 0, nn = 0; res.type.forEach(function (t) { if (t === "nucleo") nc++; else if (t === "borde") nb++; else nn++; });
+  var s = "Con radio <b>" + EPS.toFixed(2).replace(".", ",") + "</b> y un mínimo de <b>" + MIN + "</b> vecinos salen <b>" + res.k + " grupo" + (res.k === 1 ? "" : "s") + "</b>: <b>" + nc + "</b> usuarios núcleo, <b>" + nb + "</b> de borde y <b>" + nn + "</b> de ruido (de " + P.length + ").";
   if (sel < P.length) {
     var cnt = res.nb[sel].length, t = res.type[sel];
-    s += "<br>Usuario marcado: tiene <b>" + cnt + "</b> usuarios dentro de eps (contándose a sí mismo) " + (cnt >= MIN ? "≥" : "<") + " " + MIN + " → <b>" + (t === "nucleo" ? "NÚCLEO" : t === "borde" ? "BORDE" : "RUIDO") + "</b>" +
-      (t === "borde" ? " (no llega al mínimo, pero está dentro del radio de un núcleo)" : t === "ruido" ? " (no llega al mínimo y ningún núcleo lo alcanza)" : "");
+    s += "<br>El usuario marcado tiene <b>" + cnt + "</b> usuario" + (cnt === 1 ? "" : "s") + " dentro de su círculo (contándose a sí mismo); el mínimo es " + MIN + " → es <b>" + (t === "nucleo" ? "NÚCLEO" : t === "borde" ? "BORDE" : "RUIDO") + "</b>" +
+      (t === "nucleo" ? ": llega al mínimo." : t === "borde" ? ": no llega al mínimo, pero está dentro del círculo de un núcleo." : ": no llega al mínimo y ningún núcleo lo alcanza.");
   }
-  if (nn > P.length * 0.5) s += "<br><span class='bad'>Casi todo es ruido: eps es demasiado pequeño (o min_samples demasiado grande) para esta densidad.</span>";
-  else if (res.k === 1 && nn < P.length * 0.1) s += "<br><span class='bad'>Todo se ha fundido en un solo grupo: eps es demasiado grande.</span>";
-  else if (res.k >= 3 && nn > 0 && nn < P.length * 0.25) s += "<br><span class='good'>Buenos parámetros para estos datos: grupos con la forma real y el ruido marcado aparte.</span>";
+  if (nn > P.length * 0.5) s += "<br><span class='bad'>⚠ Casi todo es ruido: con un radio tan pequeño (o un mínimo tan alto) nadie tiene vecinos suficientes.</span>";
+  else if (res.k === 1 && nn < P.length * 0.1) s += "<br><span class='bad'>⚠ Todo se ha fundido en un solo grupo: el radio es tan grande que los grupos se tocan.</span>";
+  else if (res.k >= 3 && nn > 0 && nn < P.length * 0.25) s += "<br><span class='good'>✓ Buenos valores para estos datos: grupos con su forma real y el ruido marcado aparte.</span>";
   out.set(s);
 }
 function nearest(px, py) {

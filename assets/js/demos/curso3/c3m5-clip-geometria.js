@@ -6,14 +6,14 @@ Lab.register("curso3/c3m5-clip-geometria", function (root, api) {
   var S = { g: [4.2, 1.2], c: 2, v: 1.5, showN: true, showV: true };
   var view = api.view(root, { aspect: 1.5, minH: 260, maxH: 420, drag: !coarse, label: "Plano del gradiente con el círculo de clipnorm y el cuadrado de clipvalue" });
   var plot = api.plot(view, { xr: [-6, 6], yr: [-4, 4], grid: false, xticks: 1, yticks: 1, pad: { l: 44, r: 12, t: 12, b: 38 }, xfmt: function () { return ""; }, yfmt: function () { return ""; }, xlabel: "gradiente respecto a w₁", ylabel: "gradiente respecto a w₂" });
-  var ui = api.controls(root), out = api.readout(root);
-  var sg1 = ui.slider({ label: "g₁ (gradiente respecto a w₁)", min: -6, max: 6, step: 0.05, value: S.g[0], fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.g[0] = v; update(); } });
-  var sg2 = ui.slider({ label: "g₂ (gradiente respecto a w₂)", min: -3.5, max: 3.5, step: 0.05, value: S.g[1], fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.g[1] = v; update(); } });
-  ui.slider({ label: "clipnorm (radio del círculo)", min: 0.5, max: 5, step: 0.25, value: S.c, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.c = v; update(); } });
-  ui.slider({ label: "clipvalue (lado del cuadrado ±v)", min: 0.5, max: 5, step: 0.25, value: S.v, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.v = v; update(); } });
-  ui.toggle({ label: "ver clipnorm", value: true, onChange: function (v) { S.showN = v; update(); } });
-  ui.toggle({ label: "ver clipvalue", value: true, onChange: function (v) { S.showV = v; update(); } });
-  api.legend(root, [[api.colors().ink, "gradiente original g"], [api.colors().cobalto, "tras clipnorm"], [api.colors().terracota, "tras clipvalue"]]);
+  var out = api.readout(root);
+  var ui = api.controls(root);
+  var sg1 = ui.slider({ label: "g₁ (flecha en horizontal)", min: -6, max: 6, step: 0.05, value: S.g[0], fmt: function (v) { return f2(v); }, onInput: function (v) { S.g[0] = v; update(); } });
+  var sg2 = ui.slider({ label: "g₂ (flecha en vertical)", min: -3.5, max: 3.5, step: 0.05, value: S.g[1], fmt: function (v) { return f2(v); }, onInput: function (v) { S.g[1] = v; update(); } });
+  ui.slider({ label: "Radio del círculo (clipnorm)", min: 0.5, max: 5, step: 0.25, value: S.c, fmt: function (v) { return f2(v); }, onInput: function (v) { S.c = v; update(); } });
+  ui.slider({ label: "Medio lado del cuadrado (clipvalue)", min: 0.5, max: 5, step: 0.25, value: S.v, fmt: function (v) { return f2(v); }, onInput: function (v) { S.v = v; update(); } });
+  ui.toggle({ label: "Ver el círculo (clipnorm)", value: true, onChange: function (v) { S.showN = v; update(); } });
+  ui.toggle({ label: "Ver el cuadrado (clipvalue)", value: true, onChange: function (v) { S.showV = v; update(); } });
 
   function setG(px, py) {
     if (!plot.inside(px, py)) { px = M.clamp(px, plot.box.x, plot.box.x + plot.box.w); py = M.clamp(py, plot.box.y, plot.box.y + plot.box.h); }
@@ -50,14 +50,21 @@ Lab.register("curso3/c3m5-clip-geometria", function (root, api) {
   }
   view.draw(draw);
 
-  function f2(v) { return v.toFixed(2).replace("-", "−"); }
+  function f2(v) { return v.toFixed(2).replace(".", ",").replace("-", "−"); }
+  function f1(v) { return v.toFixed(1).replace(".", ","); }
   function update() {
     var g = S.g, n = norm(g), gN = clipN(g), gV = clipV(g);
     var dN = Math.abs(ang(gN) - ang(g)), dV = Math.abs(ang(gV) - ang(g));
+    if (dN > 180) dN = 360 - dN; if (dV > 180) dV = 360 - dV;
     if (n < 1e-9) dN = dV = 0;
-    out.set("g = (<b>" + f2(g[0]) + "</b>, <b>" + f2(g[1]) + "</b>) · ‖g‖ = √(" + f2(g[0] * g[0]) + " + " + f2(g[1] * g[1]) + ") = <b>" + f2(n) + "</b> · ángulo = " + ang(g).toFixed(1) + "°" +
-      "<br><span style='color:var(--cobalto-ink)'>clipnorm=" + S.c.toFixed(2) + "</span> → (" + f2(gN[0]) + ", " + f2(gN[1]) + "), norma " + f2(norm(gN)) + (n > S.c ? " · reescalado por " + f2(S.c / n) : " · no hace nada (‖g‖ ≤ c)") + " · cambio de ángulo: <b class='good'>" + dN.toFixed(1) + "°</b>" +
-      "<br><span style='color:var(--terracota-ink)'>clipvalue=" + S.v.toFixed(2) + "</span> → (" + f2(gV[0]) + ", " + f2(gV[1]) + "), norma " + f2(norm(gV)) + " · cambio de ángulo: <b class='" + (dV > 0.05 ? "bad" : "good") + "'>" + dV.toFixed(1) + "°</b>");
+    var fueraV = Math.abs(g[0]) > S.v || Math.abs(g[1]) > S.v;
+    out.set("Tu gradiente g = (" + f2(g[0]) + "; " + f2(g[1]) + ") mide <b>" + f2(n) + "</b> de largo y apunta a <b>" + f1(ang(g)) + "°</b>." +
+      "<br><b style='color:var(--cobalto-ink)'>Círculo (clipnorm = " + f2(S.c) + ")</b>: " +
+        (n > S.c ? "g se sale, así que se encoge hasta largo " + f2(S.c) + " → (" + f2(gN[0]) + "; " + f2(gN[1]) + "). <span class='good'>✓ La dirección no cambia: " + f1(dN) + "°.</span>"
+                 : "g está dentro: <b>no se toca</b>.") +
+      "<br><b style='color:var(--terracota-ink)'>Cuadrado (clipvalue = " + f2(S.v) + ")</b>: " +
+        (fueraV ? "cada número se corta a ±" + f2(S.v) + " → (" + f2(gV[0]) + "; " + f2(gV[1]) + "). " + (dV > 0.05 ? "<span class='bad'>⚠ La dirección cambia " + f1(dV) + "°.</span>" : "<span class='good'>Aquí la dirección no cambia (g está en un eje o en la diagonal).</span>")
+                : "g está dentro: <b>no se toca</b>."));
     view.redraw();
   }
   update();

@@ -38,9 +38,6 @@ Lab.register("curso1/c1m2-formas", function (root, api) {
     return { pred: f.at, eq: f.th[0].toFixed(1) + " + " + f.th[1].toFixed(1) + "·sen + " + f.th[2].toFixed(1) + "·cos (periodo " + P + ")", cols: "sen(2πx/P), cos(2πx/P)" };
   }
 
-  var view = api.view(root, { aspect: 1.7, minH: 270, label: "Datos con una relación escondida y la curva que ajusta la regresión sobre las columnas elegidas" });
-  var po = { xr: [0, 18], yr: [0, 300], xticks: 6, yticks: 5, xlabel: "x", ylabel: "y", pad: { l: 46, r: 12, t: 12, b: 38 } };
-  var plot = api.plot(view, po);
   // Qué significan x e y en cada caso (solo cambia el rótulo de los ejes)
   var axisNames = {
     lineal: ["presupuesto (×10 M€)", "horas vistas (miles)"],
@@ -50,11 +47,13 @@ Lab.register("curso1/c1m2-formas", function (root, api) {
     seno:   ["mes (1 a 24)", "horas vistas (miles)"]
   };
   var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "¿Qué relación esconden los datos?", options: Object.keys(kinds).map(function (k) { return [k, kinds[k].name]; }), value: kind, onChange: function (v) { kind = v; build(); update(); } });
-  ui.select({ label: "¿Qué columnas le damos a la regresión lineal?", options: [["recta", "x  (una recta)"], ["cuad", "x, x²"], ["cub", "x, x², x³"], ["log", "ln(x)"], ["exp", "x → ajusta ln(y)  (exponencial)"], ["per", "sen y cos con periodo P"]], value: model, onChange: function (v) { model = v; update(); } });
-  ui.slider({ label: "Periodo P (solo en el modelo periódico)", min: 3, max: 30, step: 0.5, value: P, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { P = v; update(); } });
-  ui.toggle({ label: "Mostrar la verdad (sin ruido)", value: false, onChange: function (v) { showTruth = v; update(); } });
-  api.legend(root, [[api.colors().ink, "datos observados"], [api.colors().terracota, "curva del modelo (a trazos: fuera de los datos)"], [api.colors().muted, "la verdad"]]);
+  ui.select({ label: "1 · ¿Qué relación esconden los datos?", options: Object.keys(kinds).map(function (k) { return [k, kinds[k].name]; }), value: kind, onChange: function (v) { kind = v; build(); update(); } });
+  ui.select({ label: "2 · ¿Qué columnas le damos a la regresión lineal?", options: [["recta", "x  (una recta)"], ["cuad", "x, x²"], ["cub", "x, x², x³"], ["log", "ln(x)"], ["exp", "x → ajusta ln(y)  (exponencial)"], ["per", "sen y cos con periodo P"]], value: model, onChange: function (v) { model = v; update(); } });
+  ui.slider({ label: "Periodo P (solo en el modelo periódico)", min: 3, max: 30, step: 0.5, value: P, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { P = v; update(); } });
+  ui.toggle({ label: "3 · Mostrar la verdad (sin ruido)", value: false, onChange: function (v) { showTruth = v; update(); } });
+  var view = api.view(root, { aspect: 1.7, minH: 270, label: "Datos con una relación escondida y la curva que ajusta la regresión sobre las columnas elegidas" });
+  var po = { xr: [0, 18], yr: [0, 300], xticks: 6, yticks: 5, xlabel: "x", ylabel: "y", pad: { l: 46, r: 12, t: 12, b: 38 } };
+  var plot = api.plot(view, po);
 
   function ranges() {
     var xmax = kinds[kind].x[1], ymax = 0; pts.forEach(function (p) { ymax = Math.max(ymax, p[1]); });
@@ -81,10 +80,11 @@ Lab.register("curso1/c1m2-formas", function (root, api) {
       signs += (sg > 0 ? "+" : "−") + " "; if (q && sg !== prev) runs++; prev = sg;
     });
     var patron = runs <= Math.max(3, Math.floor(pts.length / 4));
-    out.set("Modelo: ŷ = <b>" + m.eq + "</b><br>Columnas usadas: <b>" + m.cols + "</b><br>R² = <b>" + r2.toFixed(3) + "</b> · RMSE = <b>" + rm.toFixed(1) + "</b><br>" +
-      "Signo de los residuos, de izquierda a derecha: <b>" + signs + "</b><br>" +
-      (patron ? "<span class='bad'>Los residuos van en bloques (+ + + − − − …): la curva se equivoca siempre en el mismo sentido en cada zona. Señal de que la forma elegida no es la adecuada, aunque el R² salga alto.</span>"
-             : "<span class='good'>Los residuos se reparten al azar entre + y −: no queda ninguna forma sin explicar.</span>"));
+    var c = function (x, n) { return x.toFixed(n).replace(".", ",").replace("-", "−"); };
+    out.set("Con las columnas <b>" + m.cols + "</b>, la regresión sale ŷ = " + m.eq.replace(/\+ -/g, "− ").replace(/(\d)\.(\d)/g, "$1,$2") + ". Explica el <b>" + c(Math.max(r2, -9.99) * 100, 1) + " %</b> de la variación (R² = " + c(r2, 3) + ").<br>" +
+      "¿La curva pasa por encima (+) o por debajo (−) de cada punto, de izquierda a derecha? <b>" + signs + "</b><br>" +
+      (patron ? "<span class='bad'>⚠ Van en bloques (+ + + − − − …): en cada zona la curva se equivoca siempre hacia el mismo lado. La forma elegida no es la adecuada, aunque el R² salga alto.</span>"
+             : "<span class='good'>✓ Los + y − se mezclan al azar: la curva ya recoge la forma de los datos y solo queda ruido.</span>"));
   }
   build(); view.draw(draw); update();
 });

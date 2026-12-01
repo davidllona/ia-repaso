@@ -53,11 +53,12 @@ Lab.register("curso3/c3m2-contador-arquitecturas", function (root, api) {
     return { ok: true, rows: rows, total: total, conv: conv, dense: dense };
   }
 
+  var ui = api.controls(root);
+  ui.select({ label: "1 · Arquitectura", options: [["lenet", "LeNet-5"], ["alex", "AlexNet"], ["vgg", "VGG16"]], value: st.arch, onChange: function (v) { st.arch = v; st.side = ARCH[v].side; setSlider(); update(); } });
+  ui.segmented({ label: "2 · Cabeza clasificadora (el final de la red)", options: [["flat", "Flatten + capas densas"], ["gap", "GlobalAveragePooling + una densa"]], value: "flat", onChange: function (v) { st.head = v; update(); } });
+  var sl = ui.slider({ label: "3 · Lado del póster de entrada (px)", min: 64, max: 320, step: 32, value: 224, onInput: function (v) { st.side = v; update(); } });
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.35, minH: 400, maxH: 440, label: "Barras de parámetros y de activaciones capa a capa" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "Arquitectura", options: [["lenet", "LeNet-5"], ["alex", "AlexNet"], ["vgg", "VGG16"]], value: st.arch, onChange: function (v) { st.arch = v; st.side = ARCH[v].side; setSlider(); update(); } });
-  ui.segmented({ label: "Cabeza clasificadora", options: [["flat", "Flatten + capas densas"], ["gap", "GlobalAveragePooling + una densa"]], value: "flat", onChange: function (v) { st.head = v; update(); } });
-  var sl = ui.slider({ label: "Lado del póster de entrada (px)", min: 64, max: 320, step: 32, value: 224, onInput: function (v) { st.side = v; update(); } });
   function setSlider() { var A = ARCH[st.arch]; sl.input.min = A.smin; sl.input.max = A.smax; sl.input.step = A.sstep; sl.set(A.side, true); }
   setSlider();
 
@@ -71,7 +72,7 @@ Lab.register("curso3/c3m2-contador-arquitecturas", function (root, api) {
     function lab(v) { if (wide) return fmt(v); if (v >= 1e6) return (v / 1e6).toFixed(1).replace(".", ",") + " M"; if (v >= 1e4) return Math.round(v / 1e3) + " k"; return fmt(v); }
     D.text(ctx, wide ? "capa · forma de su salida" : "capa", 4, 14, { size: Math.max(11, 10.5), weight: 600, color: C.ink2 });
     D.text(ctx, "Parámetros", lw + cw / 2, 14, { size: Math.max(11, Math.min(11, w / 30)), weight: 600, align: "center", color: C.cobaltoInk });
-    D.text(ctx, (wide ? "Valores en el mapa de salida" : "Valores de salida"), lw + cw + 8 + cw / 2, 14, { size: Math.max(11, Math.min(11, w / 30)), weight: 600, align: "center", color: C.terracotaInk });
+    D.text(ctx, (wide ? "Números que salen de la capa" : "Números que salen"), lw + cw + 8 + cw / 2, 14, { size: Math.max(11, Math.min(11, w / 30)), weight: 600, align: "center", color: C.olivaInk });
     D.text(ctx, wide ? "(cada barra, a su escala)" : "(a su escala)", lw + cw / 2, 27, { size: Math.max(11, 9.5), align: "center", color: C.muted });
     D.text(ctx, wide ? "(cada barra, a su escala)" : "(a su escala)", lw + cw + 8 + cw / 2, 27, { size: Math.max(11, 9.5), align: "center", color: C.muted });
     R.rows.forEach(function (r, idx) {
@@ -93,12 +94,15 @@ Lab.register("curso3/c3m2-contador-arquitecturas", function (root, api) {
   function update() {
     var R = build(), A = ARCH[st.arch];
     view.redraw();
-    if (!R.ok) { out.set("<span class='bad'>La imagen es demasiado pequeña para esta arquitectura.</span>"); return; }
+    if (!R.ok) { out.set("<span class='bad'>⚠ El póster es demasiado pequeño para esta arquitectura: las capas lo encogen hasta que no queda nada. Sube el lado.</span>"); return; }
     var known = { "lenet|flat|32": 61706, "alex|flat|227": 62378344, "vgg|flat|224": 138357544 }[st.arch + "|" + st.head + "|" + st.side];
-    var html = "<b>" + A.name + "</b> con imagen " + st.side + "×" + st.side + "×" + A.ch + ": total <b>" + fmt(R.total) + "</b> parámetros" +
-      (known ? " <span class='good'>(coincide con Keras: " + fmt(known) + ")</span>" : "") +
-      "<br>Capas convolucionales: <b>" + fmt(R.conv) + "</b> (" + (100 * R.conv / R.total).toFixed(1) + " %) · capas densas: <b>" + fmt(R.dense) + "</b> (" + (100 * R.dense / R.total).toFixed(1) + " %)";
-    html += "<br>" + (st.head === "gap" ? "Con GlobalAveragePooling la parte densa deja de depender del tamaño de la imagen." : "Las capas densas dependen del tamaño de la imagen (Flatten); las convolucionales, no.");
+    var big = R.rows.reduce(function (m, r) { return r.params > m.params ? r : m; }, R.rows[0]);
+    var html = "<b>" + A.name + "</b> con pósters de " + st.side + "×" + st.side + " tiene <b>" + fmt(R.total) + "</b> parámetros" +
+      (known ? " <span class='good'>(✓ lo mismo que dice Keras)</span>" : "") + ".<br>" +
+      "Las convoluciones tienen " + fmt(R.conv) + " (<b>" + (100 * R.conv / R.total).toFixed(1).replace(".", ",") + " %</b>) y las capas densas " + fmt(R.dense) + " (<b>" + (100 * R.dense / R.total).toFixed(1).replace(".", ",") + " %</b>). " +
+      "La capa con más parámetros es <b>" + big.name + "</b>, con " + fmt(big.params) + ".<br>" +
+      (st.head === "gap" ? "Con GlobalAveragePooling cada mapa se resume en su media: la densa recibe solo " + R.rows.filter(function (r) { return r.name === "GlobalAvgPool"; })[0].shape + " números, sea cual sea el tamaño del póster."
+        : "Con Flatten, la primera densa recibe <b>todos</b> los números del último mapa: si el póster crece, ella crece; las convoluciones no cambian.");
     out.set(html);
   }
   update();

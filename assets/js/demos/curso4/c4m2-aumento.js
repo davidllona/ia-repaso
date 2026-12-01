@@ -26,15 +26,16 @@ Lab.register("curso4/c4m2-aumento", function (root, api) {
     function g(yy, xx) { return (yy < 0 || xx < 0 || yy > 7 || xx > 7) ? 0 : img[yy][xx]; }
     return (g(y0, x0) * (1 - tx) + g(y0, x0 + 1) * tx) * (1 - ty) + (g(y0 + 1, x0) * (1 - tx) + g(y0 + 1, x0 + 1) * tx) * ty;
   }
-  var view = api.view(root, { aspect: 4.0, minH: 150, maxH: 190, label: "La imagen original (como un póster pequeño) y sus versiones aumentadas, una por época" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root);
   var R = api.rng(S.seed);
-  ui.select({ label: "Imagen guardada (un dígito 8×8)", options: [["3", "un 3"], ["7", "un 7"], ["9", "un 9"]], value: S.dig, onChange: function (v) { S.dig = v; reset(); } });
-  ui.slider({ label: "RandomHorizontalFlip p", min: 0, max: 1, step: 0.05, value: S.p, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.p = v; reset(); } });
-  ui.slider({ label: "RandomRotation (± grados)", min: 0, max: 45, step: 1, value: S.rot, onInput: function (v) { S.rot = v; reset(); } });
-  ui.slider({ label: "desplazamiento máx. (píxeles)", min: 0, max: 2, step: 1, value: S.pad, onInput: function (v) { S.pad = v; reset(); } });
-  ui.button("Otra época (volver a pedir ds[0])", function () { add(1); }, "primary");
+  ui.select({ label: "Imagen guardada (un dígito de 8×8)", options: [["3", "un 3"], ["7", "un 7"], ["9", "un 9"]], value: S.dig, onChange: function (v) { S.dig = v; reset(); } });
+  ui.button("Otra época (pedir ds[0] otra vez)", function () { add(1); }, "primary");
   ui.button("Cinco épocas", function () { add(5); });
+  ui.slider({ label: "1 · Probabilidad de voltear en espejo (RandomHorizontalFlip p)", min: 0, max: 1, step: 0.05, value: S.p, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.p = v; reset(); } });
+  ui.slider({ label: "2 · Giro máximo (RandomRotation, ± grados)", min: 0, max: 45, step: 1, value: S.rot, onInput: function (v) { S.rot = v; reset(); } });
+  ui.slider({ label: "3 · Desplazamiento máximo (píxeles)", min: 0, max: 2, step: 1, value: S.pad, onInput: function (v) { S.pad = v; reset(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.8, minH: 170, maxH: 220, label: "La imagen guardada y la versión que recibe el modelo en cada época" });
 
   function reset() { R = api.rng(S.seed); S.list = []; S.epochs = 0; add(6); }
   function add(n) {
@@ -48,27 +49,36 @@ Lab.register("curso4/c4m2-aumento", function (root, api) {
     ctx.globalAlpha = 1; D.rect(ctx, x0, y0, size, size, null, C.line, 1);
   }
   function draw(ctx, w, h, C) {
-    var n = S.list.length, cols = Math.min(n, w < 520 ? 6 : 12), rows = Math.ceil(n / cols) || 1, gap = 6;
-    var ow = Math.min(h * 0.55, w * 0.2), bw = (w - ow - 24 - gap * cols) / Math.max(cols, 1);
-    var sz = Math.min(bw, (h - 30 - gap * (rows - 1)) / rows);
-    D.text(ctx, "guardada", 10 + ow / 2, 12, { size: 10.5, color: C.muted, align: "center" });
+    var n = S.list.length, cols = Math.min(Math.max(n, 1), w < 520 ? 6 : 12), rows = Math.ceil(n / cols) || 1, gap = 6, lab = 15;
+    var ow = Math.min(h * 0.5, w * 0.2), bw = (w - ow - 24 - gap * cols) / cols;
+    var sz = Math.min(bw, (h - 24 - (gap + lab) * rows) / rows);
+    D.text(ctx, "guardada", 10 + ow / 2, 13, { size: 11, color: C.ink2, align: "center", weight: 600 });
     paint(ctx, DIG[S.dig], 10, 20, ow, C, 16);
-    D.text(ctx, "ds[0] pedido en cada época →", 10 + ow + 14, 12, { size: 10.5, color: C.muted });
+    D.line(ctx, 10 + ow + 7, 20, 10 + ow + 7, h - 6, C.line, 1);
+    D.text(ctx, "lo que recibe el modelo, época a época →", 10 + ow + 14, 13, { size: 11, color: C.ink2, weight: 600 });
     S.list.forEach(function (it, k) {
-      var cc = k % cols, rr = Math.floor(k / cols), x = 10 + ow + 14 + cc * (sz + gap), y = 20 + rr * (sz + gap);
+      var cc = k % cols, rr = Math.floor(k / cols), x = 10 + ow + 14 + cc * (sz + gap), y = 20 + rr * (sz + gap + lab);
       paint(ctx, it.px, x, y, sz, C, 16);
+      D.text(ctx, "ép. " + (S.epochs - n + k + 1), x + sz / 2, y + sz + 12, { size: 11, color: C.muted, align: "center" });
     });
   }
   view.draw(draw);
 
+  function mov(dx, dy) {
+    var p = [];
+    if (dx) p.push(Math.abs(dx) + " px a la " + (dx > 0 ? "derecha" : "izquierda"));
+    if (dy) p.push(Math.abs(dy) + " px hacia " + (dy > 0 ? "abajo" : "arriba"));
+    return p.length ? p.join(" y ") : "sin mover";
+  }
   function update() {
-    var tail = S.list.slice(-3), lines = tail.map(function (it, k) {
-      return "época " + (S.epochs - tail.length + k + 1) + ": volteo <b>" + (it.flip ? "sí" : "no") + "</b>, giro <b>" + it.ang.toFixed(1) + "°</b>, desplazamiento (<b>" + it.dx + "</b>, <b>" + it.dy + "</b>)";
-    });
-    var flips = S.list.filter(function (it) { return it.flip; }).length;
-    out.set("Épocas pedidas: <b>" + S.epochs + "</b> · en las últimas " + S.list.length + ": " + flips + " volteadas y " + (S.list.length - flips) + " sin voltear.<br>" + lines.join("<br>") +
-      "<br>La imagen guardada (izquierda) <b>no ha cambiado</b>: la variación se sortea al vuelo en cada llamada a <code>__getitem__</code>." +
-      (S.p === 0 && S.rot === 0 && S.pad === 0 ? "<br><span class='bad'>Sin ninguna transformación aleatoria, todas las épocas son idénticas.</span>" : ""));
+    var it = S.list[S.list.length - 1];
+    var flips = S.list.filter(function (q) { return q.flip; }).length;
+    var nada = S.p === 0 && S.rot === 0 && S.pad === 0;
+    out.set("Llevas <b>" + S.epochs + "</b> épocas. En la última, el sorteo dio: " +
+      "volteada <b>" + (it.flip ? "sí" : "no") + "</b>, girada <b>" + it.ang.toFixed(1).replace(".", ",").replace("-", "−") + "°</b>, " + "<b>" + mov(it.dx, it.dy) + "</b>." +
+      "<br>De las " + S.list.length + " que ves, <b>" + flips + "</b> salieron volteadas." +
+      "<br>" + (nada ? "<span class='bad'>⚠ Sin ninguna transformación aleatoria, todas las épocas reciben exactamente la misma imagen: ya no hay aumento.</span>"
+                     : "<span class='good'>✓ La imagen guardada (izquierda) no ha cambiado: la variación se sortea de nuevo cada vez que se pide <code>ds[0]</code>.</span>"));
     view.redraw();
   }
   reset();

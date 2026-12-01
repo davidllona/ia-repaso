@@ -12,15 +12,16 @@ Lab.register("curso3/c3m6-bandido", function (root, api) {
     S.hist = []; S.total = 0; S.last = null; S.rng = api.rng(500 + round);
   }
   init(false);
-  var v1 = api.view(root, { aspect: 2.0, minH: 210, maxH: 290, label: "Cinco películas: valor estimado de cada una y número de veces que se ha recomendado" });
-  var v2 = api.view(root, { aspect: 3.0, minH: 130, maxH: 190, label: "Recompensa media acumulada a lo largo de las recomendaciones" });
-  var p2 = api.plot(v2, { xr: [0, 100], yr: [-1, 2], xticks: 4, yticks: 3, xlabel: "recomendación", ylabel: "media", pad: { l: 40, r: 16, t: 8, b: 32 }, yfmt: function (v) { return String(+v.toFixed(2)).replace(".", ","); } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "ε (probabilidad de explorar)", min: 0, max: 1, step: 0.01, value: S.eps, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.eps = v; update(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · ε: probabilidad de probar una al azar", min: 0, max: 1, step: 0.01, value: S.eps, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.eps = v; update(); } });
   ui.button("Recomendar 1 vez", function () { pull(); update(); }, "primary");
   ui.button("Recomendar 100 veces", function () { for (var i = 0; i < 100; i++) pull(); update(); });
   ui.button("Nuevas medias (otro catálogo)", function () { init(true); update(); }, "warm");
   ui.toggle({ label: "Mostrar los gustos reales (medias)", value: true, onChange: function (v) { S.show = v; update(); } });
+  var out = api.readout(root);
+  var v1 = api.view(root, { aspect: 2.0, minH: 220, maxH: 290, label: "Cinco películas: nota estimada de cada una y número de veces que se ha recomendado" });
+  var v2 = api.view(root, { aspect: 3.0, minH: 140, maxH: 190, label: "Premio medio acumulado a lo largo de las recomendaciones" });
+  var p2 = api.plot(v2, { xr: [0, 100], yr: [-1, 2], xticks: 4, yticks: 3, xlabel: "recomendación nº", ylabel: "premio medio", pad: { l: 40, r: 16, t: 8, b: 32 }, yfmt: function (v) { return String(+v.toFixed(2)).replace(".", ","); } });
 
   function best() { var b = 0; for (var i = 1; i < K; i++) if (S.mu[i] > S.mu[b]) b = i; return b; }
   function greedy() {
@@ -50,7 +51,7 @@ Lab.register("curso3/c3m6-bandido", function (root, api) {
       D.text(ctx, "N=" + S.N[i], x + ww / 2, h - 13, { align: "center", size: 11, color: C.ink2, mono: true });
       D.text(ctx, f(q, 2), x + ww / 2, q >= 0 ? Y(q) - 5 : Y(q) + 13, { align: "center", size: 11, color: C.ink, mono: true, weight: 600 });
     }
-    D.text(ctx, "barra = valor estimado Q" + (S.show ? (w < 520 ? " · raya = media real" : " · raya verde = media real (oculta para el agente)") : ""), m.l, 10, { size: 11, color: C.muted });
+    D.text(ctx, "barra = nota estimada Q" + (S.show ? (w < 520 ? " · raya verde = gusto real" : " · raya verde = gusto real (el agente no lo ve)") : ""), m.l, 10, { size: 11, color: C.muted });
   }
   function drawCurve(ctx, w, h, C) {
     var n = S.hist.length, mx = Math.max(100, Math.ceil(n / 100) * 100), need = Math.ceil(Math.max(S.mu[best()], Math.max.apply(null, S.hist.concat([0]))) + 0.2), top = need <= 2 ? 2 : (need <= 5 ? 5 : 8);
@@ -62,16 +63,16 @@ Lab.register("curso3/c3m6-bandido", function (root, api) {
   }
   function update() {
     var s = "";
-    if (!S.last) s = "Todavía no has recomendado ninguna película: todas las estimaciones valen 0 (no sabemos nada).";
+    if (!S.last) s = "Todavía no has recomendado nada: todas las notas valen 0 (no sabe nada). Pulsa <b>Recomendar 100 veces</b>.";
     else {
       var L = S.last;
-      s = "Última recomendación: <b>" + (L.explore ? "exploró" : "explotó") + "</b> → película <b>" + NAMES[L.a] + "</b>, recompensa <b>" + f(L.R) + "</b>.<br>" +
-        "Q<sub>" + NAMES[L.a] + "</sub> nuevo = " + f(L.old) + " + (" + f(L.R) + " − " + f(L.old) + ")/" + L.n + " = <b>" + f(L.neu) + "</b>";
+      s = "Última recomendación: " + (L.explore ? "<b>exploró</b> (el dado salió menor que ε: una al azar)" : "<b>explotó</b> (la de nota más alta)") + " → película <b>" + NAMES[L.a] + "</b>, premio <b>" + f(L.R) + "</b>. Su nota pasa de " + f(L.old) + " a <b>" + f(L.neu) + "</b> (Q ← Q + (R − Q)/N, con N = " + L.n + ").";
     }
     var n = S.hist.length;
     if (n) {
       var opt = S.N[best()] / n;
-      s += "<br>Recomendaciones: <b>" + n + "</b> · recompensa media: <b>" + f(S.total / n) + "</b> · mejor posible: " + f(S.mu[best()], 1) + " · veces que recomendó la mejor película: <b>" + Math.round(100 * opt) + " %</b>";
+      s += "<br>Tras <b>" + n + "</b> recomendaciones: premio medio <b>" + f(S.total / n) + "</b> (si eligiera siempre la mejor, " + f(S.mu[best()], 1) + "). Ha enseñado la mejor película (peli " + NAMES[best()] + ") el <b>" + Math.round(100 * opt) + " %</b> de las veces. " +
+        (n >= 50 ? (opt < 0.5 ? (S.eps === 0 ? "<span class='bad'>⚠ Se ha quedado atascada con otra: como nunca explora, no ha vuelto a probar la mejor.</span>" : "<span class='bad'>⚠ Todavía elige poco la mejor.</span>") : "<span class='good'>✓ Ha dado con la mejor.</span>") : "");
     }
     out.set(s); v1.redraw(); v2.redraw();
   }

@@ -194,7 +194,7 @@ function jacobiEigen(A0) {
     vectors: idx.map(function (i2) { var v = []; for (var r2 = 0; r2 < n; r2++) v.push(V[r2][i2]); return v; }) };
 }
 
-var P = [], theta = 100, showErr = true, tween = null, N = 60, sxx, syy, sxy, total, th1, th2, lam1, lam2;
+var reveal = false, P = [], theta = 100, showErr = true, tween = null, N = 60, sxx, syy, sxy, total, th1, th2, lam1, lam2;
 (function () {
   var r = api.rng(17), i, a = 28 * Math.PI / 180, raw = [];
   for (i = 0; i < N; i++) { var u = r.normal(0, 2.5), v = r.normal(0, 0.85); raw.push([u * Math.cos(a) - v * Math.sin(a), u * Math.sin(a) + v * Math.cos(a)]); }
@@ -212,16 +212,16 @@ function stats(t) {
   P.forEach(function (p) { var z = p[0] * c + p[1] * s; sum2 += z * z; var e = -p[0] * s + p[1] * c; perp += e * e; });
   return { cap: sum2 / (N - 1), lost: perp / (N - 1) };
 }
-var view = api.view(root, { aspect: 1.5, minH: 240, maxH: 520, drag: true, label: "Nube de 60 usuarios, situados según sus horas de acción y de comedia, con una recta que se puede girar y las proyecciones de los usuarios sobre ella" });
-var plot = api.plot(view, { xr: [-6, 6], yr: [-4.5, 4.5], pad: { l: 18, r: 8, t: 8, b: 22 } });
-var cview = api.view(root, { aspect: 3.0, minH: 140, maxH: 230, label: "Varianza capturada según el ángulo de la recta" });
-var cplot = api.plot(cview, { xr: [0, 180], yr: [0, 1], xticks: 4, yticks: 2, xlabel: "ángulo de la recta (grados)", pad: { l: 44, r: 12, t: 22, b: 36 }, xfmt: function (v) { return Math.round(v) + "°"; }, yfmt: function (v) { return v.toFixed(1); } });
 var ui = api.controls(root);
-var sl = ui.slider({ label: "Ángulo de la recta de proyección", min: 0, max: 179, step: 1, value: theta, fmt: function (v) { return v + "°"; }, onInput: function (v) { tween = null; theta = v; update(); } });
+var sl = ui.slider({ label: "1 · Ángulo de la recta (también puedes arrastrar en el dibujo)", min: 0, max: 179, step: 1, value: theta, fmt: function (v) { return v + "°"; }, onInput: function (v) { tween = null; theta = v; update(); } });
 ui.button("Ir a PC1 (máxima varianza)", function () { go(th1); }, "primary");
 ui.button("Ir a PC2 (perpendicular)", function () { go(th2); });
-ui.toggle({ label: "Mostrar errores de reconstrucción", value: true, onChange: function (v) { showErr = v; update(); } });
+ui.toggle({ label: "Mostrar lo que se pierde", value: true, onChange: function (v) { showErr = v; update(); } });
 var out = api.readout(root);
+var view = api.view(root, { aspect: 1.5, minH: 240, maxH: 520, drag: true, label: "Nube de 60 usuarios, situados según sus horas de acción y de comedia, con una recta que se puede girar y las proyecciones de los usuarios sobre ella" });
+var plot = api.plot(view, { xr: [-6, 6], yr: [-4.5, 4.5], pad: { l: 18, r: 8, t: 8, b: 22 } });
+var cview = api.view(root, { aspect: 3.0, minH: 150, maxH: 230, label: "Varianza capturada según el ángulo de la recta" });
+var cplot = api.plot(cview, { xr: [0, 180], yr: [0, 1], xticks: 4, yticks: 2, xlabel: "ángulo de la recta →", pad: { l: 44, r: 12, t: 22, b: 36 }, xfmt: function (v) { return Math.round(v) + "°"; }, yfmt: function (v) { return v.toFixed(1).replace(".", ","); } });
 var loop = api.loop(function (dt) {
   if (!tween) return false;
   tween.t = Math.min(1, tween.t + dt / 0.7); var e = 1 - Math.pow(1 - tween.t, 3);
@@ -229,6 +229,7 @@ var loop = api.loop(function (dt) {
   if (tween.t >= 1) { theta = tween.b; tween = null; sl.set(Math.round(theta) % 180, true); update(); return false; }
 }, { fps: 40 });
 function go(target) {
+  reveal = true;
   var a = theta, b = target; if (b - a > 90) b -= 180; if (a - b > 90) b += 180;
   if (api.reduceMotion) { theta = ((target % 180) + 180) % 180; sl.set(Math.round(theta), true); update(); return; }
   tween = { a: a, b: b, t: 0 }; loop.start();
@@ -262,18 +263,17 @@ function drawC(ctx, w, h, C) {
   D.circle(ctx, cplot.x(th1), cplot.y(lam1), 5, C.oliva, C.ink, 1.5); D.circle(ctx, cplot.x(th2), cplot.y(lam2), 5, C.oliva, C.ink, 1.5);
   var st = stats(theta); D.line(ctx, cplot.x(theta), cplot.box.y, cplot.x(theta), cplot.box.y + cplot.box.h, C.terracota, 1.5);
   D.circle(ctx, cplot.x(theta), cplot.y(st.cap), 6, C.terracota, C.ink, 2);
-  D.text(ctx, w < 520 ? "varianza capturada (máx. = PC1, mín. = PC2)" : "varianza capturada por la recta (máximo = PC1, mínimo = PC2)", cplot.box.x, cplot.box.y - 5, { size: 11, weight: 600, color: C.ink2 });
+  D.text(ctx, w < 520 ? "variación conservada (máx. = PC1, mín. = PC2)" : "variación que conserva la recta (máximo = PC1, mínimo = PC2)", cplot.box.x, cplot.box.y - 5, { size: 11, weight: 600, color: C.ink2 });
 }
 function update() {
   view.redraw(); cview.redraw();
+  var c = function (v, d) { return v.toFixed(d === undefined ? 2 : d).replace(".", ","); };
   var st = stats(theta), pct = 100 * st.cap / total;
   var nearMax = Math.abs(st.cap - lam1) < 0.02 * total, nearMin = Math.abs(st.cap - lam2) < 0.02 * total;
-  out.set("Ángulo = <b>" + Math.round(theta % 180) + "°</b><br>" +
-    "Varianza total de los datos = <b>" + total.toFixed(2) + "</b> (= varianza en x " + sxx.toFixed(2) + " + varianza en y " + syy.toFixed(2) + ")<br>" +
-    "Varianza capturada por la recta = <b>" + st.cap.toFixed(2) + "</b> (<b>" + pct.toFixed(1) + " %</b>) · varianza perdida (distancia² media a la recta) = <b>" + st.lost.toFixed(2) + "</b><br>" +
-    "Comprobación: " + st.cap.toFixed(2) + " + " + st.lost.toFixed(2) + " = <b>" + (st.cap + st.lost).toFixed(2) + "</b><br>" +
-    "PC1 está a <b>" + th1.toFixed(1) + "°</b> y captura <b>" + lam1.toFixed(2) + "</b> (" + (100 * lam1 / total).toFixed(1) + " %); PC2 está a <b>" + th2.toFixed(1) + "°</b> y captura <b>" + lam2.toFixed(2) + "</b> (" + (100 * lam2 / total).toFixed(1) + " %)" +
-    (nearMax ? "<br><span class='good'>Estás en PC1: la dirección que conserva más varianza y deja menos error.</span>" : nearMin ? "<br><span class='bad'>Estás en PC2: la peor dirección; se pierde casi toda la información.</span>" : ""));
+  if (nearMax || nearMin) reveal = true;
+  out.set("Con la recta a <b>" + Math.round(theta % 180) + "°</b>, al aplastar cada usuario sobre ella se conserva el <b>" + c(pct, 1) + " %</b> de la variación de los datos (varianza " + c(st.cap) + " de " + c(total) + ") y se pierde el resto (" + c(st.lost) + ", las rayitas).<br>" +
+    (!reveal ? "Busca el ángulo que más conserva: es el punto más alto de la curva de abajo." : "La mejor recta, <b>PC1</b>, está a " + c(th1, 1) + "° y conserva el <b>" + c(100 * lam1 / total, 1) + " %</b>; la peor, <b>PC2</b>, está a " + c(th2, 1) + "° (perpendicular) y conserva el " + c(100 * lam2 / total, 1) + " %.") +
+    (nearMax ? "<br><span class='good'>✓ Estás en PC1: la dirección en la que los usuarios más se diferencian. Es la que menos pierde.</span>" : nearMin ? "<br><span class='bad'>⚠ Estás en PC2: la peor dirección. Los usuarios quedan amontonados y se pierde casi toda la información.</span>" : ""));
 }
 function setFromPointer(px, py) {
   var cx = plot.x(0), cy = plot.y(0), a = Math.atan2(-(py - cy), px - cx) * 180 / Math.PI;

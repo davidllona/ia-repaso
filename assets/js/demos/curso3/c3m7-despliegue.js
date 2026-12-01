@@ -15,16 +15,17 @@ Lab.register("curso3/c3m7-despliegue", function (root, api) {
     p = M.softmax(d);
   }
 
-  var view = api.view(root, { aspect: 2.1, minH: 190, maxH: 300, drag: true, label: "Rejilla de 8 por 8 para dibujar una carátula diminuta con una cifra y barras con las probabilidades de cada clase" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "Cargar una carátula de ejemplo", options: [["", "— elige uno —"]].concat([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return [k, "cifra " + k]; })), value: "", onChange: function (v) { if (v !== "") load(+v); } });
-  ui.segmented({ label: "Herramienta", options: [["paint", "Pintar"], ["erase", "Borrar"]], value: S.tool, onChange: function (v) { S.tool = v; } });
-  ui.slider({ label: "Umbral de confianza", min: 0.3, max: 0.95, step: 0.01, value: S.thr, fmt: function (v) { return Math.round(v * 100) + " %"; }, onInput: function (v) { S.thr = v; update(); } });
+  var ui = api.controls(root);
+  ui.select({ label: "1 · Cargar una imagen de ejemplo", options: [["", "— elige una —"]].concat([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (k) { return [k, "cifra " + k]; })), value: "", onChange: function (v) { if (v !== "") load(+v); } });
+  ui.slider({ label: "2 · Umbral de confianza: solo contesta si está así de seguro", min: 0.3, max: 0.95, step: 0.01, value: S.thr, fmt: function (v) { return Math.round(v * 100) + " %"; }, onInput: function (v) { S.thr = v; update(); } });
+  ui.segmented({ label: "Al tocar la rejilla", options: [["paint", "Pintar"], ["erase", "Borrar"]], value: S.tool, onChange: function (v) { S.tool = v; } });
   ui.button("Borrar todo", function () { img = new Array(64).fill(0); update(); });
   ui.button("Añadir ruido (como un sensor sucio)", function () { S.noise++; var R = api.rng(S.noise * 31 + 7); img = img.map(function (v) { return M.clamp(v + R.normal(0, 4), 0, 16); }); update(); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.1, minH: 210, maxH: 300, drag: true, label: "Rejilla de 8 por 8 para dibujar una cifra y barras con las probabilidades de cada clase" });
 
   var geo = {};
-  function layout(w, h) { var s = Math.min(h - 28, w * 0.42); geo = { s: s, c: s / 8, x: 10, y: 20, bx: 10 + s + 22 }; }
+  function layout(w, h) { var s = Math.min(h - 40, w * 0.42); geo = { s: s, c: s / 8, x: 10, y: 20, bx: 10 + s + 22 }; }
   function cellAt(px, py) { var j = Math.floor((px - geo.x) / geo.c), i = Math.floor((py - geo.y) / geo.c); return i >= 0 && j >= 0 && i < 8 && j < 8 ? i * 8 + j : -1; }
   function paintAt(px, py) {
     var k = cellAt(px, py); if (k < 0) return;
@@ -38,31 +39,34 @@ Lab.register("curso3/c3m7-despliegue", function (root, api) {
   view.draw(function (ctx, w, h, C) {
     layout(w, h);
     var i, j, g = geo;
-    D.text(ctx, "tu carátula (8 × 8)", g.x, 13, { size: 11, weight: 600, color: C.ink2 });
+    D.text(ctx, "tu imagen 8 × 8 (dibuja)", g.x, 13, { size: 11, weight: 600, color: C.ink2 });
     D.rect(ctx, g.x, g.y, g.s, g.s, C.surface);
     for (i = 0; i < 8; i++) for (j = 0; j < 8; j++) { var v = img[i * 8 + j] / 16; if (v > 0.02) { ctx.globalAlpha = Math.min(1, v); ctx.fillStyle = C.ink; ctx.fillRect(g.x + j * g.c + 0.5, g.y + i * g.c + 0.5, g.c - 1, g.c - 1); ctx.globalAlpha = 1; } }
     for (i = 0; i <= 8; i++) { D.line(ctx, g.x + i * g.c, g.y, g.x + i * g.c, g.y + g.s, C.line, 1); D.line(ctx, g.x, g.y + i * g.c, g.x + g.s, g.y + i * g.c, C.line, 1); }
     D.rect(ctx, g.x, g.y, g.s, g.s, null, C.ink, 1.5);
-    var bw = w - g.bx - 54, bh = (h - 34) / 10, top = p.indexOf(Math.max.apply(null, p)), ok = p[top] >= S.thr;
+    var bw = w - g.bx - 54, bh = (h - 40) / 10, top = p.indexOf(Math.max.apply(null, p)), ok = p[top] >= S.thr;
     D.text(ctx, "probabilidad de cada cifra", g.bx, 13, { size: 11, weight: 600, color: C.ink2 });
     for (i = 0; i < 10; i++) {
       var y = 20 + i * bh;
       D.text(ctx, String(i), g.bx, y + bh * 0.72, { size: 11, weight: i === top ? 700 : 400, color: C.ink2, mono: true });
       D.rect(ctx, g.bx + 14, y + 2, Math.max(1, (bw - 14) * p[i]), bh - 4, i === top ? (ok ? C.oliva : C.terracota) : C.cobalto);
-      D.text(ctx, (p[i] * 100).toFixed(0) + " %", g.bx + 14 + (bw - 14) * p[i] + 5, y + bh * 0.72, { size: 10.5, color: C.ink2, mono: true });
+      D.text(ctx, (p[i] * 100).toFixed(0) + " %", g.bx + 14 + (bw - 14) * p[i] + 5, y + bh * 0.72, { size: 11, color: C.ink2, mono: true });
     }
     var tx = g.bx + 14 + (bw - 14) * S.thr;
     D.line(ctx, tx, 20, tx, 20 + 10 * bh, C.ink, 1.5, [4, 3]);
+    D.text(ctx, "umbral " + Math.round(S.thr * 100) + " %", tx, h - 4, { align: "center", size: 11, weight: 600, color: C.ink });
   });
 
   function update() {
     classify();
     var top = p.indexOf(Math.max.apply(null, p)), conf = p[top], ink = img.reduce(function (s, v) { return s + (v > 0 ? 1 : 0); }, 0);
     var sorted = p.map(function (v, k) { return [k, v]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
-    out.set("<b>1.</b> imagen (8, 8), " + ink + " casillas con tinta, valores de 0 a 16 &nbsp;→&nbsp; <b>2.</b> ÷ 16: valores de 0 a 1 &nbsp;→&nbsp; <b>3.</b> ampliar ×4 y 3 canales: (32, 32, 3)" +
-      " &nbsp;→&nbsp; <b>4.</b> añadir el lote: (1, 32, 32, 3) &nbsp;→&nbsp; <b>5.</b> modelo: (1, 10) probabilidades que suman " + (M.sum(p) * 100).toFixed(0) + " %" +
-      "<br><b>top 3:</b> " + sorted.map(function (s) { return s[0] + " (" + Math.round(s[1] * 100) + " %)"; }).join(" · ") +
-      "<br><b>Respuesta de predecir():</b> " + (ink === 0 ? "<span class='bad'>imagen vacía: no estoy seguro</span>" : conf >= S.thr ? "<span class='good'>«" + top + "» con " + Math.round(conf * 100) + " % de confianza</span>" : "<span class='bad'>«no estoy seguro»</span> (la mejor, " + Math.round(conf * 100) + " %, no llega al umbral del " + Math.round(S.thr * 100) + " %)"));
+    var pct = function (v) { return Math.round(v * 100) + " %"; }, um = pct(S.thr);
+    out.set("<b>Lo que responde predecir():</b> " + (ink === 0 ? "<span class='bad'>⚠ «No estoy seguro»: la imagen está vacía.</span>"
+        : conf >= S.thr ? "<span class='good'>✓ «" + top + "», con un " + pct(conf) + " de confianza: pasa del umbral del " + um + ".</span>"
+        : "<span class='bad'>⚠ «No estoy seguro». La cifra más probable, el " + top + ", solo tiene un " + pct(conf) + ", por debajo del umbral del " + um + ".</span>") +
+      "<br>Las tres más probables: " + sorted.map(function (s) { return "<b>" + s[0] + "</b> (" + pct(s[1]) + ")"; }).join(", ") + "." +
+      "<br>El viaje de la imagen dentro de la función: 8 × 8 con valores de 0 a 16 (" + ink + " casillas con tinta) → ÷ 16, de 0 a 1 → ampliada a 32 × 32 y copiada en 3 canales → se añade el eje del lote: (1, 32, 32, 3) → el modelo devuelve 10 probabilidades que suman " + pct(M.sum(p)) + ".");
     view.redraw();
   }
   load(7);

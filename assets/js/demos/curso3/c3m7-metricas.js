@@ -16,14 +16,14 @@ Lab.register("curso3/c3m7-metricas", function (root, api) {
     if (S.outlier) dev[REAL.length - 1] += 90;
   }
 
-  var view = api.view(root, { aspect: 1.35, minH: 300, maxH: 400, drag: true, label: "Audiencia real frente a audiencia predicha de 8 películas; la diagonal es la predicción perfecta y la horizontal, predecir siempre la media" });
-  var plot = api.plot(view, { xr: [60, 420], yr: [0, 480], xticks: 6, yticks: 6, grid: true, pad: { l: 46, r: 14, t: 14, b: 42 }, xlabel: "audiencia real (miles de espectadores)" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Error típico del modelo (σ, miles de espectadores)", min: 0, max: 80, step: 1, value: S.sigma, onInput: function (v) { S.sigma = v; apply(); update(); } });
-  ui.slider({ label: "Sesgo (el modelo calcula de más o de menos)", min: -60, max: 60, step: 1, value: S.bias, onInput: function (v) { S.bias = v; apply(); update(); } });
-  ui.toggle({ label: "Un estreno inesperado (+90)", value: S.outlier, onChange: function (v) { S.outlier = v; apply(); update(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Error típico del modelo (σ, miles de espectadores)", min: 0, max: 80, step: 1, value: S.sigma, onInput: function (v) { S.sigma = v; apply(); update(); } });
+  ui.slider({ label: "Sesgo: calcula de más (+) o de menos (−)", min: -60, max: 60, step: 1, value: S.bias, onInput: function (v) { S.bias = v; apply(); update(); } });
+  ui.toggle({ label: "2 · Un estreno inesperado (+90)", value: S.outlier, onChange: function (v) { S.outlier = v; apply(); update(); } });
   ui.button("Otro sorteo de errores", function () { S.seed = S.seed % 9 + 1; regen(); update(); });
-  api.legend(root, [[api.colors().terracota, "error del modelo"], [api.colors().muted, "error de predecir la media"], [api.colors().cobalto, "predicción (arrastra)"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.35, minH: 300, maxH: 400, drag: true, label: "Audiencia real frente a audiencia predicha de 8 películas; la diagonal es la predicción perfecta y la horizontal, predecir siempre la media" });
+  var plot = api.plot(view, { xr: [60, 420], yr: [0, 480], xticks: 6, yticks: 6, grid: true, pad: { l: 54, r: 14, t: 14, b: 42 }, xlabel: "audiencia real (miles)", ylabel: "audiencia predicha (miles)" });
 
   function pred(i) { return REAL[i] + dev[i]; }
   view.draw(function (ctx, w, h, C) {
@@ -39,8 +39,8 @@ Lab.register("curso3/c3m7-metricas", function (root, api) {
     }
     for (i = 0; i < REAL.length; i++) D.circle(ctx, plot.x(REAL[i]), plot.y(pred(i)), i === drag ? 8 : 6, C.cobalto, C.paper, 1.5);
     ctx.restore();
-    D.text(ctx, "perfecto: predicho = real", b.x + 6, b.y + 14, { size: 10.5, color: C.ink2 });
-    D.text(ctx, "media = " + MEAN.toFixed(1).replace(".", ","), b.x + b.w - 6, plot.y(MEAN) - 5, { align: "right", size: 10.5, color: C.muted });
+    D.text(ctx, "diagonal: predicción perfecta", b.x + 6, b.y + 14, { size: 11, color: C.ink2 });
+    D.text(ctx, "media: " + MEAN.toFixed(1).replace(".", ","), b.x + b.w - 6, plot.y(MEAN) + 15, { align: "right", size: 11, color: C.muted });
   });
   view.pointer({
     down: function (px, py) {
@@ -56,11 +56,16 @@ Lab.register("curso3/c3m7-metricas", function (root, api) {
     var n = REAL.length, sa = 0, sq = 0, sst = 0, i;
     for (i = 0; i < n; i++) { sa += Math.abs(dev[i]); sq += dev[i] * dev[i]; sst += (REAL[i] - MEAN) * (REAL[i] - MEAN); }
     var mae = sa / n, rmse = Math.sqrt(sq / n), r2 = 1 - sq / sst, maeB = REAL.reduce(function (s, v) { return s + Math.abs(v - MEAN); }, 0) / n;
-    out.set("<b>MAE</b> = " + mae.toFixed(1).replace(".", ",") + " (el baseline: " + maeB.toFixed(1).replace(".", ",") + ") &nbsp; <b>RMSE</b> = " + rmse.toFixed(1).replace(".", ",") +
-      "<br><b>SSE</b> (suma de errores² del modelo) = " + Math.round(sq).toLocaleString("es-ES") + " &nbsp; <b>SST</b> (errores² de la media) = " + Math.round(sst).toLocaleString("es-ES") +
-      "<br><b>R² = 1 − SSE/SST = 1 − " + (sq / sst).toFixed(3).replace(".", ",") + " = <span class='" + (r2 > 0.5 ? "good" : "bad") + "'>" + r2.toFixed(3).replace(".", ",") + "</span></b>" +
-      (r2 < 0 ? " &nbsp; <span class='bad'>negativo: peor que predecir siempre la media</span>" : r2 < 0.5 ? " &nbsp; apenas mejor que la media" : " &nbsp; explica el " + Math.round(r2 * 100) + " % de la variación") +
-      (rmse > 1.3 * mae ? "<br>RMSE bastante mayor que MAE: hay <b>algún error grande</b> que el cuadrado agranda." : ""));
+    var f1 = function (v) { return v.toFixed(1).replace(".", ","); }, ratio = mae > 0 ? rmse / mae : 1;
+    out.set("<b>MAE</b> (error medio): el modelo falla de media <b>" + f1(mae) + " mil</b> espectadores; predecir siempre la media fallaría <b>" + f1(maeB) + " mil</b>." +
+      "<br><b>RMSE</b>: <b>" + f1(rmse) + " mil</b>, " + f1(ratio) + " veces el MAE. " +
+      (ratio > 1.6 ? "<span class='bad'>⚠ Mucho mayor que el MAE: hay algún error enorme que, al elevarlo al cuadrado, pesa muchísimo.</span>"
+                   : "Algo mayor que el MAE, lo normal cuando los errores son de tamaño parecido.") +
+      "<br><b>R²</b>: errores² del modelo (rayas naranjas) <b>" + Math.round(sq).toLocaleString("es-ES") + "</b> frente a los de predecir la media (rayas grises) <b>" + Math.round(sst).toLocaleString("es-ES") +
+      "</b> → R² = 1 − " + (sq / sst).toFixed(3).replace(".", ",") + " = <b>" + r2.toFixed(3).replace(".", ",") + "</b>. " +
+      (r2 < 0 ? "<span class='bad'>⚠ Negativo: lo hace peor que predecir siempre la media.</span>"
+              : r2 < 0.5 ? "<span class='bad'>⚠ Apenas mejor que predecir la media.</span>"
+              : "<span class='good'>✓ Explica el " + Math.round(r2 * 100) + " % de la variación.</span>"));
     view.redraw();
   }
   regen(); update();

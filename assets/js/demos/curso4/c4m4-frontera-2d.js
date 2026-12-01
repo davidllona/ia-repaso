@@ -6,18 +6,18 @@ Lab.register("curso4/c4m4-frontera-2d", function (root, api) {
   var S = { sep: 2.0, lr: 0.3, seed: 3, epoch: 0, w1: 0, w2: 0, b: 0, mapa: true };
   var pts, loop, hist, ready = false;
 
-  var wrap = api.el("div", { style: { maxWidth: "560px", margin: "0 auto" } }); root.appendChild(wrap);
-  var view = api.view(wrap, { aspect: 1.1, minH: 280, maxH: 520, label: "Usuarios que se quedan y usuarios que cancelan, la recta frontera y el mapa de probabilidad" });
-  var plot = api.plot(view, { xr: [-1, 7], yr: [-1, 7], xticks: 8, yticks: 8, xlabel: "x1 = días sin abrir la app", ylabel: "x2 = series abandonadas", pad: { l: 38, r: 10, t: 10, b: 36 }, grid: false });
-  api.legend(root, [[api.colors().cobalto, "usuarios que cancelan"], [api.colors().terracota, "usuarios que se quedan"]]);
   var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Distancia entre los grupos", min: 0.5, max: 4, step: 0.1, value: S.sep, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.sep = v; regen(); } });
-  ui.slider({ label: "Learning rate", min: 0.02, max: 3, step: 0.02, value: S.lr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.lr = v; } });
-  ui.toggle({ label: "Mapa de probabilidad", value: S.mapa, onChange: function (v) { S.mapa = v; view.redraw(); } });
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
+  ui.slider({ label: "1 · Distancia entre los grupos", min: 0.5, max: 4, step: 0.1, value: S.sep, fmt: function (v) { return fc(v, 1); }, onInput: function (v) { S.sep = v; regen(); } });
+  ui.slider({ label: "2 · Learning rate (tamaño del paso)", min: 0.02, max: 3, step: 0.02, value: S.lr, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { S.lr = v; } });
+  ui.toggle({ label: "3 · Mapa de probabilidad", value: S.mapa, onChange: function (v) { S.mapa = v; view.redraw(); } });
   var bPlay = ui.button("Ejecutar", function () { if (loop.running) loop.stop(); else { if (api.reduceMotion) { advance(300); redraw(); } else loop.start(); } }, "primary");
   ui.button("+ 1 época", function () { advance(1); redraw(); });
   ui.button("+ 50 épocas", function () { advance(50); redraw(); });
   ui.button("Datos nuevos", function () { S.seed += 7; regen(); });
+  var wrap = api.el("div", { style: { maxWidth: "560px", margin: "0 auto" } }); root.appendChild(wrap);
+  var view = api.view(wrap, { aspect: 1.1, minH: 280, maxH: 520, label: "Usuarios que se quedan y usuarios que cancelan, la recta frontera y el mapa de probabilidad" });
+  var plot = api.plot(view, { xr: [-1, 7], yr: [-1, 7], xticks: 8, yticks: 8, xlabel: "x1 = días sin abrir la app", ylabel: "x2 = series abandonadas", pad: { l: 38, r: 10, t: 10, b: 36 }, grid: false });
 
   function sig(z) { return 1 / (1 + Math.exp(-z)); }
   function regen() {
@@ -66,9 +66,8 @@ Lab.register("curso4/c4m4-frontera-2d", function (root, api) {
   function redraw() {
     view.redraw();
     var eq = Math.abs(S.w2) > 1e-6 ? "x2 = " + (-S.w1 / S.w2).toFixed(2) + "·x1 " + (-S.b / S.w2 < 0 ? "− " : "+ ") + Math.abs(-S.b / S.w2).toFixed(2) : "recta vertical";
-    out.set("época <b>" + S.epoch + "</b> · w1 = <b>" + S.w1.toFixed(3) + "</b> · w2 = <b>" + S.w2.toFixed(3) + "</b> · b = <b>" + S.b.toFixed(3) + "</b><br>" +
-      "pérdida BCE = <b>" + loss().toFixed(4) + "</b> · aciertos = <b>" + acc() + " de " + pts.length + "</b><br>" +
-      "frontera (z = 0): " + eq + " · las rayas finas son p = 0.1 y p = 0.9 (z = ∓2.2)");
+    out.set("Época <b>" + S.epoch + "</b>: acierta <b>" + acc() + " de " + pts.length + "</b> usuarios, pérdida <b>" + fc(loss(), 3) + "</b>. Pesos: w1 = " + fc(S.w1, 2) + ", w2 = " + fc(S.w2, 2) + ", b = " + fc(S.b, 2) + ".<br>" +
+      "La frontera (línea gruesa, p = 0,5) es la recta " + eq.replace(/\./g, ",").replace(/-/g, "−") + ". Las finas marcan p = 0,1 y p = 0,9: entre ellas, el modelo no está seguro.");
   }
   ready = true; regen();
   return { destroy: function () { loop.stop(); } };

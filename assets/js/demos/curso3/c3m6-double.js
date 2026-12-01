@@ -3,14 +3,14 @@
 Lab.register("curso3/c3m6-double", function (root, api) {
   var D = api.d, M = api.math;
   var S = { n: 8, sigma: 1, a: [], b: [], seed: 5, curve: null, rg: null };
-  var v1 = api.view(root, { aspect: 2.2, minH: 190, maxH: 280, label: "Estimaciones ruidosas de películas que valen 0: la mayor sobreestima; otra estimación independiente de esa acción no" });
-  var v2 = api.view(root, { aspect: 2.4, minH: 170, maxH: 250, label: "Sesgo medio del máximo frente al número de acciones, para DQN y Double DQN" });
-  var p2 = api.plot(v2, { xr: [1, 20], yr: [-0.5, 3], xticks: 19, yticks: 7, xlabel: "número de películas", ylabel: "valor medio", pad: { l: 46, r: 14, t: 10, b: 34 }, xfmt: function (v) { return (Math.round(v) % 2 === 1) ? Math.round(v) : ""; }, yfmt: function (v) { return (Math.round(v * 2) / 2).toFixed(1).replace(".", ","); } });
-  api.legend(root, [[api.colors().terracota, "DQN: máx de las estimaciones"], [api.colors().cobalto, "Double DQN: se elige con una estimación y se evalúa con otra"], [api.colors().olivaInk, "valor real = 0"]]);
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Número de acciones (películas)", min: 2, max: 20, step: 1, value: S.n, fmt: function (v) { return v; }, onInput: function (v) { S.n = v; update(); } });
-  ui.slider({ label: "Ruido σ de la estimación", min: 0.1, max: 2, step: 0.1, value: S.sigma, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.sigma = v; mc(); sample(); update(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Número de películas (acciones)", min: 2, max: 20, step: 1, value: S.n, fmt: function (v) { return v; }, onInput: function (v) { S.n = v; update(); } });
+  ui.slider({ label: "2 · Ruido σ de las estimaciones", min: 0.1, max: 2, step: 0.1, value: S.sigma, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.sigma = v; mc(); sample(); update(); } });
   ui.button("Sortear otra vez", function () { sample(); update(); }, "primary");
+  var out = api.readout(root);
+  var v1 = api.view(root, { aspect: 2.2, minH: 200, maxH: 280, label: "Estimaciones ruidosas de películas que valen 0: la mayor sobreestima; otra estimación independiente de esa acción no" });
+  var v2 = api.view(root, { aspect: 2.4, minH: 180, maxH: 250, label: "Sesgo medio del máximo frente al número de acciones, para DQN y Double DQN" });
+  var p2 = api.plot(v2, { xr: [1, 20], yr: [-0.5, 3], xticks: 19, yticks: 7, xlabel: "número de películas", ylabel: "valor medio", pad: { l: 46, r: 14, t: 22, b: 34 }, xfmt: function (v) { return (Math.round(v) % 2 === 1) ? Math.round(v) : ""; }, yfmt: function (v) { return (Math.round(v * 2) / 2).toFixed(1).replace(".", ","); } });
 
   function sample() {
     S.a = []; S.b = [];
@@ -43,7 +43,7 @@ Lab.register("curso3/c3m6-double", function (root, api) {
       if (hot) D.circle(ctx, x + ww / 2, Y(S.b[i]), Math.max(4, Math.min(7, bw * 0.22)), C.cobalto, C.paper, 2);
       D.text(ctx, String(i + 1), x + ww / 2, h - 10, { align: "center", size: 11, color: C.muted, mono: true });
     }
-    D.text(ctx, (w < 480 ? "barras: red principal · punto azul: estimación independiente" : "barras: estimaciones de la red principal · punto azul: estimación independiente de la película ganadora"), m.l, 11, { size: 11, color: C.muted });
+    D.text(ctx, (w < 480 ? "UN SORTEO · naranja: la que parece mejor" : "UN SORTEO · barras: lo que estima la red · naranja: la que parece mejor · punto azul: su valor según otra red"), m.l, 11, { size: 11, color: C.muted });
   }
   function drawCurve(ctx, w, h, C) {
     p2.axes(ctx); if (!S.curve) return;
@@ -54,12 +54,13 @@ Lab.register("curso3/c3m6-double", function (root, api) {
     D.line(ctx, p2.x(S.n), p2.box.y, p2.x(S.n), p2.box.y + p2.box.h, C.ink, 1.2, [3, 3]);
     ctx.restore();
     D.circle(ctx, p2.x(S.n), p2.y(S.curve.mx[S.n - 1]), 5, C.terracota, C.paper, 2);
+    D.text(ctx, "MEDIA DE 3000 SORTEOS · raya vertical = tu nº de películas", p2.box.x, 13, { size: 11, weight: 700, color: C.ink2 });
   }
   function f(v) { return (v < 0 ? "−" : "") + Math.abs(v).toFixed(2).replace(".", ","); }
   function update() {
     var n = S.n, bi = 0; for (var i = 1; i < n; i++) if (S.a[i] > S.a[bi]) bi = i;
-    out.set("En este sorteo la mayor estimación es la de la película <b>" + (bi + 1) + "</b>: <b>" + f(S.a[bi]) + "</b> (y todas valen 0 en realidad). DQN usaría <b>" + f(S.a[bi]) + "</b> en el objetivo; Double DQN elige esa misma acción pero la evalúa con otra estimación independiente: <b>" + f(S.b[bi]) + "</b>.<br>" +
-      "Promedio de 3000 sorteos con " + n + " acciones y σ = " + S.sigma.toFixed(1).replace(".", ",") + ": máximo = <span class='bad'><b>" + f(S.curve.mx[n - 1]) + "</b></span> (sesgo hacia arriba) · Double = <span class='good'><b>" + f(S.curve.db[n - 1]) + "</b></span> (≈ 0, sin sesgo).");
+    out.set("Las " + n + " películas valen <b>0</b> de verdad, pero la red las estima con ruido. En este sorteo la que parece mejor es la <b>" + (bi + 1) + "</b>, con <b>" + f(S.a[bi]) + "</b>: DQN usaría ese número en su objetivo. Double DQN elige la misma película pero pregunta su valor a otra red: <b>" + f(S.b[bi]) + "</b> (punto azul)." +
+      "<br>De media (3000 sorteos, " + n + " películas, σ = " + S.sigma.toFixed(1).replace(".", ",") + "): DQN da <span class='bad'><b>⚠ " + f(S.curve.mx[n - 1]) + "</b></span> cuando debería dar 0; Double DQN, <span class='good'><b>✓ " + f(S.curve.db[n - 1]) + "</b></span>.");
     v1.redraw(); v2.redraw();
   }
   v1.draw(drawBars); v2.draw(drawCurve); mc(); sample(); update();

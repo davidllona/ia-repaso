@@ -43,17 +43,10 @@ Lab.register("curso4/c4m3-momentum", function (root, api) {
   function grad(w, b) { var gw = 0, gb = 0, i; for (i = 0; i < n; i++) { var e = w * X[i] + b - Y[i]; gw += 2 * e * X[i] / n; gb += 2 * e / n; } return [gw, gb]; }
   var opt = (function () { var sx = 0, sy = 0, sxx = 0, sxy = 0; for (var q = 0; q < n; q++) { sx += X[q]; sy += Y[q]; sxx += X[q] * X[q]; sxy += X[q] * Y[q]; } var w = (n * sxy - sx * sy) / (n * sxx - sx * sx); return [w, (sy - w * sx) / n]; })();
   A = { p: [0, 0], v: [0, 0], t: [[0, 0]] }; B = { p: [0, 0], v: [0, 0], t: [[0, 0]] }; k = 0; hA = [mse(0, 0)]; hB = [mse(0, 0)]; status = "run";
-  var row = api.el("div", { class: "lab-row" }); root.appendChild(row);
-  var p1 = api.el("div", { style: { minWidth: 0 } }), p2 = api.el("div", { style: { minWidth: 0 } }); row.appendChild(p1); row.appendChild(p2);
-  var vB = api.view(p1, { aspect: 1.1, minH: 250, label: "Mapa del coste con los caminos sin momentum y con momentum" });
-  var pB = api.plot(vB, { xr: [-0.5, 4], yr: [-4, 12], xticks: 3, yticks: 4, xlabel: "w", ylabel: "b", pad: { l: 40, r: 12, t: 12, b: 36 } });
-  var heat = makeHeat(vB);
-  var vC = api.view(p2, { aspect: 1.1, minH: 250, label: "MSE de cada camino en cada paso, escala logarítmica" });
-  var pC = api.plot(vC, { xr: [0, 300], yr: [-2, 4], xticks: 5, yticks: 6, xlabel: "paso", yfmt: function (t) { return "1e" + t; }, pad: { l: 46, r: 12, t: 12, b: 36 } });
-  api.legend(root, [[api.colors().cobalto, "SGD sin momentum (μ = 0)"], [api.colors().terracota, "SGD con momentum (μ del control)"], [api.colors().marker, "óptimo"]]);
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
   var ui = api.controls(root);
-  ui.slider({ label: "learning rate", min: 0.002, max: 0.03, step: 0.002, value: lr, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { lr = v; reset(); } });
-  ui.slider({ label: "momentum μ", min: 0, max: 0.99, step: 0.01, value: mu, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { mu = v; reset(); } });
+  ui.slider({ label: "1 · Learning rate (tamaño del paso)", min: 0.002, max: 0.03, step: 0.002, value: lr, fmt: function (v) { return fc(v, 3); }, onInput: function (v) { lr = v; reset(); } });
+  ui.slider({ label: "2 · Momentum μ (cuánta inercia conserva)", min: 0, max: 0.99, step: 0.01, value: mu, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { mu = v; reset(); } });
   ui.button("Un paso", function () { if (!loop.running) { advance(); redraw(); } }, "primary");
   var bPlay = ui.button("Ejecutar 300 pasos", function () {
     if (loop.running) { loop.stop(); return; }
@@ -63,6 +56,13 @@ Lab.register("curso4/c4m3-momentum", function (root, api) {
   ui.button("Volver al inicio", function () { reset(); });
   var out = api.readout(root);
 
+  var row = api.el("div", { class: "lab-row" }); root.appendChild(row);
+  var p1 = api.el("div", { style: { minWidth: 0 } }), p2 = api.el("div", { style: { minWidth: 0 } }); row.appendChild(p1); row.appendChild(p2);
+  var vB = api.view(p1, { aspect: 1.1, minH: 250, label: "Mapa del coste con los caminos sin momentum y con momentum" });
+  var pB = api.plot(vB, { xr: [-0.5, 4], yr: [-4, 12], xticks: 3, yticks: 4, xlabel: "w", ylabel: "b", pad: { l: 40, r: 12, t: 12, b: 36 } });
+  var heat = makeHeat(vB);
+  var vC = api.view(p2, { aspect: 1.1, minH: 250, label: "MSE de cada camino en cada paso, escala logarítmica" });
+  var pC = api.plot(vC, { xr: [0, 300], yr: [-2, 4], xticks: 5, yticks: 6, xlabel: "paso", ylabel: "error (MSE)", yfmt: function (t) { return t === 0 ? "1" : t > 0 ? "10" + "⁰¹²³⁴"[t] : "10⁻" + "⁰¹²"[-t]; }, pad: { l: 58, r: 12, t: 12, b: 36 } });
   function move(S, m) {
     var g = grad(S.p[0], S.p[1]);
     S.v[0] = m * S.v[0] + g[0]; S.v[1] = m * S.v[1] + g[1];
@@ -78,7 +78,7 @@ Lab.register("curso4/c4m3-momentum", function (root, api) {
     pB.axes(ctx); heat(ctx, pB, C, mse, 3000);
     ctx.save(); pB.clip(ctx);
     D.circle(ctx, pB.x(opt[0]), pB.y(opt[1]), 7, C.marker, C.ink, 2);
-    [[B, C.terracota, 1.6], [A, C.cobalto, 3]].forEach(function (z) {
+    [[B, C.oliva, 2], [A, C.cobalto, 3]].forEach(function (z) {
       var pts = z[0].t.filter(inb).map(function (p) { return [pB.x(p[0]), pB.y(p[1])]; });
       D.path(ctx, pts, z[1], z[2]);
       var last = z[0].p; if (inb(last)) D.circle(ctx, pB.x(last[0]), pB.y(last[1]), 6, z[1], C.paper, 2);
@@ -89,16 +89,17 @@ Lab.register("curso4/c4m3-momentum", function (root, api) {
     var D = api.d, lg = function (v) { return api.math.clamp(Math.log(Math.max(v, 1e-9)) / Math.LN10, -2, 4); };
     pC.axes(ctx); ctx.save(); pC.clip(ctx);
     D.path(ctx, hA.map(function (m, i) { return [pC.x(i), pC.y(lg(m))]; }), C.cobalto, 2.5);
-    D.path(ctx, hB.map(function (m, i) { return [pC.x(i), pC.y(lg(m))]; }), C.terracota, 2.5);
+    D.path(ctx, hB.map(function (m, i) { return [pC.x(i), pC.y(lg(m))]; }), C.oliva, 2.5);
     ctx.restore();
   }
   function redraw() {
     vB.redraw(); vC.redraw();
-    var fa = hA[k], fb = hB[k], d = function (v) { return v > 1e6 || !isFinite(v) ? "enorme" : v.toFixed(3); };
-    out.set("paso <b>" + k + "</b> · óptimo (mínimos cuadrados) = (" + opt[0].toFixed(3) + ", " + opt[1].toFixed(3) + ")<br>" +
-      "sin momentum: (w, b) = <b>(" + A.p[0].toFixed(3) + ", " + A.p[1].toFixed(3) + ")</b> · MSE = <b>" + d(fa) + "</b><br>" +
-      "con μ = " + mu.toFixed(2) + ": (w, b) = <b>(" + (isFinite(B.p[0]) ? B.p[0].toFixed(3) : "∞") + ", " + (isFinite(B.p[1]) ? B.p[1].toFixed(3) : "∞") + ")</b> · MSE = <b>" + d(fb) + "</b>" +
-      (k >= 300 ? "<br>" + (fb < fa ? "<span class='good'>con momentum el MSE final es " + (fa / Math.max(fb, 1e-9)).toFixed(1) + " veces menor.</span>" : "<span class='bad'>aquí el momentum no ayuda: prueba otro μ o lr.</span>") : ""));
+    var fa = hA[k], fb = hB[k], d = function (v) { return v > 1e6 || !isFinite(v) ? "enorme" : fc(v, 3); };
+    function pos(P) { return isFinite(P.p[0]) && Math.abs(P.p[0]) < 1e6 ? "(" + fc(P.p[0], 2) + ", " + fc(P.p[1], 2) + ")" : "(fuera del mapa)"; }
+    out.set("Paso <b>" + k + "</b> de 300. El fondo del valle está en (w, b) = (" + fc(opt[0], 2) + ", " + fc(opt[1], 2) + ").<br>" +
+      "Sin momentum (azul): está en <b>" + pos(A) + "</b>, error <b>" + d(fa) + "</b>.<br>" +
+      "Con momentum μ = " + fc(mu, 2) + " (verde): está en <b>" + pos(B) + "</b>, error <b>" + d(fb) + "</b>." +
+      (k >= 300 ? "<br>" + (fb < fa ? "<span class='good'>✓ Con momentum el error final es <b>" + fc(fa / Math.max(fb, 1e-9), 1) + " veces menor</b>.</span>" : "<span class='bad'>⚠ Aquí el momentum no ayuda: prueba otro μ o lr.</span>") : ""));
   }
   vB.draw(drawB); vC.draw(drawC); redraw();
   return { destroy: function () { loop.stop(); } };

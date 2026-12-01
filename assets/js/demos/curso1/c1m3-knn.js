@@ -29,14 +29,14 @@ Lab.register("curso1/c1m3-knn", function (root, api) {
   function predict(a, s) { return vote(neighbors(a, s)).pred; }
   function acc(set) { var ok = 0; set.forEach(function (p) { if (predict(p.a, p.s) === p.c) ok++; }); return ok / set.length; }
 
-  var view = api.view(root, { aspect: 1.5, minH: 280, drag: true, label: "Series según la duración de sus capítulos y su número de reseñas; el color del fondo es la predicción de KNN y puedes arrastrar el punto marcado" });
-  var plot = api.plot(view, { xr: AR, yr: SR, xticks: 4, yticks: 5, xlabel: "duración de los capítulos (minutos)", ylabel: "reseñas (miles)", pad: { l: 52, r: 12, t: 10, b: 38 },
-    xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v / 1000) + "k"; } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "K (vecinos que votan)", min: 1, max: 31, step: 1, value: K, onInput: function (v) { K = v; update(); } });
-  ui.segmented({ label: "Distancia", options: [[false, "Sin escalar"], [true, "Con StandardScaler"]], value: scaled, onChange: function (v) { scaled = v; update(); } });
-  ui.button("Generar otros datos", function () { seed += 3; gen(); update(); });
-  api.legend(root, [[api.colors().cobalto, "la termina"], [api.colors().terracota, "la abandona"]]);
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · ¿Cómo se mide la distancia?", options: [[false, "Sin escalar"], [true, "Escalado"]], value: scaled, onChange: function (v) { scaled = v; update(); } });
+  ui.slider({ label: "2 · K: cuántas series vecinas votan", min: 1, max: 31, step: 1, value: K, onInput: function (v) { K = v; update(); } });
+  ui.button("Generar otras series", function () { seed += 3; gen(); update(); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.5, minH: 280, drag: true, label: "Series según la duración de sus capítulos y su número de reseñas; el color del fondo es la predicción de KNN y puedes arrastrar la serie nueva" });
+  var plot = api.plot(view, { xr: AR, yr: SR, xticks: 4, yticks: 5, xlabel: "duración de los capítulos (minutos) →", ylabel: "reseñas (en miles) →", pad: { l: 46, r: 12, t: 10, b: 38 },
+    xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v / 1000); } });
 
   function draw(ctx, w, h, C) {
     plot.axes(ctx);
@@ -57,12 +57,16 @@ Lab.register("curso1/c1m3-knn", function (root, api) {
   }
   function update() {
     view.redraw();
+    var pc = function (x) { return (x * 100).toFixed(1).replace(".", ",") + " %"; };
     var ns = neighbors(q.a, q.s), v = vote(ns), tr = acc(train), te = acc(test), ages = ns.map(function (n) { return n.p.a; });
-    out.set("Serie marcada: capítulos de <b>" + Math.round(q.a) + " min</b>, <b>" + Math.round(q.s / 1000) + "k</b> reseñas · K = <b>" + K + "</b> (" + (scaled ? "con" : "sin") + " escalar)<br>" +
-      (K === 1 ? "Vota la serie vecina más cercana (capítulos de <b>" + ages[0] + "</b> min): <b>" : "Votan las " + K + " series vecinas más cercanas (capítulos de <b>" + Math.min.apply(null, ages) + "</b> a <b>" + Math.max.apply(null, ages) + "</b> min): <b>") + v.c0 + "</b> «la termina» y <b>" + v.c1 + "</b> «la abandona» → predicción: <b>" + (v.pred ? "la abandona" : "la termina") + "</b><br>" +
-      "Acierto en train (el punto se cuenta a sí mismo como vecino) = <b>" + (tr * 100).toFixed(1) + " %</b> · acierto en test (300 series nuevas) = <b>" + (te * 100).toFixed(1) + " %</b>" +
-      (!scaled && te < 0.7 ? "<br><span class='bad'>Sin escalar, las reseñas (números enormes) deciden la distancia y la duración de los capítulos, que es lo que importa, apenas cuenta.</span>" : "") +
-      (scaled && te >= 0.8 ? "<br><span class='good'>Con las variables en la misma escala, KNN encuentra la frontera de la duración.</span>" : ""));
+    var txt = "Serie nueva: capítulos de <b>" + Math.round(q.a) + " min</b> y <b>" + Math.round(q.s / 1000) + " mil</b> reseñas. " +
+      (K === 1 ? "Vota <b>la serie más parecida</b> (capítulos de " + ages[0] + " min): " : "Votan las <b>" + K + " series más parecidas</b> (capítulos de " + Math.min.apply(null, ages) + " a " + Math.max.apply(null, ages) + " min): ") +
+      "<b>" + v.c0 + "</b> la terminan y <b>" + v.c1 + "</b> la abandonan → predicción: <b>" + (v.pred ? "la abandonará" : "la terminará") + "</b>.<br>" +
+      "Acierta el <b>" + pc(te) + "</b> de 300 series nuevas (y el " + pc(tr) + " de las 60 que ya conoce" + (K === 1 ? ": con K = 1 siempre es 100 %, porque cada serie es su propia vecina" : "") + ").";
+    if (!scaled) txt += "<br><span class='bad'>⚠ Sin escalar, las reseñas (decenas de miles) deciden casi toda la distancia: los «vecinos» son series con reseñas parecidas aunque duren muy distinto. Por eso el fondo sale en franjas horizontales.</span>";
+    else if (K <= 2) txt += "<br><span class='bad'>⚠ Con tan pocos vecinos, cada serie rara crea su propia isla de color: el modelo copia casos sueltos.</span>";
+    else txt += "<br><span class='good'>✓ Escalado, minutos y reseñas pesan lo mismo y KNN encuentra la frontera real: las series de más de unos 43 min se abandonan.</span>";
+    out.set(txt);
   }
   function move(px, py) {
     if (!plot.inside(px, py)) return;

@@ -19,25 +19,25 @@
     var S = { i: 2, c: 1, H: 128, F: 16 };
     function fmt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
 
-    var view = api.view(root, { aspect: 1.5, minH: 270, maxH: 360, label: "Parámetros y multiplicaciones de una red densa y de dos CNN sobre un póster, en escala logarítmica" });
     var ui = api.controls(root), out = api.readout(root);
-    ui.slider({ label: "Lado del póster n", min: 0, max: SIZES.length - 1, step: 1, value: S.i, fmt: function (v) { return SIZES[v] + "×" + SIZES[v]; }, onInput: function (v) { S.i = v; update(); } });
-    ui.segmented({ label: "Canales", value: S.c, options: [[1, "1 (gris)"], [3, "3 (color)"]], onChange: function (v) { S.c = v; update(); } });
-    ui.segmented({ label: "Neuronas ocultas de la densa", value: S.H, options: [[32, "32"], [128, "128"], [512, "512"]], onChange: function (v) { S.H = v; update(); } });
-    ui.segmented({ label: "Filtros de la 1.ª conv (F)", value: S.F, options: [[8, "8"], [16, "16"], [32, "32"]], onChange: function (v) { S.F = v; update(); } });
+    ui.slider({ label: "1 · Tamaño del póster", min: 0, max: SIZES.length - 1, step: 1, value: S.i, fmt: function (v) { return SIZES[v] + "×" + SIZES[v]; }, onInput: function (v) { S.i = v; update(); } });
+    ui.segmented({ label: "2 · Canales de color", value: S.c, options: [[1, "1 (gris)"], [3, "3 (color)"]], onChange: function (v) { S.c = v; update(); } });
+    ui.segmented({ label: "Neuronas de la capa oculta (densa)", value: S.H, options: [[32, "32"], [128, "128"], [512, "512"]], onChange: function (v) { S.H = v; update(); } });
+    ui.segmented({ label: "Filtros de la 1.ª convolución (CNN)", value: S.F, options: [[8, "8"], [16, "16"], [32, "32"]], onChange: function (v) { S.F = v; update(); } });
+    var view = api.view(root, { aspect: 1.5, minH: 270, maxH: 360, label: "Parámetros y multiplicaciones de una red densa y de dos CNN sobre un póster, en escala logarítmica" });
 
     function logx(v, x0, bw) { return x0 + bw * (Math.log10(Math.max(v, 1)) - 2) / 7.5; }
     function draw(ctx, w, h, C) {
       var n = SIZES[S.i], M = models(n, S.c, S.H, S.F), labW = Math.min(112, w * 0.3), bx = labW + 4, bw = w - bx - 10;
-      var items = [["Densa", M.dense, C.terracota], ["CNN + Flatten", M.cnnFlat, C.cobalto], ["CNN + GAP", M.cnnGap, C.oliva]];
-      var groups = [["Parámetros", "params"], ["Multiplicaciones por imagen", "macs"]], gh = (h - 16) / 2, g, k, e;
+      var items = [["Densa", M.dense, C.terracota], ["CNN + Flatten", M.cnnFlat, C.cobalto], ["CNN + media", M.cnnGap, C.oliva]];
+      var groups = [["PARÁMETROS (lo que aprende)", "params"], ["MULTIPLICACIONES POR IMAGEN (cálculo)", "macs"]], gh = (h - 16) / 2, g, k, e;
       groups.forEach(function (gr, gi) {
         var y0 = 8 + gi * gh;
         D.text(ctx, gr[0], 4, y0 + 10, { size: 11.5, weight: 600, color: C.ink2 });
-        for (e = 2; e <= 9; e += 1) {
+        for (e = 2; e <= 9; e += (w < 420 ? 2 : 1)) {
           var gx = logx(Math.pow(10, e), bx, bw);
           D.line(ctx, gx, y0 + 18, gx, y0 + gh - 18, C.line, 1);
-          D.text(ctx, "10" + ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"][e], gx, y0 + gh - 6, { size: 9.5, align: "center", color: C.muted, mono: true });
+          D.text(ctx, "10" + ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"][e], gx, y0 + gh - 6, { size: 11, align: "center", color: C.muted, mono: true });
         }
         var rh = (gh - 40) / 3;
         items.forEach(function (it, ii) {
@@ -53,9 +53,10 @@
 
     function update() {
       var n = SIZES[S.i], M = models(n, S.c, S.H, S.F), d = M.dense, f = M.cnnFlat, g = M.cnnGap;
-      out.set("Póster en miniatura <b>" + n + "×" + n + "×" + S.c + "</b> = " + fmt(n * n * S.c) + " valores de entrada.<br>" +
-        "Densa: <b>" + fmt(d.params) + "</b> parámetros · CNN+Flatten: <b>" + fmt(f.params) + "</b> (" + (d.params / f.params).toFixed(1) + "× menos; su <code>Flatten</code> da " + fmt(f.flat) + " valores) · CNN+GAP: <b>" + fmt(g.params) + "</b> (" + (d.params / g.params).toFixed(0) + "× menos, <b>siempre los mismos</b> sea cual sea n).<br>" +
-        "Multiplicaciones por imagen: densa <b>" + fmt(d.macs) + "</b> · CNN <b>" + fmt(f.macs) + "</b>" + (f.macs > d.macs ? " → <span class='bad'>la CNN calcula " + (f.macs / d.macs).toFixed(1) + "× más que la densa</span>" : " → la CNN calcula " + (d.macs / f.macs).toFixed(1) + "× menos") + ".");
+      function veces(a, b) { var r = a / b; return r >= 10 ? fmt(r) : r.toFixed(1).replace(".", ","); }
+      out.set("Póster de <b>" + n + "×" + n + "</b> píxeles con <b>" + S.c + "</b> canal" + (S.c > 1 ? "es" : "") + " = <b>" + fmt(n * n * S.c) + "</b> números de entrada." +
+        "<br><b>Parámetros:</b> la densa necesita <b>" + fmt(d.params) + "</b>, porque cada neurona tiene un peso por píxel. La CNN con media necesita <b>" + fmt(g.params) + "</b> (" + veces(d.params, g.params) + " veces menos): sus filtros de 3×3 sirven para cualquier tamaño de póster." +
+        "<br><b>Cálculo:</b> la densa hace <b>" + fmt(d.macs) + "</b> multiplicaciones por póster y la CNN <b>" + fmt(f.macs) + "</b>" + (f.macs > d.macs ? ". <span class='bad'>⚠ La CNN calcula " + veces(f.macs, d.macs) + " veces más: repite sus filtros en cada posición.</span>" : ": <span class='good'>✓ " + veces(d.macs, f.macs) + " veces menos.</span>"));
       view.redraw();
     }
     update();

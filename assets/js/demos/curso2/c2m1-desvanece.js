@@ -48,16 +48,14 @@ Lab.register("curso2/c2m1-desvanece", function (root, api) {
   }
 
   var view = api.view(root, { aspect: 2.1, minH: 250, maxH: 380, label: "Tamaño del gradiente en cada capa de la red, en escala logarítmica" });
-  var po = { xr: [0.5, 11.5], yr: [-8, 2], xticks: 1, yticks: 5, xlabel: "capa (1 = junto a la entrada · última = la salida)", ylabel: "tamaño del gradiente", pad: { l: 52, r: 12, t: 14, b: 40 },
+  var po = { xr: [0.5, 11.5], yr: [-8, 2], xticks: 1, yticks: 5, xlabel: "capa (1 = junto a la entrada · la última = la salida)", ylabel: "señal que llega (escala ×10)", pad: { l: 52, r: 12, t: 14, b: 40 },
     xfmt: function () { return ""; }, yfmt: function (v) { return "1e" + Math.round(v); } };
   var plot = api.plot(view, po);
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.slider({ label: "Capas ocultas (profundidad)", min: 2, max: 30, step: 1, value: S.depth, fmt: function (v) { return v; }, onInput: function (v) { S.depth = v; update(); } });
-  ui.select({ label: "Activación", value: S.act, options: Object.keys(ACT).map(function (k) { return [k, ACT[k].name]; }), onChange: function (v) { S.act = v; update(); } });
-  ui.select({ label: "Inicialización de los pesos", value: S.init, options: Object.keys(INIT).map(function (k) { return [k, INIT[k]]; }), onChange: function (v) { S.init = v; update(); } });
+  ui.slider({ label: "1 · Capas ocultas (profundidad)", min: 2, max: 30, step: 1, value: S.depth, fmt: function (v) { return v; }, onInput: function (v) { S.depth = v; update(); } });
+  ui.select({ label: "2 · Activación", value: S.act, options: Object.keys(ACT).map(function (k) { return [k, ACT[k].name]; }), onChange: function (v) { S.act = v; update(); } });
+  ui.select({ label: "3 · Pesos de partida (inicialización)", value: S.init, options: Object.keys(INIT).map(function (k) { return [k, INIT[k]]; }), onChange: function (v) { S.init = v; update(); } });
   ui.button("Nueva red (otra semilla)", function () { S.seed += 3; update(); });
-  api.legend(root, [[C0.terracota, "se desvanece (< 1 % del gradiente de la salida)"], [C0.cobalto, "tamaño razonable"], [C0.marker, "explota (> 1000)"]]);
 
   function draw(ctx, w, h, C) {
     var R = S.res, n = R.norms.length, lg = R.norms.map(function (v) { return Math.log10(Math.max(v, 1e-300)); });
@@ -81,15 +79,16 @@ Lab.register("curso2/c2m1-desvanece", function (root, api) {
   function update() {
     S.res = compute();
     var R = S.res, n = R.norms.length, first = R.norms[0], last = R.norms[n - 1], ratio = first / last;
-    var verdict;
-    if (!isFinite(first) || first > 1e6) verdict = "<span class='bad'>Los gradientes EXPLOTAN: los pesos darían saltos enormes y el entrenamiento se rompería (NaN).</span>";
-    else if (ratio < 0.01) verdict = "<span class='bad'>Gradiente DESVANECIDO: la primera capa recibe " + sci(ratio) + " veces el gradiente de la última. Casi no aprende.</span>";
-    else if (ratio > 100) verdict = "<span class='bad'>El gradiente CRECE hacia la entrada: la primera capa recibe " + ratio.toFixed(0) + " veces el de la última. Empieza a explotar.</span>";
-    else verdict = "<span class='good'>Gradientes en un rango razonable: la primera capa recibe " + (ratio >= 1 ? ratio.toFixed(1) + " veces el gradiente de la última" : (ratio * 100).toFixed(ratio < 0.1 ? 1 : 0) + " % del gradiente de la última") + ", así que la red puede aprender.</span>";
+    var verdict, cmp = ratio >= 1 ? "<b>" + (ratio < 100 ? ratio.toFixed(1) : ratio.toExponential(1)) + " veces</b> la señal de la última" :
+      ratio >= 0.01 ? "un <b>" + (ratio * 100).toFixed(0) + " %</b> de la señal de la última" : "<b>" + sci(ratio) + "</b> veces la de la última (casi nada)";
+    if (!isFinite(first) || first > 1e6) verdict = "<span class='bad'>⚠ La señal EXPLOTA: los pesos darían saltos enormes y la pérdida acabaría en nan.</span>";
+    else if (ratio < 0.01) verdict = "<span class='bad'>⚠ La señal SE DESVANECE: a la capa 1 le llega " + cmp + ". Esa capa casi no aprende.</span>";
+    else if (ratio > 100) verdict = "<span class='bad'>⚠ La señal CRECE hacia la entrada: a la capa 1 le llega " + cmp + ". Empieza a explotar.</span>";
+    else verdict = "<span class='good'>✓ Señal sana: a la capa 1 le llega " + cmp + ", así que todas las capas pueden aprender.</span>";
     out.set(
-      "Capa 1: <b>" + first.toExponential(2) + "</b> · última capa: <b>" + last.toExponential(2) + "</b> · cociente capa 1 / última = <b>" + ratio.toExponential(1) + "</b><br>" +
+      "Red de <b>" + S.depth + "</b> capas ocultas con <b>" + ACT[S.act].name + "</b> y pesos de partida «" + INIT[S.init] + "». Se hace un backpropagation y se mide cuánta señal de aprendizaje (gradiente) recibe cada capa.<br>" +
       verdict + "<br>" +
-      "Referencia (sigmoide en cadena): 0,25<sup>" + S.depth + "</sup> = " + sci(Math.pow(0.25, S.depth)) + " (el máximo de σ′ es 0,25)."
+      "<small>Referencia: con sigmoide cada capa deja pasar como mucho un 25 %; tras " + S.depth + " capas, 0,25<sup>" + S.depth + "</sup> = " + sci(Math.pow(0.25, S.depth)) + ".</small>"
     );
     view.redraw();
   }

@@ -9,9 +9,9 @@ Lab.register("curso3/c3m7-checklist", function (root, api) {
   box.style.cssText = "margin-top:10px;font-size:0.95em;line-height:1.5";
 
   function sel(label, key, opts) { ui.select({ label: label, options: opts, value: S[key], onChange: function (v) { S[key] = v; render(); } }); }
-  sel("Tipo de datos", "data", [["tabla", "Tabla (una ficha por película)"], ["imagen", "Imágenes (carátulas)"], ["serie", "Serie temporal (visionado día a día)"], ["texto", "Texto (reseñas)"]]);
-  sel("Datos etiquetados", "labels", [["pocos", "Pocos (menos de 1.000)"], ["medio", "Bastantes (1.000 a 50.000)"], ["muchos", "Muchísimos (más de 50.000)"]]);
-  sel("Qué quieres predecir", "target", [["numero", "Un número (regresión)"], ["clase", "Una categoría (clasificación)"]]);
+  sel("1 · Tipo de datos", "data", [["tabla", "Tabla (una ficha por película)"], ["imagen", "Imágenes (carátulas)"], ["serie", "Serie temporal (visionado día a día)"], ["texto", "Texto (reseñas)"]]);
+  sel("2 · Ejemplos con su respuesta (etiquetados)", "labels", [["pocos", "Pocos (menos de 1.000)"], ["medio", "Bastantes (1.000 a 50.000)"], ["muchos", "Muchísimos (más de 50.000)"]]);
+  sel("3 · Qué quieres predecir", "target", [["numero", "Un número (regresión)"], ["clase", "Una categoría (clasificación)"]]);
   ui.button("Desmarcar todo", function () { done = {}; render(); });
   root.appendChild(box);
 
@@ -61,18 +61,20 @@ Lab.register("curso3/c3m7-checklist", function (root, api) {
     );
   }
   function render() {
-    var st = steps(), sp = specifics(), n = 0, i;
+    var st = steps(), sp = specifics(), n = 0, i, propio = {};
+    sp.steps.forEach(function (t) { propio[t] = true; });
     st.forEach(function (t) { if (done[t]) n++; });
     var html = "<div style='border:1px solid var(--line);background:var(--surface);padding:10px 12px;border-radius:6px'>" +
-      "<div style='font-weight:700;margin-bottom:6px'>Receta recomendada · " + n + " de " + st.length + " pasos hechos</div>" +
+      "<div style='font-weight:700;margin-bottom:6px'>Tu receta: " + n + " de " + st.length + " pasos hechos</div>" +
       "<div style='height:8px;border:1px solid var(--ink);background:var(--paper);margin-bottom:10px'><div style='height:100%;width:" + Math.round(100 * n / st.length) + "%;background:var(--oliva)'></div></div>" +
       "<ol style='list-style:none;margin:0;padding:0'>";
     st.forEach(function (t, k) {
-      html += "<li style='display:flex;gap:8px;align-items:flex-start;padding:3px 0'><input type='checkbox' data-k='" + k + "' " + (done[t] ? "checked" : "") + " style='margin-top:5px;flex:none' aria-label='Paso " + (k + 1) + "'>" +
-        "<span style='" + (done[t] ? "opacity:.55;text-decoration:line-through" : "") + "'><b>" + (k + 1) + ".</b> " + t + "</span></li>";
+      var mio = propio[t];
+      html += "<li style='display:flex;gap:8px;align-items:flex-start;padding:4px 0 4px 8px;border-left:4px solid " + (mio ? "var(--viz-terracota)" : "transparent") + (mio ? ";background:var(--terracota-wash)" : "") + "'><input type='checkbox' data-k='" + k + "' " + (done[t] ? "checked" : "") + " style='margin-top:5px;flex:none' aria-label='Paso " + (k + 1) + "'>" +
+        "<span style='" + (done[t] ? "opacity:.55;text-decoration:line-through" : "") + "'><b>" + (k + 1) + ".</b> " + (mio ? "<b style='color:var(--terracota-ink)'>[según tu caso]</b> " : "") + t + "</span></li>";
     });
     html += "</ol>";
-    if (sp.notes.length) html += "<div style='margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)'><b>Ojo con esto en tu caso:</b><ul style='margin:4px 0 0 18px;padding:0'>" + sp.notes.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul></div>";
+    if (sp.notes.length) html += "<div style='margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)'><b>⚠ Ojo con esto en tu caso:</b><ul style='margin:4px 0 0 18px;padding:0'>" + sp.notes.map(function (t) { return "<li>" + t + "</li>"; }).join("") + "</ul></div>";
     html += "</div>";
     box.innerHTML = html;
     Array.prototype.forEach.call(box.querySelectorAll("input[type=checkbox]"), function (cb) {

@@ -65,16 +65,9 @@ Lab.register("curso3/c3m6-dqn-mini", function (root, api) {
   function probe() { return -1 + GAMMA * Math.max.apply(null, fwd(S.target ? tgt : net, x(4)).q); }
   function record() { S.hist.push([S.steps, err(), probe()]); if (S.hist.length > MAXH / REC) S.hist.shift(); }
 
-  var v1 = api.view(root, { aspect: 2.1, minH: 190, maxH: 290, label: "Valores Q de la red frente a los Q verdaderos en cada pantalla del embudo de StreamFlix" });
-  var p1 = api.plot(v1, { xr: [0, N - 1], yr: [-2, 12], xticks: N - 1, yticks: 7, xlabel: "pantalla (tras la 7 viene la película)", ylabel: "valor Q", pad: { l: 40, r: 18, t: 10, b: 34 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
-  var v2 = api.view(root, { aspect: 2.4, minH: 170, maxH: 250, label: "Error medio de la red y objetivo de una transición fija a lo largo del entrenamiento" });
-  var p2 = api.plot(v2, { xr: [0, 1000], yr: [0, 14], xticks: 4, yticks: 7, xlabel: "pasos de entrenamiento", ylabel: "error / objetivo", pad: { l: 40, r: 18, t: 10, b: 34 }, yfmt: function (v) { return String(+v.toFixed(2)).replace(".", ","); } });
-  api.legend(root, [[api.colors().cobalto, "error medio |Q red − Q verdadero|"], [api.colors().terracota, "objetivo y de la transición (4, avanzar): vale 4,58 si todo va bien"]]);
-  var ui = api.controls(root), out = api.readout(root);
-  ui.toggle({ label: "Replay buffer", value: true, onChange: function (v) { S.replay = v; stop(); init(); update(); } });
-  ui.toggle({ label: "Red objetivo", value: false, onChange: function (v) { S.target = v; stop(); init(); update(); } });
-  ui.slider({ label: "Learning rate", min: 0.01, max: 0.3, step: 0.01, value: S.lr, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.lr = v; update(); } });
-  ui.slider({ label: "Copiar a la red objetivo cada … pasos", min: 10, max: 1000, step: 10, value: S.sync, fmt: function (v) { return v; }, onInput: function (v) { S.sync = v; update(); } });
+  var ui = api.controls(root);
+  ui.toggle({ label: "Replay buffer (memoria de experiencias)", value: true, onChange: function (v) { S.replay = v; stop(); init(); update(); } });
+  ui.toggle({ label: "Red objetivo (copia congelada)", value: false, onChange: function (v) { S.target = v; stop(); init(); update(); } });
   var running = false, loop = null;
   function stop() { running = false; if (loop) loop.stop(); bRun.textContent = "▶ Entrenar"; }
   var bRun = ui.button("▶ Entrenar", function () {
@@ -84,6 +77,13 @@ Lab.register("curso3/c3m6-dqn-mini", function (root, api) {
   }, "primary");
   ui.button("+1000 pasos", function () { stop(); for (var i = 0; i < 1000; i++) stepOnce(); update(); });
   ui.button("Red nueva", function () { stop(); S.seedBump = (S.seedBump || 0) + 1; init(); update(); }, "warm");
+  ui.slider({ label: "Learning rate", min: 0.01, max: 0.3, step: 0.01, value: S.lr, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.lr = v; update(); } });
+  ui.slider({ label: "Copiar a la red objetivo cada … pasos", min: 10, max: 1000, step: 10, value: S.sync, fmt: function (v) { return v; }, onInput: function (v) { S.sync = v; update(); } });
+  var out = api.readout(root);
+  var v1 = api.view(root, { aspect: 2.1, minH: 200, maxH: 290, label: "Valores Q de la red frente a los Q verdaderos en cada pantalla del embudo de StreamFlix" });
+  var p1 = api.plot(v1, { xr: [0, N - 1], yr: [-2, 12], xticks: N - 1, yticks: 7, xlabel: "pantalla (tras la 7 viene la película)", ylabel: "valor Q", pad: { l: 40, r: 18, t: 10, b: 34 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
+  var v2 = api.view(root, { aspect: 2.4, minH: 180, maxH: 250, label: "Error medio de la red y objetivo de una transición fija a lo largo del entrenamiento" });
+  var p2 = api.plot(v2, { xr: [0, 1000], yr: [0, 14], xticks: 4, yticks: 7, xlabel: "pasos de entrenamiento", ylabel: "valor", pad: { l: 40, r: 18, t: 22, b: 34 }, yfmt: function (v) { return String(+v.toFixed(2)).replace(".", ","); } });
   loop = api.loop(function () { for (var i = 0; i < 40; i++) stepOnce(); update(); if (S.steps >= 6000) { stop(); return false; } }, { fps: 20 });
 
   function f(v, k) { return (v < 0 ? "−" : "") + Math.abs(v).toFixed(k === undefined ? 2 : k).replace(".", ","); }
@@ -107,12 +107,18 @@ Lab.register("curso3/c3m6-dqn-mini", function (root, api) {
     D.path(ctx, S.hist.map(function (q) { return [p2.x(q[0]), p2.y(M.clamp(q[2], 0, 14))]; }), C.terracota, 2);
     D.path(ctx, S.hist.map(function (q) { return [p2.x(q[0]), p2.y(M.clamp(q[1], 0, 14))]; }), C.cobalto, 2.8);
     ctx.restore();
+    D.text(ctx, w < 420 ? "azul: error · naranja: objetivo de prueba" : "azul: error medio de la red · naranja: objetivo de prueba (debe quedarse en 4,58)", p2.box.x, 13, { size: 11, weight: 700, color: C.ink2 });
   }
   function update() {
-    var e = err(), ok = 0;
-    for (var s = 0; s < N - 1; s++) { var q = fwd(net, x(s)).q; if (q[1] > q[0]) ok++; }
-    out.set("Pasos: <b>" + S.steps + "</b> · replay buffer: <b>" + (S.replay ? buf.length + " / " + CAP + " transiciones" : "apagado (se aprende solo de la última transición)") + "</b> · red objetivo: <b>" + (S.target ? "activada (se copia cada " + S.sync + " pasos)" : "apagada (el objetivo se mueve con cada actualización)") + "</b><br>" +
-      "Error medio |Q red − Q verdadero| = <b>" + f(e) + "</b> · pantallas donde la red prefiere avanzar (lo correcto): <b>" + ok + " de " + (N - 1) + "</b> · objetivo y de la transición sonda = <b>" + f(probe()) + "</b> (valor exacto 4,58)");
+    var e = err(), pr = probe();
+    var txt = "Llevas <b>" + S.steps + "</b> pasos de entrenamiento. " +
+      (S.replay ? "Replay <b>activado</b>: cada paso aprende de 16 experiencias sacadas al azar de las últimas " + CAP + "." : "Replay <b>apagado</b>: cada paso aprende solo de la última experiencia.") + " " +
+      (S.target ? "Red objetivo <b>activada</b>: el objetivo se calcula con una copia que se actualiza cada " + S.sync + " pasos." : "Red objetivo <b>apagada</b>: el objetivo se calcula con la misma red que se corrige, así que la diana se mueve con cada corrección.");
+    if (S.steps) txt += "<br>Error medio de la red frente a los valores verdaderos: <b>" + f(e) + "</b>. " +
+      (e < 0.2 ? "<span class='good'>✓ Ha aprendido los valores Q.</span>" : (e > 2.5 ? "<span class='bad'>⚠ Se está desestabilizando.</span>" : "Todavía lejos.")) +
+      " Objetivo de la transición de prueba: <b>" + f(pr) + "</b> (debería ser 4,58).";
+    else txt += "<br>Pulsa <b>+1000 pasos</b>.";
+    out.set(txt);
     v1.redraw(); v2.redraw();
   }
   init(); v1.draw(drawQ); v2.draw(drawCurve); update();

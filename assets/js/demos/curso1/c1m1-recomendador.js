@@ -9,18 +9,20 @@ Lab.register("curso1/c1m1-recomendador", function (root, api) {
   var M = M0.map(function (r) { return r.slice(); }), metodo = "hibrido", alfa = 0.5;
 
   var ui = api.controls(root);
-  ui.segmented({ label: "Método que decide", options: [["content", "Content"], ["collab", "Collab."], ["hibrido", "Híbrido"]], value: metodo,
+  ui.segmented({ label: "1 · ¿Qué método recomienda?", options: [["content", "Content-based"], ["collab", "Collaborative"], ["hibrido", "Híbrido"]], value: metodo,
     onChange: function (v) { metodo = v; render(); } });
-  ui.slider({ label: "Híbrido: peso del content-based (el resto, collaborative)", min: 0, max: 1, step: 0.1, value: alfa,
+  ui.slider({ label: "Solo en híbrido: cuánto pesa el content-based (el resto, collaborative)", min: 0, max: 1, step: 0.1, value: alfa,
     fmt: function (v) { return Math.round(v * 100) + " %"; }, onInput: function (v) { alfa = v; render(); } });
 
+  root.appendChild(api.el("p", { style: { margin: "0", fontSize: "0.85rem", fontWeight: "600" }, text: "2 · Quién ha visto qué (✓ = la ha visto). Haz clic en una casilla para cambiarla:" }));
   var tabM = api.el("div", { style: { display: "grid", gridTemplateColumns: "3.2rem repeat(6, minmax(0, 1fr))", gap: "0.2rem", alignItems: "center" } });
   root.appendChild(tabM);
   root.appendChild(api.el("p", { style: { margin: "0", fontSize: "0.78rem", color: "var(--muted)", lineHeight: "1.45" },
-    html: "Haz clic en una casilla para cambiar quién ha visto qué (✓ = vista). <b>Rasgos:</b> Matrix = Acción + Ciencia ficción · E.T. = Ciencia ficción · Indiana Jones = Acción + Aventura · Iron Man y Thor = Acción + Ciencia ficción + Superhéroes · Shrek = Comedia." }));
+    html: "<b>De qué va cada película:</b> Matrix = Acción + Ciencia ficción · E.T. = Ciencia ficción · Indiana Jones = Acción + Aventura · Iron Man y Thor = Acción + Ciencia ficción + Superhéroes · Shrek = Comedia." }));
+  var out = api.readout(root);
+  root.appendChild(api.el("p", { style: { margin: "0", fontSize: "0.85rem", fontWeight: "600" }, text: "Puntuación de cada película que David aún no ha visto (de 0 a 1; en naranja, el método elegido):" }));
   var res = api.el("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) repeat(3, 3.6rem)", gap: "0.15rem 0.5rem", alignItems: "end", fontSize: "0.82rem" } });
   root.appendChild(res);
-  var out = api.readout(root);
 
   function cos(a, b) {
     var d = api.math.dot(a, b), na = Math.sqrt(api.math.dot(a, a)), nb = Math.sqrt(api.math.dot(b, b));
@@ -48,7 +50,7 @@ Lab.register("curso1/c1m1-recomendador", function (root, api) {
   }
   function bar(v, on) {
     var w = Math.max(0, Math.min(1, v)) * 100;
-    return "<div style='font-weight:" + (on ? 600 : 400) + "'>" + v.toFixed(2) + "</div><div style='margin-left:auto;height:" + (on ? 7 : 4) + "px;width:" + w + "%;background:" + (on ? "var(--terracota)" : "var(--cobalto)") + ";opacity:" + (on ? 1 : 0.55) + "'></div>";
+    return "<div style='font-weight:" + (on ? 600 : 400) + "'>" + v.toFixed(2).replace(".", ",") + "</div><div style='margin-left:auto;height:" + (on ? 7 : 4) + "px;width:" + w + "%;background:" + (on ? "var(--terracota)" : "var(--cobalto)") + ";opacity:" + (on ? 1 : 0.55) + "'></div>";
   }
   function render() {
     var R = calc(), i, j, key = metodo === "content" ? "c" : metodo === "collab" ? "kn" : "h";
@@ -69,7 +71,7 @@ Lab.register("curso1/c1m1-recomendador", function (root, api) {
     /* resultados */
     var filas = R.filas.slice().sort(function (a, b) { return b[key] - a[key]; });
     res.innerHTML = "";
-    ["Aún no ha visto…", "Content", "Collab.", "Híbrido"].forEach(function (h, k) {
+    ["Película", "Content", "Collab.", "Híbrido"].forEach(function (h, k) {
       res.appendChild(api.el("div", { text: h, style: { fontSize: "0.7rem", fontWeight: "600", color: "var(--ink-2)", textAlign: k ? "right" : "left", borderBottom: "1px solid var(--line)", paddingBottom: "0.2rem" } }));
     });
     filas.forEach(function (f) {
@@ -79,20 +81,25 @@ Lab.register("curso1/c1m1-recomendador", function (root, api) {
       });
     });
     /* explicación */
-    var sims = USERS.slice(1).map(function (u, k) { return u + " " + R.sim[k + 1].toFixed(2); }).join(" · ");
+    var f2 = function (v) { return v.toFixed(2).replace(".", ","); };
+    var NOM = { content: "content-based (películas parecidas a las que ya viste)", collab: "collaborative (lo que vio gente con gustos parecidos)", hibrido: "híbrido (" + Math.round(alfa * 100) + " % content-based + " + Math.round((1 - alfa) * 100) + " % collaborative)" };
+    var sims = USERS.slice(1).map(function (u, k) { return u + " <b>" + f2(R.sim[k + 1]) + "</b>"; }).join(", ");
     if (!R.comp) {
-      out.set("<span class='bad'>David no ha visto nada: no hay historial</span> y ninguno de los métodos sabe qué le gusta (el llamado <b>cold start</b>). Un sistema real recomendaría lo más popular: <b>" + popular() + "</b>.");
+      out.set("<span class='bad'>⚠ David no ha visto nada: no hay historial.</span> Ningún método sabe qué le gusta: todas las puntuaciones salen 0. Es el <b>arranque en frío</b> (<em>cold start</em>). Un sistema real recomendaría lo más popular: <b>" + popular() + "</b>.");
       return;
     }
     if (!filas.length) { out.set("David ya ha visto todas las películas: no queda nada que recomendar."); return; }
     var top = filas[0], why;
-    if (!(top[key] > 0)) { out.set("Parecido de David con los demás: <b>" + sims + "</b><br><span class='bad'>Ninguna película puntúa: con este método no hay nada que recomendar.</span>"); return; }
+    var cab = "Cuánto se parecen los gustos de David a los de los demás (coseno: 1 = idénticos, 0 = nada en común): " + sims + ".<br>";
+    if (!(top[key] > 0)) { out.set(cab + "<span class='bad'>⚠ Con el método " + NOM[metodo] + " ninguna película puntúa: no hay nada que recomendar.</span>"); return; }
+    var emp = filas.length > 1 && Math.abs(filas[1][key] - top[key]) < 1e-9;
     var comp2 = RASGOS.filter(function (r, k) { return R.perfil[k] > 0 && F[top.p][k]; }).join(", ");
-    if (metodo === "content") why = "porque comparte <b>" + (comp2 || "—") + "</b> con lo que ya viste";
-    else if (metodo === "collab") why = top.q.length ? "porque la vieron personas parecidas a ti: <b>" + top.q.join(", ") + "</b>" : "—";
-    else why = "mezcla " + Math.round(alfa * 100) + " % de parecido de película (" + (comp2 || "—") + ") y " + Math.round((1 - alfa) * 100) + " % de gente parecida (" + (top.q.join(", ") || "nadie") + ")";
-    out.set("Parecido (coseno) de David con los demás: <b>" + sims + "</b><br>Recomendación: <b>" + PROD[top.p] + "</b> (" + top[key].toFixed(2) + ") — " + why +
-      (filas.length > 1 && Math.abs(filas[1][key] - top[key]) < 1e-9 ? "<br><span class='bad'>Empate con «" + PROD[filas[1].p] + "»: con este método no puede decidir.</span>" : ""));
+    if (metodo === "content") why = (emp ? "comparten" : "comparte") + " <b>" + (comp2 || "—") + "</b> con lo que David ya vio";
+    else if (metodo === "collab") why = top.q.length ? "la vieron personas con gustos parecidos: <b>" + top.q.join(", ").replace(/\./g, ",") + "</b>" : "—";
+    else why = "suma el parecido de la película (" + (comp2 || "ninguno") + ") y la gente parecida que la vio (" + (top.q.join(", ").replace(/\./g, ",") || "nadie") + ")";
+
+    out.set(cab + "Con el método " + NOM[metodo] + ", " + (emp ? "las mejores son <b>" + PROD[top.p] + "</b> y <b>" + PROD[filas[1].p] + "</b>" : "la recomendación es <b>" + PROD[top.p] + "</b>") + " (<b>" + f2(top[key]) + "</b>), porque " + why + "." +
+      (emp ? "<br><span class='bad'>⚠ Empate: las dos tienen la misma puntuación y este método no puede decidir cuál va primero.</span>" : ""));
   }
   function popular() {
     var cnt = PROD.map(function (p, i) { return [p, M.reduce(function (a, r) { return a + r[i]; }, 0)]; }).sort(function (a, b) { return b[1] - a[1]; });

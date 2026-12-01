@@ -3,13 +3,13 @@ Lab.register("curso2/c2m2-constructor-red", function (root, api) {
   var st = { task: "multi", nin: 64, nh: 1, u: [64, 16, 8], k: 10, act: "relu", bias: true };
   var view = api.view(root, { aspect: 2.1, minH: 230, maxH: 330, label: "Diagrama de la red: capa de entrada, capas ocultas y capa de salida con sus neuronas" });
   var tbl = api.table(root, ["Capa (tipo)", "Output shape", "Param #"]);
-  var ui = api.controls(root), out = api.readout(root);
+  var out = api.readout(root), ui = api.controls(root);
   var sl = [];
 
   ui.select({ label: "Tarea (decide la capa final)", value: st.task, options: [["reg", "Regresión (minutos): 1 salida"], ["bin", "Binaria (¿la termina?): sigmoide"], ["multi", "Multiclase (género): softmax"]], onChange: function (v) { st.task = v; update(); } });
   var slIn = ui.slider({ label: "Entradas (rasgos de cada película)", min: 1, max: 64, step: 1, value: st.nin, onInput: function (v) { st.nin = v; update(); } });
   var slK = ui.slider({ label: "Clases (solo multiclase)", min: 3, max: 10, step: 1, value: st.k, onInput: function (v) { st.k = v; update(); } });
-  ui.segmented({ label: "Capas ocultas", value: 1, options: [[0, "0"], [1, "1"], [2, "2"], [3, "3"]], onChange: function (v) { st.nh = v; update(); } });
+  ui.segmented({ label: "Capas ocultas (las eliges tú)", value: 1, options: [[0, "0"], [1, "1"], [2, "2"], [3, "3"]], onChange: function (v) { st.nh = v; update(); } });
   for (var i = 0; i < 3; i++) (function (i) {
     sl[i] = ui.slider({ label: "Neuronas de la capa oculta " + (i + 1), min: 1, max: 64, step: 1, value: st.u[i], onInput: function (v) { st.u[i] = v; update(); } });
   })(i);
@@ -81,9 +81,11 @@ Lab.register("curso2/c2m2-constructor-red", function (root, api) {
     view.redraw();
     var code = "Sequential([Input(shape=(" + st.nin + ",))" + L.map(function (l) { return ", Dense(" + l.n + (l.act ? ", activation='" + l.act + "'" : "") + (st.bias ? "" : ", use_bias=False") + ")"; }).join("") + "])";
     var loss = st.task === "reg" ? "mse" : st.task === "bin" ? "binary_crossentropy" : "categorical_crossentropy (o sparse_...)";
-    out.set("Total params: <b>" + info.tot + "</b> (" + bytes(info.tot) + ") · Trainable params: <b>" + info.tot + "</b> · Non-trainable: <b>0</b><br>" +
-      "<span style='opacity:.85'>" + code + "</span><br>loss que le toca: <b>" + loss + "</b>" +
-      (st.nh === 0 ? "<br><span class='bad'>Sin capas ocultas la red es solo un modelo lineal (o logístico): no aprende curvas.</span>" : ""));
+    var ult = st.task === "reg" ? "1 neurona sin activación" : st.task === "bin" ? "1 neurona con sigmoide" : st.k + " neuronas (una por clase) con softmax";
+    out.set("En total la red tiene que aprender <b>" + info.tot + " parámetros</b> (" + bytes(info.tot) + "). Es lo que <code>model.summary()</code> llama «Total params»; la tabla lo reparte capa a capa: entradas × neuronas" + (st.bias ? " + un bias por neurona" : " (sin bias)") + ".<br>" +
+      "Para esta tarea, la última capa es <b>" + ult + "</b> y la pérdida que le toca es <b>" + loss + "</b>.<br>" +
+      "<small>Código: " + code + "</small>" +
+      (st.nh === 0 ? "<br><span class='bad'>⚠ Sin capas ocultas es solo un modelo lineal (o logístico): no puede aprender curvas.</span>" : ""));
   }
   view.draw(draw); update();
 });

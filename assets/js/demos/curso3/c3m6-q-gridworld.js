@@ -26,15 +26,16 @@ Lab.register("curso3/c3m6-q-gridworld", function (root, api) {
   function resetAll() { S.Q = zerosQ(); S.pos = START.slice(); S.steps = 0; S.eps_n = 0; S.last = null; S.lastRet = null; S.ret = 0; S.fresh = true; S.Qs = optimal(); }
   resetAll();
 
-  var view = api.view(root, { aspect: 1.4, minH: 250, maxH: 400, label: "Pantalla de inicio de StreamFlix en cuadrícula con la tabla Q: cuatro valores por casilla, uno por botón del mando" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Tasa de aprendizaje α", min: 0.05, max: 1, step: 0.05, value: S.alpha, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.alpha = v; update(); } });
-  ui.slider({ label: "Descuento γ", min: 0, max: 0.99, step: 0.01, value: S.gamma, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.gamma = v; S.Qs = optimal(); update(); } });
-  ui.slider({ label: "Exploración ε", min: 0, max: 1, step: 0.05, value: S.eps, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.eps = v; update(); } });
+  var ui = api.controls(root);
   ui.button("Dar un paso", function () { step(); update(); }, "primary");
   ui.button("Un episodio entero", function () { episode(); update(); });
   ui.button("100 episodios", function () { for (var i = 0; i < 100; i++) episode(); update(); });
   ui.button("Vaciar la tabla Q", function () { resetAll(); update(); }, "warm");
+  ui.slider({ label: "Tasa de aprendizaje α", min: 0.05, max: 1, step: 0.05, value: S.alpha, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.alpha = v; update(); } });
+  ui.slider({ label: "Descuento γ", min: 0, max: 0.99, step: 0.01, value: S.gamma, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.gamma = v; S.Qs = optimal(); update(); } });
+  ui.slider({ label: "Exploración ε", min: 0, max: 1, step: 0.05, value: S.eps, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.eps = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.4, minH: 260, maxH: 400, label: "Pantalla de inicio de StreamFlix en cuadrícula con la tabla Q: cuatro valores por casilla, uno por botón del mando" });
 
   function greedy(r, c) {
     var q = S.Q[r][c], m = Math.max.apply(null, q), cand = [];
@@ -89,18 +90,18 @@ Lab.register("curso3/c3m6-q-gridworld", function (root, api) {
     D.circle(ctx, ax, ay, Math.min(g.cw, g.ch) * 0.13, C.terracota, C.ink, 2);
   }
   function f(v, k) { return (v < -0.0005 ? "−" : "") + Math.abs(v).toFixed(k === undefined ? 2 : k).replace(".", ","); }
+  function pf(v) { return v < -0.0005 ? "(" + f(v) + ")" : f(v); }
   function update() {
     var s = "", L = S.last;
-    if (!L) s = "La tabla Q empieza vacía (todo 0): el agente (el cursor del mando) aún no sabe nada. Pulsa «Dar un paso».<br>";
+    if (!L) s = "La tabla Q empieza vacía (todo 0): el agente (el círculo naranja) aún no sabe nada. Pulsa <b>Dar un paso</b>.<br>";
     else {
-      s += "<b>Paso " + S.steps + "</b> (" + (L.explore ? "exploró al azar" : "explotó: la mejor acción conocida") + "): en s=(" + L.s + ") hizo <b>" + ARROW[L.a] + "</b> → r = <b>" + (L.r > 0 ? "+" : "−") + Math.abs(L.r) + "</b>, s′=(" + L.s2 + ")" + (L.term ? " <i>(final)</i>" : "") + "<br>";
-      s += "objetivo = r + γ·máx Q(s′,·) = " + f(L.r, 0) + " + " + f(S.gamma) + "·" + f(L.maxNext) + " = <b>" + f(L.target) + "</b><br>";
-      s += "error TD = objetivo − Q(s,a) = " + f(L.target) + " − " + f(L.old) + " = <b>" + f(L.delta) + "</b><br>";
-      s += "Q(s,a) nuevo = " + f(L.old) + " + " + f(S.alpha) + "·" + f(L.delta) + " = <b>" + f(L.neu) + "</b><br>";
+      s += "<b>Paso " + S.steps + "</b>: en la casilla (" + L.s + ") pulsó <b>" + ARROW[L.a] + "</b> (" + (L.explore ? "exploró al azar" : "la flecha que mejor le parecía") + "). Premio <b>" + (L.r > 0 ? "+" : "−") + Math.abs(L.r) + "</b>; llega a (" + L.s2 + ")" + (L.term ? ", que es el <b>final</b>" : "") + ".<br>";
+      s += "Objetivo = premio + γ × lo mejor de la casilla nueva = " + f(L.r, 0) + " + " + f(S.gamma) + "·" + pf(L.maxNext) + " = <b>" + f(L.target) + "</b>. ";
+      s += "Esa flecha valía " + f(L.old) + " (error TD: " + f(L.delta) + ") y corrige α = " + f(S.alpha) + " de ese error: ahora vale <b>" + f(L.neu) + "</b> (recuadro amarillo).<br>";
     }
     var err = 0, n = 0;
     for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++) { if (isWall(r, c) || term(r, c)) continue; for (var a = 0; a < 4; a++) { err += Math.abs(S.Q[r][c][a] - S.Qs[r][c][a]); n++; } }
-    s += "Episodios terminados: <b>" + S.eps_n + "</b> · pasos: <b>" + S.steps + "</b>" + (S.lastRet !== null ? " · retorno del último episodio: <b>" + S.lastRet + "</b>" : "") + " · distancia media a Q* (la solución exacta): <b>" + f(err / n) + "</b>";
+    s += "Llevas <b>" + S.eps_n + "</b> episodios (" + S.steps + " pasos)" + (S.lastRet !== null ? "; el último sumó <b>" + (S.lastRet < 0 ? "−" : "") + Math.abs(S.lastRet) + "</b>" : "") + ". Distancia media a la tabla perfecta: <b>" + f(err / n) + "</b> (cuanto más baja, mejor).";
     out.set(s); view.redraw();
   }
   view.draw(draw); update();

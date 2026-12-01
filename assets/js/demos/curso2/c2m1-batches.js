@@ -17,15 +17,13 @@ Lab.register("curso2/c2m1-batches", function (root, api) {
   var view1 = api.view(root, { aspect: 4.6, minH: 100, maxH: 150, label: "Las 24 películas del catálogo de ejemplo y el batch actual" });
   var view2 = api.view(root, { aspect: 2.5, minH: 190, maxH: 330, label: "Gradiente estimado por cada batch frente al gradiente verdadero" });
   var gmin = Math.floor((Math.min.apply(null, g) - 2) / 5) * 5, gmax = Math.ceil((Math.max.apply(null, g) + 2) / 5) * 5;   // límites redondos (marcas cada 5)
-  var plot2 = api.plot(view2, { xr: [gmin, gmax], yr: [0, 1], xticks: Math.round((gmax - gmin) / 5), yticks: 1, xlabel: "gradiente dL/dw estimado con el batch", pad: { l: 14, r: 14, t: 12, b: 36 }, grid: false, xfmt: function (v) { return Math.round(v); }, yfmt: function () { return ""; } });
+  var plot2 = api.plot(view2, { xr: [gmin, gmax], yr: [0, 1], xticks: Math.round((gmax - gmin) / 5), yticks: 1, xlabel: "derivada estimada por cada batch", pad: { l: 14, r: 14, t: 12, b: 36 }, grid: false, xfmt: function (v) { return Math.round(v); }, yfmt: function () { return ""; } });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.select({ label: "Tamaño del batch (batch_size)", value: 4, options: [[1, "1 (SGD puro)"], [2, "2"], [3, "3"], [4, "4"], [5, "5 (el último, más pequeño)"], [6, "6"], [8, "8"], [12, "12"], [24, "24 (todo el dataset)"]],
+  ui.select({ label: "Tamaño del batch (batch_size)", value: 4, options: [[1, "1 (de película en película)"], [2, "2"], [3, "3"], [4, "4"], [5, "5 (el último batch sale más pequeño)"], [6, "6"], [8, "8"], [12, "12"], [24, "24 (todas a la vez)"]],
     onChange: function (v) { S.B = parseInt(v, 10); newEpoch(); update(); } });
   ui.button("Siguiente iteración", function () { var nb = batches().length; if (S.k >= nb) newEpoch(); S.k++; update(); }, "primary");
   ui.button("Terminar la época", function () { S.k = batches().length; update(); });
   ui.button("Nueva época (otro orden)", function () { newEpoch(); update(); });
-  api.legend(root, [[C0.terracota, "películas del batch de esta iteración"], [C0.oliva, "ya vistas por la red en esta época"], [C0.muted, "pendientes"]]);
 
   function drawGrid(ctx, w, h, C) {
     var bs = batches(), cur = S.k > 0 ? bs[S.k - 1] : [], used = {}, k, cols = 12, rows = 2, gap = 4;
@@ -51,7 +49,7 @@ Lab.register("curso2/c2m1-batches", function (root, api) {
       D.circle(ctx, plot2.x(gv), yy, Math.min(5.5, rowH / 2 + 1.5), k === S.k - 1 ? C.terracota : C.oliva, C.ink, k === S.k - 1 ? 1.8 : 1);
     }
     ctx.restore();
-    D.text(ctx, "verdadero = " + gTrue.toFixed(1), plot2.x(gTrue) + (gTrue > (gmin + gmax) / 2 ? -8 : 8), b.y + b.h - 8, { size: 11, weight: 600, color: C.cobaltoInk, align: gTrue > (gmin + gmax) / 2 ? "right" : "left" });
+    D.text(ctx, "verdadera (las 24) = " + gTrue.toFixed(1), plot2.x(gTrue) + (gTrue > (gmin + gmax) / 2 ? -8 : 8), b.y + b.h - 8, { size: 11, weight: 600, color: C.cobaltoInk, align: gTrue > (gmin + gmax) / 2 ? "right" : "left" });
   }
 
   function update() {
@@ -59,14 +57,15 @@ Lab.register("curso2/c2m1-batches", function (root, api) {
     var gs = bs.slice(0, done).map(bgrad), sd = gs.length > 1 ? M.std(gs) : 0;
     var all = bs.map(bgrad), sdAll = M.std(all);
     out.set(
-      "N = <b>" + N + "</b> películas · batch_size = <b>" + S.B + "</b> → iteraciones por época = ⌈" + N + " / " + S.B + "⌉ = <b>" + nb + "</b> " +
-      "(cada iteración = 1 actualización de pesos)<br>" +
-      "Iteración " + done + " de " + nb + " en esta época" + (done > 0 ? " · gradiente de este batch = <b>" + gs[done - 1].toFixed(2) + "</b> (el verdadero es " + gTrue.toFixed(2) + ")" : "") + "<br>" +
-      "Dispersión de las estimaciones de la época (desv. típica): <b>" + sdAll.toFixed(2) + "</b>" +
-      (S.B === N ? "<br>Con batch = dataset siempre sale el gradiente exacto, pero solo hay 1 actualización por época." :
-        S.B === 1 ? "<br>Con 1 película por batch hay " + N + " actualizaciones por época, pero cada una es muy ruidosa." :
-        "<br>10 épocas = " + (10 * nb) + " actualizaciones con este batch_size.") +
-      (done === nb && nb > 0 ? "<br><span class='good'>Época completa: la red ha visto las " + N + " películas exactamente una vez.</span>" : "")
+      "Con <b>" + N + "</b> películas y batches de <b>" + S.B + "</b>, una época son ⌈" + N + " / " + S.B + "⌉ = <b>" + nb + (nb === 1 ? " iteración" : " iteraciones") + "</b>, es decir, " + nb + (nb === 1 ? " actualización" : " actualizaciones") + " de los pesos." +
+      (N % S.B ? " El último batch solo tiene " + (N % S.B) + (N % S.B === 1 ? " película." : " películas.") : "") + "<br>" +
+      (done > 0 ? "Vas por la iteración <b>" + done + " de " + nb + "</b>. Este batch estima la derivada en <b>" + gs[done - 1].toFixed(2) + "</b>; la verdadera, con las 24 películas, es <b>" + gTrue.toFixed(2) + "</b>."
+                : "Aún no has hecho ninguna iteración en esta época. Pulsa «Siguiente iteración».") + "<br>" +
+      "Con este tamaño, las estimaciones se separan de la verdadera unos <b>±" + sdAll.toFixed(1) + "</b> de media." +
+      (S.B === N ? "<br>Con todas a la vez la estimación es exacta, pero solo hay <b>1 paso por época</b>: lento." :
+        S.B === 1 ? "<br><span class='bad'>⚠ De una en una hay " + N + " pasos por época, pero cada uno va a trompicones.</span>" :
+        "<br>10 épocas = " + (10 * nb) + " actualizaciones con este tamaño de batch.") +
+      (done === nb && nb > 0 ? "<br><span class='good'>✓ Época completa: la red ha visto las " + N + " películas exactamente una vez.</span>" : "")
     );
     view1.redraw(); view2.redraw();
   }

@@ -42,15 +42,14 @@ Lab.register("curso2/c2m4-atencion", function (root, api) {
     R = { Q: Q, K: K, V: V, raw: raw, sc: sc, A: A, O: O };
   }
 
-  var view = api.view(root, { aspect: 1.35, minH: 300, maxH: 430, drag: false, label: "Mapa de atención: filas = tokens que consultan, columnas = tokens consultados; más oscuro = más peso" });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
+  var view = api.view(root, { aspect: 1.35, minH: 300, maxH: 430, drag: false, label: "Mapa de atención: filas = tokens que consultan, columnas = tokens consultados; más oscuro = más peso" });
   var segHead = ui.segmented({ label: "Cabeza de atención", value: 0, options: [[0, "Cabeza 1"], [1, "Cabeza 2"]], onChange: function (v) { S.head = v; update(); } });
-  var selQ = ui.select({ label: "Token que consulta (fila)", value: S.q, options: TOK.map(function (t, i) { return [i, t]; }), onChange: function (v) { S.q = parseInt(v, 10); update(); } });
+  var selQ = ui.select({ label: "Palabra que pregunta (fila)", value: S.q, options: TOK.map(function (t, i) { return [i, t]; }), onChange: function (v) { S.q = parseInt(v, 10); update(); } });
   ui.slider({ label: "Temperatura del softmax (T)", min: 0.2, max: 3, step: 0.05, value: S.T, fmt: function (v) { return n(v, 2); }, onInput: function (v) { S.T = v; update(); } });
   ui.toggle({ label: "Máscara causal (decoder: no mirar al futuro)", value: S.causal, onChange: function (v) { S.causal = v; update(); } });
   ui.toggle({ label: "Con información de posición", value: S.pos, onChange: function (v) { S.pos = v; update(); } });
-  var tab = api.table(root, ["token", "clave k", "q·k", "÷ √3", "peso"]);
+  var tab = api.table(root, ["Palabra mirada", "su clave k", "q·k (encaje)", "÷ √3", "peso"]);
 
   function geom(w, h) {
     var L = Math.min(76, Math.max(50, 12 + 6.4 * 9 * (w < 460 ? 0.9 : 1))), T = 40, cell = Math.min((w - L - 8) / N, (h - T - 8) / N, 84);
@@ -58,8 +57,8 @@ Lab.register("curso2/c2m4-atencion", function (root, api) {
   }
   function draw(ctx, w, h, C) {
     var g = geom(w, h), i, j;
-    D.text(ctx, "claves K →", g.L, 14, { size: 11, color: C.muted });
-    D.text(ctx, "consulta Q ↓", 4, 14 + 14, { size: 11, color: C.muted });
+    D.text(ctx, "mira a (claves K) →", g.L, 14, { size: 11, color: C.muted });
+    D.text(ctx, "pregunta (Q) ↓", 4, 14 + 14, { size: 11, color: C.muted });
     var fs = g.cell < 60 ? 11 : 11.5;
     function corto(t) { return g.cell < 60 && t.length > 6 ? t.slice(0, 5) + "." : t; }
     for (j = 0; j < N; j++) D.text(ctx, corto(TOK[j]), g.L + g.cell * (j + 0.5), g.T - 8, { size: fs, align: "center", weight: 600, color: C.ink });
@@ -96,12 +95,18 @@ Lab.register("curso2/c2m4-atencion", function (root, api) {
       if (R.A[i][j] > R.A[i][best]) best = j;
     }
     tab.set(rows);
-    var o = R.O[i];
-    out.set(HEADS[S.head].name + "<br>" +
-      "q(" + TOK[i] + ") = (" + R.Q[i].map(function (v) { return n(v, 2); }).join("; ") + ")  →  mira sobre todo a <b>" + TOK[best] + "</b> (peso <b>" + n(R.A[i][best], 3) + "</b>)<br>" +
-      "salida = Σ peso·V = [sustantivo <b>" + n(o[0], 2) + "</b>, verbo <b>" + n(o[1], 2) + "</b>, modificador <b>" + n(o[2], 2) + "</b>]" +
-      (!S.pos ? "<br><span class='bad'>Sin posición, «El» no distingue entre «detective» y «ladrón»: ve las mismas palabras en cualquier orden.</span>" : "") +
-      (S.T < 0.5 ? "<br>T baja: el reparto se concentra en un solo token." : S.T > 1.8 ? "<br>T alta: el reparto se aplana hacia lo uniforme." : ""));
+    var o = R.O[i], orden = [];
+    for (j = 0; j < N; j++) if (!(S.causal && j > i)) orden.push(j);
+    orden.sort(function (a, b) { return R.A[i][b] - R.A[i][a]; });
+    function pc(v) { return Math.round(v * 100) + " %"; }
+    var top = orden.slice(0, 2).map(function (j) { return "<b>" + TOK[j] + "</b> (" + pc(R.A[i][j]) + ")"; }).join(" y ");
+    var tapadas = S.causal ? N - 1 - i : 0;
+    out.set("<b>" + HEADS[S.head].name + "</b>." +
+      "<br>La palabra <b>«" + TOK[i] + "»</b> reparte su atención (100 %) entre las palabras " + (S.causal ? "anteriores (y ella misma)" : "de la frase") + ": mira sobre todo a " + top + "." +
+      "<br>Lo que sale para «" + TOK[i] + "» es una mezcla de lo que aportan esas palabras: <b>" + pc(o[0]) + "</b> sustantivo, <b>" + pc(o[1]) + "</b> verbo, <b>" + pc(o[2]) + "</b> modificador." +
+      (S.causal ? "<br>Máscara causal: «" + TOK[i] + "» no puede mirar a las " + tapadas + " palabra" + (tapadas === 1 ? "" : "s") + " que vienen después (casillas tachadas)." : "") +
+      (!S.pos ? "<br><span class='bad'>⚠ Sin posición, la red no sabe qué palabra está cerca: «El» reparte igual entre «detective» y «ladrón».</span>" : "") +
+      (S.T < 0.5 ? "<br>T baja: el reparto se concentra en una sola palabra." : S.T > 1.8 ? "<br>T alta: el reparto se aplana, casi igual para todas." : ""));
   }
   update();
 });

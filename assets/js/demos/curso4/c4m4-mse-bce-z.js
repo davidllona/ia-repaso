@@ -3,7 +3,12 @@
    BCE:  L = -ln(p)  (y = 1) dL/dz = p - y                  -> sigue creciendo cuanto más error */
 Lab.register("curso4/c4m4-mse-bce-z", function (root, api) {
   var M = api.math, D = api.d, S = { z: -6, y: 1 };
-  var grid = api.el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: "10px" } });
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
+  var ui = api.controls(root), out = api.readout(root);
+  var sZ = ui.slider({ label: "1 · z: puntuación del modelo (antes de la sigmoide)", min: -8, max: 8, step: 0.1, value: S.z, fmt: function (v) { return fc(v, 1); }, onInput: function (v) { S.z = v; update(); } });
+  ui.segmented({ label: "2 · Respuesta correcta", options: [[1, "y = 1 (canceló)"], [0, "y = 0 (se quedó)"]], value: S.y, onChange: function (v) { S.y = v; update(); } });
+
+  var grid = api.el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: "10px", marginTop: "10px" } });
   root.appendChild(grid);
   var cellA = api.el("div"), cellB = api.el("div");
   grid.appendChild(cellA); grid.appendChild(cellB);
@@ -11,11 +16,6 @@ Lab.register("curso4/c4m4-mse-bce-z", function (root, api) {
   var vB = api.view(cellB, { aspect: 1.5, minH: 210, maxH: 330, label: "Gradiente respecto a z para MSE y BCE" });
   var pA = api.plot(vA, { xr: [-8, 8], yr: [0, 8], xticks: 4, yticks: 4, xlabel: "z (la salida lineal)", ylabel: "pérdida", pad: { l: 42, r: 10, t: 10, b: 36 } });
   var pB = api.plot(vB, { xr: [-8, 8], yr: [-1, 1], xticks: 4, yticks: 4, xlabel: "z (la salida lineal)", ylabel: "gradiente dL/dz", pad: { l: 46, r: 10, t: 10, b: 36 }, yfmt: function (v) { return (+v.toFixed(2)).toString(); } });
-  api.legend(root, [[api.colors().terracota, "MSE: (p − y)²"], [api.colors().cobalto, "BCE: entropía cruzada"]]);
-  var ui = api.controls(root), out = api.readout(root);
-  var sZ = ui.slider({ label: "z (puntuación del modelo)", min: -8, max: 8, step: 0.1, value: S.z, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.z = v; update(); } });
-  ui.segmented({ label: "Respuesta correcta", options: [[1, "y = 1 (canceló)"], [0, "y = 0 (se quedó)"]], value: S.y, onChange: function (v) { S.y = v; update(); } });
-
   function sig(z) { return 1 / (1 + Math.exp(-z)); }
   function Lmse(z) { var p = sig(z); return (p - S.y) * (p - S.y); }
   function Lbce(z) { var p = sig(z); return S.y ? -Math.log(Math.max(p, 1e-12)) : -Math.log(Math.max(1 - p, 1e-12)); }
@@ -41,10 +41,10 @@ Lab.register("curso4/c4m4-mse-bce-z", function (root, api) {
   function update() {
     var p = sig(S.z), gm = Gmse(S.z), gb = Gbce(S.z), ratio = Math.abs(gm) < 1e-12 ? Infinity : Math.abs(gb / gm);
     var wrong = (p >= 0.5) !== (S.y === 1);
-    out.set("z = <b>" + S.z.toFixed(1) + "</b> → p = σ(z) = <b>" + p.toFixed(5) + "</b> · el modelo " + (wrong ? "<span class='bad'>se equivoca" + (Math.abs(S.z) > 3 ? " con seguridad" : "") + "</span>" : "<span class='good'>acierta</span>") + "<br>" +
-      "<span style='color:" + api.colors().terracotaInk + "'>MSE</span>: pérdida <b>" + Lmse(S.z).toFixed(4) + "</b> · gradiente 2(p−y)·p(1−p) = <b>" + gm.toFixed(5) + "</b><br>" +
-      "<span style='color:" + api.colors().cobaltoInk + "'>BCE</span>: pérdida <b>" + Lbce(S.z).toFixed(4) + "</b> · gradiente p−y = <b>" + gb.toFixed(5) + "</b><br>" +
-      "El gradiente de BCE es <b>" + (isFinite(ratio) ? ratio.toFixed(1) : "∞") + "</b> veces el de MSE" + (ratio > 20 && wrong ? " <span class='bad'>(MSE casi no empuja)</span>" : ""));
+    out.set("Con z = <b>" + fc(S.z, 1) + "</b>, la sigmoide da p = <b>" + fc(p, 4) + "</b>: " + (wrong ? "<span class='bad'>el modelo se equivoca" + (Math.abs(S.z) > 3 ? ", y muy seguro" : "") + "</span>" : "<span class='good'>el modelo acierta</span>") + " (la respuesta es y = " + S.y + ").<br>" +
+      "<span style='color:" + api.colors().terracotaInk + "'><b>MSE</b></span>: pérdida <b>" + fc(Lmse(S.z), 3) + "</b>, empuje (gradiente) <b>" + fc(gm, 4) + "</b>.<br>" +
+      "<span style='color:" + api.colors().cobaltoInk + "'><b>Entropía cruzada</b></span>: pérdida <b>" + fc(Lbce(S.z), 3) + "</b>, empuje (gradiente) <b>" + fc(gb, 4) + "</b>.<br>" +
+      "La entropía cruzada empuja <b>" + (isFinite(ratio) ? fc(ratio, 1) : "∞") + " veces</b> más fuerte que el MSE." + (ratio > 20 && wrong ? " <span class='bad'>⚠ El MSE casi no corrige justo cuando más se equivoca.</span>" : ""));
     vA.redraw(); vB.redraw();
   }
   update();

@@ -8,15 +8,15 @@ Lab.register("curso1/c1m2-sigmoide", function (root, api) {
   var t0 = -2, t1 = 0.1, thr = 0.5, xc = 30, showLin = false;
   var ols = M.linreg(pts.map(function (p) { return p.x; }), pts.map(function (p) { return p.y; }));
 
+  var ui = api.controls(root), out = api.readout(root);
+  var sx = ui.slider({ label: "2 · Días sin abrir la app del usuario nuevo", min: 0, max: 50, step: 1, value: xc, fmt: function (v) { return v + " días"; }, onInput: function (v) { xc = v; update(); } });
+  var s1 = ui.slider({ label: "Peso θ₁ (lo empinada que es la «S»)", min: 0, max: 0.8, step: 0.01, value: t1, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { t1 = v; update(); } });
+  var s0 = ui.slider({ label: "Intercepto θ₀ (mueve la «S» a los lados)", min: -20, max: 4, step: 0.1, value: t0, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { t0 = v; update(); } });
+  var st = ui.slider({ label: "4 · Umbral de decisión", min: 0.05, max: 0.95, step: 0.01, value: thr, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { thr = v; update(); } });
+  ui.toggle({ label: "1 · Mostrar la recta de regresión lineal", value: false, onChange: function (v) { showLin = v; update(); } });
+  ui.button("3 · Ajustar con regresión logística", function () { var f = newton(); t0 = M.clamp(f[0], -20, 4); t1 = M.clamp(f[1], 0, 0.8); s0.set(t0, true); s1.set(t1, true); update(); }, "primary");
   var view = api.view(root, { aspect: 1.65, minH: 290, drag: true, label: "Suscriptores según los días sin abrir la aplicación (1 = canceló, 0 = se quedó) con la curva sigmoide y, si quieres, la recta de regresión lineal" });
   var plot = api.plot(view, { xr: [0, 50], yr: [-0.4, 1.4], xticks: 5, yticks: 9, xlabel: "Días sin abrir la aplicación", ylabel: "probabilidad de cancelar", yfmt: function (v) { return (Math.round(v * 10) / 10).toFixed(1); }, pad: { l: 48, r: 12, t: 12, b: 40 } });
-  api.legend(root, [[api.colors().cobalto, "se quedó (0)"], [api.colors().terracota, "canceló (1)"], [api.colors().ink, "sigmoide p̂ = σ(θ₀ + θ₁·x)"], [api.colors().marker, "usuario nuevo"]]);
-  var ui = api.controls(root), out = api.readout(root);
-  var s1 = ui.slider({ label: "Peso θ₁ de «días sin abrir la app»", min: 0, max: 0.8, step: 0.01, value: t1, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { t1 = v; update(); } });
-  var s0 = ui.slider({ label: "Intercepto θ₀", min: -20, max: 4, step: 0.1, value: t0, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { t0 = v; update(); } });
-  var st = ui.slider({ label: "Umbral de decisión", min: 0.05, max: 0.95, step: 0.01, value: thr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { thr = v; update(); } });
-  ui.toggle({ label: "Mostrar la recta de regresión lineal", value: false, onChange: function (v) { showLin = v; update(); } });
-  ui.button("Ajustar con regresión logística", function () { var f = newton(); t0 = M.clamp(f[0], -20, 4); t1 = M.clamp(f[1], 0, 0.8); s0.set(t0, true); s1.set(t1, true); update(); }, "primary");
 
   // Regresión logística 1D por el método de Newton (IRLS)
   function newton() {
@@ -61,12 +61,14 @@ Lab.register("curso1/c1m2-sigmoide", function (root, api) {
   function update() {
     view.redraw();
     var z = t0 + t1 * xc, p = M.sigmoid(z), m = metrics(), lin = ols.b + ols.m * xc;
-    out.set("Usuario nuevo con <b>" + xc.toFixed(0) + " días</b>: z = θ₀ + θ₁·x = <b>" + z.toFixed(2) + "</b> → p̂ = σ(z) = <b>" + p.toFixed(3) + "</b> · probabilidad de quedarse = <b>" + (1 - p).toFixed(3) + "</b> (suman 1)<br>" +
-      "Con umbral " + thr.toFixed(2) + ": <b>" + (p >= thr ? "cancela" : "se queda") + "</b> · frontera en " + (t1 > 1e-6 ? "<b>" + ((Math.log(thr / (1 - thr)) - t0) / t1).toFixed(1) + " días</b>" : "—") + "<br>" +
-      "Acierto sobre los 36 suscriptores = <b>" + (100 * m.acc).toFixed(0) + " %</b> · log-loss = <b>" + m.ll.toFixed(3) + "</b>" +
-      (showLin ? "<br>La recta lineal da <b>" + lin.toFixed(2) + "</b> para este usuario" + (lin < 0 || lin > 1 ? " <span class='bad'>(¡una «probabilidad» fuera de 0–1!)</span>" : "") : ""));
+    var c = function (v, n) { return v.toFixed(n).replace(".", ",").replace("-", "−"); };
+    var fr = t1 > 1e-6 ? (Math.log(thr / (1 - thr)) - t0) / t1 : null;
+    out.set("Usuario nuevo con <b>" + xc.toFixed(0) + " días</b> sin abrir la app: puntuación z = θ₀ + θ₁·x = " + c(z, 2) + "; la sigmoide la convierte en una probabilidad de cancelar de <b>" + c(p * 100, 1) + " %</b> (y de quedarse, " + c((1 - p) * 100, 1) + " %).<br>" +
+      "Con umbral " + c(thr, 2) + " se predice que <b>" + (p >= thr ? "cancela" : "se queda") + "</b>. " + (fr !== null ? "La frontera (donde la «S» cruza el umbral) está en <b>" + c(fr, 1) + " días</b>. " : "") +
+      "Acierta con el <b>" + (100 * m.acc).toFixed(0) + " %</b> de los 36 suscriptores." +
+      (showLin ? "<br>" + (lin < 0 || lin > 1 ? "<span class='bad'>⚠ La recta da <b>" + c(lin, 2) + "</b> para este usuario: ¡una «probabilidad» " + (lin > 1 ? "mayor que 1" : "negativa") + "! Eso no tiene sentido.</span>" : "La recta da " + c(lin, 2) + " para este usuario (de momento, dentro de 0–1).") : ""));
   }
-  function setx(px, py) { if (!plot.inside(px, py)) return; xc = M.clamp(plot.ix(px), 0, 50); update(); }
+  function setx(px, py) { if (!plot.inside(px, py)) return; xc = Math.round(M.clamp(plot.ix(px), 0, 50)); sx.set(xc, true); update(); }
   view.pointer({ down: setx, drag: setx });
   view.draw(draw); update();
 });

@@ -2,24 +2,24 @@
 Lab.register("curso1/c1m1-anomalias", function (root, api) {
   var M = api.math;
   var CASOS = {
-    cine: { nombre: "Sala de cine (espectadores)", unidad: "espectadores", hist: [80, 82, 81, 83, 80, 82, 81, 79, 82, 81], min: 70, max: 160, step: 1, ini: 83, lbl: "Espectadores de hoy" },
-    cuenta: { nombre: "Cuenta (capítulos al mes)", unidad: "capítulos", hist: [15, 30, 45, 22, 38, 27, 41, 33, 19, 36], min: 0, max: 5000, step: 10, ini: 40, lbl: "Capítulos de este mes" }
+    cine: { nombre: "Sala de cine (espectadores)", unidad: "espectadores", hist: [80, 82, 81, 83, 80, 82, 81, 79, 82, 81], min: 70, max: 160, step: 1, ini: 83, lbl: "Espectadores de hoy", antes: "las 10 sesiones anteriores", hoy: "Hoy" },
+    cuenta: { nombre: "Cuenta (capítulos al mes)", unidad: "capítulos", hist: [15, 30, 45, 22, 38, 27, 41, 33, 19, 36], min: 0, max: 5000, step: 10, ini: 40, lbl: "Capítulos de este mes", antes: "los 10 meses anteriores", hoy: "Este mes" }
   };
   var caso = "cine", k = 3, nuevo = CASOS.cine.ini;
 
-  var view = api.view(root, { aspect: 1.9, minH: 250, label: "Serie de valores normales con una banda de normalidad y un valor nuevo que puede salirse de ella" });
-  var plot = api.plot(view, { xr: [0, 12], yr: [0, 1], xticks: 6, yticks: 5, pad: { l: 58, r: 14, t: 14, b: 36 }, xlabel: "Orden de la observación",
-    xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v).toLocaleString("es-ES"); } });
-  var ui = api.controls(root), out = api.readout(root);
-  api.legend(root, [[api.colors().oliva, "Valor normal"], [api.colors().terracota, "Se sale de la banda"], [api.colors().cobaltoWash, "Banda de lo normal"]]);
-
-  ui.segmented({ label: "Qué vigilamos", options: [["cine", "Sala de cine"], ["cuenta", "Cuenta de streaming"]], value: caso, onChange: function (v) {
-    caso = v; nuevo = CASOS[v].ini; sl.input.min = CASOS[v].min; sl.input.max = CASOS[v].max; sl.input.step = CASOS[v].step; sl.set(nuevo, true); update(); } });
-  var sl = ui.slider({ label: "Valor nuevo", min: CASOS.cine.min, max: CASOS.cine.max, step: CASOS.cine.step, value: nuevo,
+  var ui = api.controls(root);
+  var sl = ui.slider({ label: "1 · Valor nuevo (el de hoy)", min: CASOS.cine.min, max: CASOS.cine.max, step: CASOS.cine.step, value: nuevo,
     fmt: function (v) { return fmtU(v); }, onInput: function (v) { nuevo = v; update(); } });
-  ui.slider({ label: "Umbral k (en desviaciones)", min: 1, max: 6, step: 0.5, value: k, fmt: function (v) { return v.toFixed(1) + " σ"; }, onInput: function (v) { k = v; update(); } });
+  ui.slider({ label: "2 · Umbral k: cuántas desviaciones permites", min: 1, max: 6, step: 0.5, value: k, fmt: function (v) { return f(v, 1) + " σ"; }, onInput: function (v) { k = v; update(); } });
+  ui.segmented({ label: "3 · ¿Qué vigilamos?", options: [["cine", "Sala de cine"], ["cuenta", "Cuenta de streaming"]], value: caso, onChange: function (v) {
+    caso = v; nuevo = CASOS[v].ini; sl.input.min = CASOS[v].min; sl.input.max = CASOS[v].max; sl.input.step = CASOS[v].step; sl.set(nuevo, true); update(); } });
   ui.button("Poner un valor normal", function () { var c = CASOS[caso]; nuevo = c.ini; sl.set(nuevo); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.9, minH: 250, label: "Serie de valores normales con una banda de normalidad y un valor nuevo que puede salirse de ella" });
+  var plot = api.plot(view, { xr: [0, 12], yr: [0, 1], xticks: 6, yticks: 5, pad: { l: 58, r: 14, t: 14, b: 36 }, xlabel: "Los 10 anteriores y, a la derecha, el nuevo (rombo)",
+    xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v).toLocaleString("es-ES"); } });
 
+  function f(v, n) { return v.toFixed(n).replace(".", ","); }
   function fmtU(v) { var c = CASOS[caso]; return Math.round(v).toLocaleString("es-ES") + " " + c.unidad; }
   function stats() {
     var h = CASOS[caso].hist, m = M.mean(h), s = M.std(h);
@@ -61,10 +61,12 @@ Lab.register("curso1/c1m1-anomalias", function (root, api) {
     var st = stats(), anom = Math.abs(st.z) > k, flagged = 0, c = CASOS[caso];
     c.hist.forEach(function (v) { if (Math.abs((v - st.m) / st.s) > k) flagged++; });
     view.redraw();
-    out.set("Historial normal: media <b>" + st.m.toFixed(1) + " " + c.unidad + "</b> · desviación <b>" + st.s.toFixed(2) + " " + c.unidad + "</b><br>" +
-      "z = (" + fmtU(nuevo) + " − " + st.m.toFixed(1) + ") / " + st.s.toFixed(2) + " = <b>" + st.z.toFixed(2) + "</b> · umbral ±<b>" + k.toFixed(1) + "</b><br>" +
-      (anom ? "<span class='bad'>ANOMALÍA: está a " + Math.abs(st.z).toFixed(1) + " desviaciones de lo normal.</span>" : "<span class='good'>Normal: dentro de la banda.</span>") + "<br>" +
-      "Falsas alarmas: con este umbral, <b>" + flagged + " de 10</b> valores normales del historial saltarían como anomalía" + (flagged ? " <span class='bad'>(umbral demasiado estricto)</span>" : "") + ".");
+    var dentro = "<b>" + f(st.m - k * st.s, 1) + "</b> y <b>" + f(st.m + k * st.s, 1) + "</b>";
+    out.set("Lo normal (" + c.antes + "): una media de <b>" + f(st.m, 1) + " " + c.unidad + "</b>, y lo habitual es separarse de ella unos <b>" + f(st.s, 2) + "</b> (la desviación típica, σ).<br>" +
+      c.hoy + ": <b>" + fmtU(nuevo) + "</b>. Está a z = (" + Math.round(nuevo).toLocaleString("es-ES") + " − " + f(st.m, 1) + ") / " + f(st.s, 2) + " = <b>" + f(st.z, 2) + "</b> desviaciones de la media. Avisas si pasa de <b>" + f(k, 1) + "</b>, es decir, si no está entre " + dentro + ".<br>" +
+      (anom ? "<span class='bad'>⚠ ANOMALÍA: el valor nuevo se sale de la banda (" + f(Math.abs(st.z), 1) + " &gt; " + f(k, 1) + ").</span>" : "<span class='good'>✓ Normal: el valor nuevo está dentro de la banda.</span>") + "<br>" +
+      (flagged ? "<span class='bad'>⚠ Falsas alarmas: con este umbral, " + flagged + " de los 10 valores normales también saltarían como anomalía (puntos naranjas). El umbral es demasiado estricto.</span>"
+               : "Ninguno de los 10 valores normales salta con este umbral: <b>0 falsas alarmas</b>."));
   }
   view.draw(draw); update();
 });

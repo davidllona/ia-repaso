@@ -20,13 +20,13 @@ Lab.register("curso3/c3m5-reanudar", function (root, api) {
     }
     return loss;
   }
-  var view = api.view(root, { aspect: 1.7, minH: 250, maxH: 400, label: "Pérdida por paso: sin corte, reanudando con .keras y reanudando solo con los pesos" });
-  var pl = api.plot(view, { xr: [0, T], yr: [-4, 2], xticks: 4, yticks: 3, xlabel: "paso de entrenamiento", ylabel: "pérdida (escala log)", pad: { l: 52, r: 12, t: 12, b: 38 },
-    xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return "1e" + Math.round(v); } });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root);
   ui.slider({ label: "Se va la luz en el paso", min: 20, max: 180, step: 5, value: S.corte, onInput: function (v) { S.corte = v; update(); } });
   ui.button("Otro ruido de los lotes", function () { S.seed = S.seed % 20 + 1; genRuido(); update(); }, "warm");
-  api.legend(root, [[api.colors().cobalto, "reanudar con .keras (pesos + optimizador)"], [api.colors().terracota, "reanudar solo con los pesos"], [api.colors().ink, "sin corte (discontinua)"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.7, minH: 260, maxH: 400, label: "Pérdida por paso: sin corte, reanudando con .keras y reanudando solo con los pesos" });
+  var pl = api.plot(view, { xr: [0, T], yr: [-4, 2], xticks: 4, yticks: 3, xlabel: "paso de entrenamiento", ylabel: "pérdida (cada raya, ×100)", pad: { l: 52, r: 12, t: 12, b: 38 },
+    xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return String(Math.pow(10, Math.round(v))).replace(".", ","); } });
   var A, B, C;
   function lg(x) { return Math.max(-4, Math.min(2, Math.log10(Math.max(x, 1e-6)))); }
   function draw(ctx, w, h, Cc) {
@@ -39,17 +39,19 @@ Lab.register("curso3/c3m5-reanudar", function (root, api) {
     curva(A, 0, Cc.ink, 1.3, [5, 4]);
     D.line(ctx, pl.x(S.corte), pl.box.y, pl.x(S.corte), pl.box.y + pl.box.h, Cc.muted, 1.5, [3, 3]);
     ctx.restore();
-    D.text(ctx, "corte", pl.x(S.corte) + 4, pl.box.y + 14, { size: 11, color: Cc.muted });
+    D.text(ctx, "se va la luz", pl.x(S.corte) + 4, pl.box.y + 14, { size: 11, color: Cc.muted });
   }
   view.draw(draw);
   function update() {
     A = correr(-1, "nada"); B = correr(S.corte, "keras"); C = correr(S.corte, "pesos");
     var k = S.corte, maxC = 0, maxB = 0;
     for (var s = k; s < Math.min(T, k + 15); s++) { maxC = Math.max(maxC, C[s]); maxB = Math.max(maxB, B[s]); }
-    var f = function (x) { return x.toExponential(1).replace(".", ","); };
-    out.set("Corte en el paso <b>" + k + "</b>. Con <b>.keras</b> el contador de Adam sigue en " + k + " y la curva es idéntica a la de sin corte (peor pérdida en los 15 pasos siguientes: <b>" + f(maxB) + "</b>)." +
-      (maxC / Math.max(maxB, 1e-9) < 2 ? "<br>Solo con pesos, el contador vuelve a 0 y Adam olvida sus medias, pero tan pronto apenas se nota: los gradientes aún son grandes. Corta más tarde."
-        : "<br>Solo con pesos, el contador vuelve a 0 y Adam olvida sus medias: el primer paso mide unos " + LR.toString().replace(".", ",") + " enteros y la pérdida salta hasta <b class='bad'>" + f(maxC) + "</b>, unas " + Math.round(maxC / Math.max(maxB, 1e-9)) + " veces más."));
+    var f = function (x) { return x >= 0.01 ? x.toFixed(3).replace(".", ",") : String(+x.toPrecision(2)).replace(".", ","); };
+    var veces = maxC / Math.max(maxB, 1e-9);
+    out.set("Se va la luz en el paso <b>" + k + "</b> y se reanuda." +
+      "<br><span class='good'>✓ Con el <b>.keras</b> (pesos + optimizador), Adam recuerda que iba por el paso " + k + " y sus medias: la curva azul sigue exactamente a la de sin corte.</span>" +
+      (veces < 2 ? "<br>Solo con los pesos, Adam empieza de cero, pero tan pronto apenas se nota: los pasos aún eran grandes. Mueve el corte más tarde."
+        : "<br><span class='bad'>⚠ Solo con los pesos, Adam empieza de cero: su primer paso vuelve a ser grande (unos " + LR.toString().replace(".", ",") + ") y la pérdida salta hasta <b>" + f(maxC) + "</b>, unas <b>" + Math.round(veces) + " veces</b> más que sin corte.</span>"));
     view.redraw();
   }
   genRuido(); update();

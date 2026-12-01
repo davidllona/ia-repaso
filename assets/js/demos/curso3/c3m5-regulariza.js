@@ -21,12 +21,12 @@ Lab.register("curso3/c3m5-regulariza", function (root, api) {
   function J0(w) { var d0 = w[0] - WS[0], d1 = w[1] - WS[1]; return 0.5 * (A[0][0] * d0 * d0 + 2 * A[0][1] * d0 * d1 + A[1][1] * d1 * d1); }
   function pen(p, w) { return p === "l1" ? Math.abs(w[0]) + Math.abs(w[1]) : (p === "l2" ? w[0] * w[0] + w[1] * w[1] : 0); }
 
-  var view = api.view(root, { aspect: 1.5, minH: 260, maxH: 420, label: "Contornos de la pérdida de datos, forma de la penalización y camino de la solución al subir lambda" });
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · Tipo de multa", value: S.pen, options: [["none", "Ninguna"], ["l1", "L1 (rombo)"], ["l2", "L2 (círculo)"]], onChange: function (v) { S.pen = v; update(); } });
+  ui.slider({ label: "2 · Fuerza de la multa λ", min: 0, max: 1.6, step: 0.02, value: S.lam, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.lam = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.5, minH: 260, maxH: 420, label: "Curvas de nivel de la pérdida de datos, forma de la multa y camino de la solución al subir lambda" });
   var plot = api.plot(view, { xr: [-0.8, 3.2], yr: [-1, 2], grid: false, xticks: 1, yticks: 1, pad: { l: 34, r: 12, t: 12, b: 30 }, xfmt: function () { return ""; }, yfmt: function () { return ""; }, xlabel: "w₁ (peso de «minutos vistos»)", ylabel: "w₂ («capítulos vistos»)" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Regularizador", value: S.pen, options: [["none", "ninguno"], ["l1", "L1 · l1(λ)"], ["l2", "L2 · l2(λ)"]], onChange: function (v) { S.pen = v; update(); } });
-  ui.slider({ label: "λ (el número que va dentro de l1(...) o l2(...))", min: 0, max: 1.6, step: 0.02, value: S.lam, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.lam = v; update(); } });
-  api.legend(root, [[api.colors().cobalto, "curvas de nivel de la pérdida de datos"], [api.colors().terracota, "borde de la penalización que pasa por la solución"], [api.colors().ink, "camino de la solución al subir λ"]]);
 
   function draw(ctx, w, h, C) {
     var b = plot.box, sc = b.w / 4.0, k, i;
@@ -57,19 +57,24 @@ Lab.register("curso3/c3m5-regulariza", function (root, api) {
     }
     ctx.restore();
     D.circle(ctx, plot.x(WS[0]), plot.y(WS[1]), 5, C.paper, C.cobalto, 2.4);
-    D.text(ctx, "w* (sin regularizar)", plot.x(WS[0]) - 9, plot.y(WS[1]) - 9, { align: "right", size: 11, color: C.cobaltoInk, weight: 600 });
+    D.text(ctx, "mejor sin multa", plot.x(WS[0]) - 9, plot.y(WS[1]) - 9, { align: "right", size: 11, color: C.cobaltoInk, weight: 600 });
     D.circle(ctx, plot.x(sol[0]), plot.y(sol[1]), 6.5, C.terracota, C.ink, 2);
   }
   view.draw(draw);
 
-  function f2(v) { return (Math.abs(v) < 0.0005 ? 0 : v).toFixed(3).replace("-", "−"); }
+  function f2(v) { return (Math.abs(v) < 0.0005 ? 0 : v).toFixed(3).replace(".", ",").replace("-", "−"); }
   function update() {
     var sol = solve(S.pen, S.lam), j = J0(sol), p = S.pen === "none" ? 0 : S.lam * pen(S.pen, sol);
-    var zero = Math.abs(sol[1]) < 1e-6 || Math.abs(sol[0]) < 1e-6;
-    var penTxt = S.pen === "l1" ? "λ·(|w₁| + |w₂|) = " + S.lam.toFixed(2) + "·" + (Math.abs(sol[0]) + Math.abs(sol[1])).toFixed(3) : (S.pen === "l2" ? "λ·(w₁² + w₂²) = " + S.lam.toFixed(2) + "·" + (sol[0] * sol[0] + sol[1] * sol[1]).toFixed(3) : "—");
-    out.set("Solución: w₁ = <b>" + f2(sol[0]) + "</b>, w₂ = <b>" + f2(sol[1]) + "</b>" + (S.pen === "l1" && zero ? " <b class='good'>← un peso vale exactamente 0 (esquina del rombo)</b>" : "") +
-      "<br>Pérdida de datos J₀ = <b>" + j.toFixed(3) + "</b> · penalización " + penTxt + " = <b>" + p.toFixed(3) + "</b> · total = <b>" + (j + p).toFixed(3) + "</b>" +
-      "<br>Tamaño de los pesos: |w₁| + |w₂| = " + (Math.abs(sol[0]) + Math.abs(sol[1])).toFixed(3) + " · w₁² + w₂² = " + (sol[0] * sol[0] + sol[1] * sol[1]).toFixed(3));
+    var cero = Math.abs(sol[1]) < 1e-6 || Math.abs(sol[0]) < 1e-6, L = S.lam.toFixed(2).replace(".", ",");
+    var txt;
+    if (S.pen === "none" || S.lam === 0) txt = "Sin multa, los pesos se quedan en el mejor punto para los datos: w₁ = <b>" + f2(sol[0]) + "</b>, w₂ = <b>" + f2(sol[1]) + "</b>. Elige una multa y sube λ.";
+    else {
+      txt = "Con la multa <b>" + (S.pen === "l1" ? "L1" : "L2") + "</b> y λ = " + L + ", los pesos quedan en w₁ = <b>" + f2(sol[0]) + "</b> y w₂ = <b>" + f2(sol[1]) + "</b> (sin multa eran 2,200 y 0,700).<br>";
+      if (cero) txt += "<span class='good'>✓ w₂ vale <b>exactamente 0</b>: la solución ha caído en la esquina del rombo, sobre el eje. El modelo ya no usa «capítulos vistos».</span>";
+      else txt += S.pen === "l1" ? "Los dos pesos siguen vivos, aunque w₂ se acerca a 0. Sube λ un poco más." : "La multa <b>encoge los dos</b> pesos, pero ninguno llega a 0: el círculo no tiene esquinas.";
+      txt += "<br>Precio: el fallo con los datos sube de 0 a <b>" + j.toFixed(3).replace(".", ",") + "</b>, a cambio de pagar una multa de " + p.toFixed(3).replace(".", ",") + ".";
+    }
+    out.set(txt);
     view.redraw();
   }
   update();

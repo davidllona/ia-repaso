@@ -258,16 +258,17 @@ function gaps() {
   return best;
 }
 
+var ui = api.controls(root), out;
+ui.segmented({ label: "1 · Usuarios", options: [["blobs", "Tres grupos de usuarios"], ["bridge", "Dos grupos con usuarios puente"]], value: data, onChange: function (v) { data = v; gen(); build(); cutSet = false; defaultCut(); update(); } });
+ui.segmented({ label: "2 · Distancia entre dos grupos (enlace)", options: [["single", "single"], ["complete", "complete"], ["average", "average"], ["ward", "ward"]], value: link, onChange: function (v) { link = v; build(); cutSet = false; defaultCut(); update(); } });
+var cs = ui.slider({ label: "3 · Altura del corte (también puedes arrastrar en el árbol)", min: 0, max: 1000, step: 1, value: 500, fmt: function (v) { return (v / 1000 * maxH * 1.05).toFixed(2).replace(".", ","); }, onInput: function (v) { cut = v / 1000 * maxH * 1.05; update(true); } });
+ui.button("Cortar en el mayor salto", function () { var g = gaps(); cut = (g.lo + g.hi) / 2; syncSlider(); update(true); }, "primary");
+out = api.readout(root);
 var row = api.el("div", { class: "lab-row" }), left = api.el("div"), right = api.el("div");
 row.appendChild(left); row.appendChild(right); root.appendChild(row);
 var view = api.view(left, { aspect: 1.6, minH: 200, maxH: 420, label: "Usuarios numerados y coloreados según el corte del dendrograma" });
 var plot = api.plot(view, { xr: [0, 16], yr: [0, 10], pad: { l: 16, r: 6, t: 6, b: 20 } });
 var dview = api.view(right, { aspect: 1.45, minH: 220, maxH: 430, drag: true, label: "Dendrograma con una línea de corte horizontal que se puede arrastrar" });
-var ui = api.controls(root), out = api.readout(root);
-ui.segmented({ label: "Datos", options: [["blobs", "Tres grupos de usuarios"], ["bridge", "Dos grupos con usuarios puente"]], value: data, onChange: function (v) { data = v; gen(); build(); cutSet = false; defaultCut(); update(); } });
-ui.segmented({ label: "Enlace (linkage)", options: [["single", "single"], ["complete", "complete"], ["average", "average"], ["ward", "ward"]], value: link, onChange: function (v) { link = v; build(); cutSet = false; defaultCut(); update(); } });
-var cs = ui.slider({ label: "Altura de corte", min: 0, max: 1000, step: 1, value: 500, fmt: function (v) { return (v / 1000 * maxH * 1.05).toFixed(2); }, onInput: function (v) { cut = v / 1000 * maxH * 1.05; update(true); } });
-ui.button("Cortar en el mayor salto", function () { var g = gaps(); cut = (g.lo + g.hi) / 2; syncSlider(); update(true); }, "primary");
 function syncSlider() { cs.set(Math.round(cut / (maxH * 1.05) * 1000), true); }
 function defaultCut() { var g = gaps(); cut = (g.lo + g.hi) / 2; syncSlider(); }
 
@@ -309,10 +310,12 @@ function drawD(ctx, w, h, C) {
 }
 function update(fromCut) {
   view.redraw(); dview.redraw();
+  var c = function (v) { return v.toFixed(2).replace(".", ","); };
   var cl = clustersAt(cut), g = gaps(), sizes = new Array(cl.k).fill(0);
   cl.lab.forEach(function (l) { sizes[l]++; });
-  out.set("Enlace <b>" + link + "</b> · altura de corte = <b>" + cut.toFixed(2) + "</b> → <b>" + cl.k + " grupos</b> (tamaños " + sizes.slice().sort(function (a, b) { return b - a; }).join(" · ") + ")<br>" +
-    "Altura de la última fusión (todo en 1 grupo): <b>" + maxH.toFixed(2) + "</b> · el mayor salto entre alturas consecutivas va de <b>" + g.lo.toFixed(2) + "</b> a <b>" + g.hi.toFixed(2) + "</b>: cortar ahí da <b>" + g.k + " grupos</b>");
+  out.set("Cortando el árbol a altura <b>" + c(cut) + "</b> salen <b>" + cl.k + " grupo" + (cl.k === 1 ? "" : "s") + "</b> (de " + sizes.slice().sort(function (a, b) { return b - a; }).join(", ") + " usuarios), con el enlace <b>" + link + "</b>.<br>" +
+    "El <b>mayor salto</b> entre dos fusiones seguidas va de " + c(g.lo) + " a " + c(g.hi) + ": cortar ahí da <b>" + g.k + " grupos</b>." +
+    (g.hi - g.lo < 0.25 * maxH ? "<br><span class='bad'>⚠ Ese salto es pequeño (menos de un cuarto de la altura total): el árbol no tiene un corte claro.</span>" : "<br><span class='good'>✓ Salto grande: los grupos que quedaban por unir estaban muy lejos entre sí.</span>"));
 }
 function setCut(px, py) {
   var g = dGeom(dview.w, dview.h), bh = dview.h - g.t - g.b, top = maxH * 1.05;

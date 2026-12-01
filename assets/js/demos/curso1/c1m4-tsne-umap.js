@@ -199,19 +199,20 @@ function cur() {
   if (method === "tsne") return EMB.tsne[String(PER[pi])];
   return EMB.umap[NN[ni] + "_" + (MD[mi] === 0 ? "0.0" : String(MD[mi]))];
 }
-var view = api.view(root, { aspect: 1.35, minH: 260, maxH: 540, label: "Mapa en dos dimensiones de 500 dígitos manuscritos, coloreados por cifra" });
 var ui = api.controls(root);
-ui.segmented({ label: "Método", options: [["pca", "PCA"], ["tsne", "t-SNE"], ["umap", "UMAP"]], value: method, onChange: function (v) { method = v; vis(); update(); } });
-var sP = ui.slider({ label: "t-SNE: perplexity", min: 0, max: PER.length - 1, step: 1, value: pi, fmt: function (v) { return PER[v]; }, onInput: function (v) { pi = v; update(); } });
-var sN = ui.slider({ label: "UMAP: n_neighbors", min: 0, max: NN.length - 1, step: 1, value: ni, fmt: function (v) { return NN[v]; }, onInput: function (v) { ni = v; update(); } });
-var sD = ui.slider({ label: "UMAP: min_dist", min: 0, max: MD.length - 1, step: 1, value: mi, fmt: function (v) { return MD[v]; }, onInput: function (v) { mi = v; update(); } });
+ui.segmented({ label: "1 · Método para hacer el mapa", options: [["pca", "PCA"], ["tsne", "t-SNE"], ["umap", "UMAP"]], value: method, onChange: function (v) { method = v; vis(); update(); } });
+var sP = ui.slider({ label: "2 · t-SNE: perplexity (vecinos que mira cada punto)", min: 0, max: PER.length - 1, step: 1, value: pi, fmt: function (v) { return PER[v]; }, onInput: function (v) { pi = v; update(); } });
+var sN = ui.slider({ label: "UMAP: n_neighbors (vecinos que mira cada punto)", min: 0, max: NN.length - 1, step: 1, value: ni, fmt: function (v) { return NN[v]; }, onInput: function (v) { ni = v; update(); } });
+var sD = ui.slider({ label: "UMAP: min_dist (lo juntos que puede dejar los puntos)", min: 0, max: MD.length - 1, step: 1, value: mi, fmt: function (v) { return MD[v]; }, onInput: function (v) { mi = v; update(); } });
 ui.select({ label: "Resaltar una cifra", options: [[-1, "Todas"]].concat([0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (d) { return [d, String(d)]; })), value: -1, onChange: function (v) { hi = +v; update(); } });
 ui.toggle({ label: "Escribir la cifra en cada punto", value: false, onChange: function (v) { glyphs = v; update(); } });
 function vis() { sP.input.closest(".ctl").style.display = method === "tsne" ? "" : "none"; sN.input.closest(".ctl").style.display = method === "umap" ? "" : "none"; sD.input.closest(".ctl").style.display = method === "umap" ? "" : "none"; }
 var out = api.readout(root);
 var cp = api.colors(), pl = palette(cp);
-api.legend(root, pl.map(function (c, d) { return [c, String(d)]; }));
-root.appendChild(api.el("p", { style: { margin: "0", fontSize: "0.82rem", color: "inherit", opacity: "0.8" }, text: "Mapas precalculados con scikit-learn (PCA, TSNE) y umap-learn sobre 500 dígitos de load_digits (50 por cifra): el navegador solo los dibuja. Las métricas también vienen de Python." }));
+var lgn = api.legend(root, pl.map(function (c, d) { return [c, String(d)]; }));
+lgn.insertBefore(api.el("span", { text: "Color de cada cifra:" }), lgn.firstChild);
+var view = api.view(root, { aspect: 1.35, minH: 260, maxH: 540, label: "Mapa en dos dimensiones de 500 dígitos manuscritos, coloreados por cifra" });
+root.appendChild(api.el("p", { style: { margin: "0", fontSize: "0.82rem", color: "inherit", opacity: "0.8" }, text: "Mapas precalculados con scikit-learn (PCA, TSNE) y umap-learn sobre 500 dígitos de load_digits (50 por cifra): el navegador solo los dibuja. Las cifras de calidad también vienen de Python." }));
 
 function draw(ctx, w, h, C) {
   var D = api.d, pal = palette(C), e = cur().e, pad = 10, s = Math.min(w, h) - 2 * pad, ox = (w - s) / 2, oy = (h - s) / 2, k;
@@ -229,16 +230,18 @@ function draw(ctx, w, h, C) {
 }
 function update() {
   view.redraw();
-  var c = cur(), name, tip = "";
-  if (method === "pca") { name = "PCA (2 componentes, sin parámetros)"; tip = "PCA es lineal: aplasta los dígitos sobre un plano y se solapan mucho."; }
+  var c = cur(), name, tip = "", f = function (v) { return v.toFixed(3).replace(".", ","); };
+  if (method === "pca") { name = "<b>PCA</b> (no tiene nada que ajustar)"; tip = "<span class='bad'>⚠ PCA aplasta los 64 píxeles sobre un plano recto: varias cifras quedan unas encima de otras.</span>"; }
   else if (method === "tsne") {
-    name = "t-SNE, perplexity = " + PER[pi];
-    tip = PER[pi] <= 2 ? "Con perplexity tan baja cada punto mira solo a 2-3 vecinos: aparecen muchos fragmentos pequeños." : PER[pi] >= 100 ? "Con perplexity alta cada punto mira a muchos vecinos: los grupos se acercan y se pierde detalle local." : "Perplexity moderada: grupos claros por cifra. Prueba otros valores: las islas cambian de sitio pero casi no de contenido.";
+    name = "<b>t-SNE</b> con perplexity " + PER[pi];
+    tip = PER[pi] <= 2 ? "<span class='bad'>⚠ Con perplexity tan baja cada punto mira solo a 2 o 3 vecinos: aparecen muchos trocitos sueltos de la misma cifra.</span>" : PER[pi] >= 100 ? "Con perplexity alta cada punto mira a muchos vecinos: las islas se acercan y se pierde detalle." : "<span class='good'>✓ Perplexity moderada: una isla clara por cifra.</span> Si la cambias, las islas se mueven de sitio, pero casi no cambia qué hay dentro.";
   } else {
-    name = "UMAP, n_neighbors = " + NN[ni] + ", min_dist = " + MD[mi];
-    tip = NN[ni] === 2 ? "Con 2 vecinos el grafo de vecindad se rompe en trozos sueltos y el mapa no representa bien los datos." : MD[mi] >= 0.5 ? "min_dist alto: los puntos se reparten y ocupan más espacio, los grupos se ven menos compactos." : MD[mi] === 0 ? "min_dist = 0: los puntos de un mismo grupo se apelotonan en islas muy densas." : "Valores habituales: grupos compactos pero legibles.";
+    name = "<b>UMAP</b> con n_neighbors " + NN[ni] + " y min_dist " + String(MD[mi]).replace(".", ",");
+    tip = NN[ni] === 2 ? "<span class='bad'>⚠ Con 2 vecinos el mapa se rompe en trozos sueltos.</span>" : MD[mi] >= 0.5 ? "min_dist alto: los puntos se reparten más y las islas se ven menos compactas." : MD[mi] === 0 ? "min_dist = 0: los puntos de cada cifra se apelotonan en islas muy densas." : "<span class='good'>✓ Valores habituales: islas compactas y fáciles de leer.</span>";
   }
-  out.set(name + "<br>Fiabilidad de los vecindarios (trustworthiness, 10 vecinos): <b>" + c.m.trust.toFixed(3) + "</b> · silhouette de las cifras reales en el mapa: <b>" + c.m.sil.toFixed(3) + "</b> · acierto de un 5-NN sobre el mapa (validación cruzada): <b>" + c.m.knn.toFixed(3) + "</b><br>" + tip);
+  out.set("Mapa hecho con " + name + ".<br>" +
+    "<b>Fiabilidad</b> (de los 10 vecinos de cada punto en el mapa, qué parte eran vecinos de verdad en los 64 píxeles; 1 = todos): <b>" + f(c.m.trust) + "</b><br>" +
+    "<small>Otras notas: lo separadas que quedan las cifras (silhouette) " + f(c.m.sil) + " · acierto adivinando la cifra por sus 5 vecinos del mapa " + f(c.m.knn) + ".</small><br>" + tip);
 }
 vis(); view.draw(draw); update();
 

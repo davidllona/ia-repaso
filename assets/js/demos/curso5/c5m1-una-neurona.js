@@ -9,8 +9,6 @@ Lab.register("curso5/c5m1-una-neurona", function (root, api) {
   var WHO = ["ninguna", "solo Shrek", "solo Toy Story", "las dos"];
   var S = { data: "xor", w1: 1, w2: 1, b: -1.5, steps: 0 };
 
-  var view = api.view(root, { aspect: 1.25, minH: 270, maxH: 420, label: "Plano de los cuatro tipos de usuario según hayan visto Toy Story y Shrek, la recta de la neurona y su zona de aviso" });
-  var plot = api.plot(view, { xr: [-0.45, 1.45], yr: [-0.45, 1.45], xticks: 4, yticks: 4, xlabel: "x1 · ¿has visto Toy Story?", ylabel: "x2 · ¿Shrek?", pad: { l: 40, r: 12, t: 10, b: 36 }, xfmt: function (v) { return +v.toFixed(1); }, yfmt: function (v) { return +v.toFixed(1); } });
   var ui = api.controls(root), out = api.readout(root);
 
   function p(i) { return M.sigmoid(S.w1 * PTS[i][0] + S.w2 * PTS[i][1] + S.b); }
@@ -29,11 +27,11 @@ Lab.register("curso5/c5m1-una-neurona", function (root, api) {
     S.w1 = w1; S.w2 = w2; S.b = b;
     sW1.set(w1, true); sW2.set(w2, true); sB.set(b, true); update();
   }
-  ui.select({ label: "Función que debe aprender", value: S.data, options: Object.keys(NAMES).map(function (k) { return [k, NAMES[k]]; }),
+  ui.select({ label: "1 · Regla que debe aprender", value: S.data, options: Object.keys(NAMES).map(function (k) { return [k, NAMES[k]]; }),
     onChange: function (v) { S.data = v; S.steps = 0; update(); } });
-  sW1 = ui.slider({ label: "w1 (peso de x1)", min: -8, max: 8, step: 0.1, value: S.w1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w1 = v; update(); } });
-  sW2 = ui.slider({ label: "w2 (peso de x2)", min: -8, max: 8, step: 0.1, value: S.w2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w2 = v; update(); } });
-  sB = ui.slider({ label: "b (bias)", min: -8, max: 8, step: 0.1, value: S.b, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.b = v; update(); } });
+  sW1 = ui.slider({ label: "Peso de Toy Story (w1)", min: -8, max: 8, step: 0.1, value: S.w1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w1 = v; update(); } });
+  sW2 = ui.slider({ label: "Peso de Shrek (w2)", min: -8, max: 8, step: 0.1, value: S.w2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w2 = v; update(); } });
+  sB = ui.slider({ label: "Sesgo (b)", min: -8, max: 8, step: 0.1, value: S.b, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.b = v; update(); } });
 
   ui.button("Buscar la mejor recta", function () {
     var t = TARGETS[S.data], best = null, a, b, c, i, w1, w2, bb;
@@ -58,8 +56,10 @@ Lab.register("curso5/c5m1-una-neurona", function (root, api) {
     S.steps += 200;
     setSliders(M.clamp(S.w1, -8, 8), M.clamp(S.w2, -8, 8), M.clamp(S.b, -8, 8));
   }, "warm");
-  ui.button("w = 0, b = 0", function () { S.steps = 0; setSliders(0, 0, 0); });
+  ui.button("Poner todo a 0", function () { S.steps = 0; setSliders(0, 0, 0); });
 
+  var view = api.view(root, { aspect: 1.25, minH: 270, maxH: 420, label: "Plano de los cuatro tipos de usuario según hayan visto Toy Story y Shrek, la recta de la neurona y su zona de aviso" });
+  var plot = api.plot(view, { xr: [-0.45, 1.45], yr: [-0.45, 1.45], xticks: 4, yticks: 4, xlabel: "x1 · ¿has visto Toy Story?", ylabel: "x2 · ¿Shrek?", pad: { l: 40, r: 12, t: 10, b: 36 }, xfmt: function (v) { return +v.toFixed(1); }, yfmt: function (v) { return +v.toFixed(1); } });
   view.draw(function (ctx, w, h, C) {
     plot.axes(ctx);
     var bx = plot.box, t = TARGETS[S.data], i;
@@ -89,19 +89,21 @@ Lab.register("curso5/c5m1-una-neurona", function (root, api) {
       D.circle(ctx, cx, cy, 11, t[i] ? C.cobalto : C.terracota, good ? C.paper : C.ink, good ? 2 : 3);
       D.text(ctx, String(t[i]), cx, cy + 4, { size: 12, align: "center", weight: 700, color: C.paper });
       if (!good) D.text(ctx, "✗", cx + (PTS[i][0] ? -20 : 20), cy - 12, { size: 14, align: "center", weight: 700, color: C.terracotaInk });
-      D.text(ctx, WHO[i], cx, cy + 27, { size: 10.5, align: "center", weight: 600, color: C.ink2 });
+      D.text(ctx, WHO[i], cx, cy + 27, { size: 11, align: "center", weight: 600, color: C.ink2 });
     }
   });
 
   function update() {
-    var s = stats(), t = TARGETS[S.data], i, lines = "";
+    var s = stats(), t = TARGETS[S.data], i, fallos = [];
     for (i = 0; i < 4; i++) {
-      var z = S.w1 * PTS[i][0] + S.w2 * PTS[i][1] + S.b, q = M.sigmoid(z), good = (q > 0.5) === (t[i] === 1);
-      lines += "(" + PTS[i][0] + "," + PTS[i][1] + ") " + WHO[i] + ": z=" + (z < 0 ? "−" : "") + Math.abs(z).toFixed(2) + " p=" + q.toFixed(2) + " (aviso: debe ser " + t[i] + ") " + (good ? "<span class='good'>✓</span>" : "<span class='bad'>✗</span>") + "<br>";
+      var q = M.sigmoid(S.w1 * PTS[i][0] + S.w2 * PTS[i][1] + S.b);
+      if ((q > 0.5) !== (t[i] === 1)) fallos.push("<b>" + WHO[i] + "</b> (le da un " + Math.round(q * 100) + " %, y " + (t[i] ? "había" : "no había") + " que avisar)");
     }
-    var verdict = s.ok === 4 ? "<span class='good'>¡Una recta basta para esta función!</span>"
-      : (S.data === "xor" ? "Con XOR nunca pasarás de <b>3 de 4</b>: ninguna recta separa a quien ha visto una sola de quien no ha visto ninguna o ha visto las dos." : "Todavía fallan usuarios: mueve la recta o pulsa «Buscar».");
-    out.set(lines + "Aciertos: <b>" + s.ok + " de 4</b> · pérdida media (BCE) = <b>" + s.loss.toFixed(3) + "</b>" + (S.steps ? " · pasos entrenados: <b>" + S.steps + "</b>" : "") + "<br>" + verdict);
+    var txt = "La neurona acierta con <b>" + s.ok + " de 4</b> tipos de usuario" + (fallos.length ? ". Falla con " + fallos.join(" y con ") + "." : ".");
+    txt += "<br>" + (s.ok === 4 ? "<span class='good'>✓ Una recta basta para esta regla.</span>"
+      : (S.data === "xor" ? "<span class='bad'>⚠ Con XOR nunca pasarás de 3 de 4: ninguna recta deja «solo Shrek» y «solo Toy Story» a un lado, y «ninguna» y «las dos» al otro.</span>" : "Todavía falla: mueve los pesos o pulsa <b>Buscar la mejor recta</b>."));
+    txt += "<br>Pérdida media (entropía cruzada binaria): <b>" + s.loss.toFixed(3).replace(".", ",") + "</b>" + (S.steps ? " tras <b>" + S.steps + "</b> pasos de entrenamiento" : "") + ".";
+    out.set(txt);
     view.redraw();
   }
   update();

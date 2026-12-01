@@ -16,21 +16,22 @@ Lab.register("curso3/c3m5-batchnorm", function (root, api) {
     S.steps++; S.batch = { xs: xs, m: m, v: v }; S.hist.push([S.steps, S.mm, S.mv]);
     S.jit = xs.map(function () { return R.next(); });
   }
-  var vA = api.view(root, { aspect: 2.6, minH: 190, maxH: 270, label: "Valores del último lote antes y después de normalizar" });
-  var pA = api.plot(vA, { xr: [-4, 12], yr: [0, 1], grid: false, xticks: 8, yticks: 1, pad: { l: 14, r: 14, t: 8, b: 8 }, xfmt: function () { return ""; }, yfmt: function () { return ""; } });
-  var vB = api.view(root, { aspect: 2.6, minH: 170, maxH: 250, label: "Medias móviles de la capa a lo largo de los pasos" });
-  var poB = { xr: [0, 60], yr: [0, 6], xticks: 6, yticks: 3, xlabel: "paso de entrenamiento (lotes vistos)", pad: { l: 36, r: 12, t: 12, b: 34 }, yfmt: function (v) { return Math.round(v); }, xfmt: function (v) { return Math.round(v); } };
-  var pB = api.plot(vB, poB);
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Tamaño del lote", min: 2, max: 64, step: 1, value: S.n, onInput: function (v) { S.n = v; reset(); } });
-  ui.slider({ label: "momentum de las medias móviles", min: 0.5, max: 0.99, step: 0.01, value: S.mom, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.mom = v; reset(); } });
-  ui.slider({ label: "Nota media real μ", min: 0, max: 10, step: 0.5, value: S.mu, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.mu = v; reset(); } });
-  ui.slider({ label: "Desviación real σ de las notas", min: 0.5, max: 4, step: 0.5, value: S.sd, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.sd = v; reset(); } });
-  ui.slider({ label: "Nota de prueba x (para comparar los dos modos)", min: 0, max: 10, step: 0.5, value: S.xt, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.xt = v; update(); } });
+  var ui = api.controls(root);
   ui.button("Entrenar 1 lote", function () { step(); update(); }, "primary");
   ui.button("Entrenar 10 lotes", function () { for (var i = 0; i < 10; i++) step(); update(); });
   ui.button("Reiniciar capa", function () { reset(); });
-  api.legend(root, [[api.colors().cobalto, "último lote (barra = su media, trazo = ±σ del lote)"], [api.colors().terracota, "moving_mean (discontinua arriba)"], [api.colors().oliva, "moving_variance"], [api.colors().ink, "μ real (punteada)"]]);
+  ui.slider({ label: "1 · Memoria de las medias móviles (momentum)", min: 0.5, max: 0.99, step: 0.01, value: S.mom, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { S.mom = v; reset(); } });
+  ui.slider({ label: "Notas por lote (tamaño del lote)", min: 2, max: 64, step: 1, value: S.n, onInput: function (v) { S.n = v; reset(); } });
+  ui.slider({ label: "Nota de prueba x (para comparar)", min: 0, max: 10, step: 0.5, value: S.xt, fmt: function (v) { return fc(v, 1); }, onInput: function (v) { S.xt = v; update(); } });
+  ui.slider({ label: "Nota media real μ", min: 0, max: 10, step: 0.5, value: S.mu, fmt: function (v) { return fc(v, 1); }, onInput: function (v) { S.mu = v; reset(); } });
+  ui.slider({ label: "Dispersión real σ de las notas", min: 0.5, max: 4, step: 0.5, value: S.sd, fmt: function (v) { return fc(v, 1); }, onInput: function (v) { S.sd = v; reset(); } });
+  var out = api.readout(root);
+  var vA = api.view(root, { aspect: 2.6, minH: 200, maxH: 270, label: "Valores del último lote antes y después de normalizar" });
+  var pA = api.plot(vA, { xr: [-4, 12], yr: [0, 1], grid: false, xticks: 8, yticks: 1, pad: { l: 14, r: 14, t: 8, b: 8 }, xfmt: function () { return ""; }, yfmt: function () { return ""; } });
+  var vB = api.view(root, { aspect: 2.6, minH: 180, maxH: 250, label: "Medias móviles de la capa a lo largo de los pasos" });
+  var poB = { xr: [0, 60], yr: [0, 6], xticks: 6, yticks: 3, xlabel: "lotes vistos", pad: { l: 36, r: 12, t: 22, b: 34 }, yfmt: function (v) { return Math.round(v); }, xfmt: function (v) { return Math.round(v); } };
+  var pB = api.plot(vB, poB);
+  function fc(v, k) { return v.toFixed(k).replace(".", ",").replace("-", "−"); }
 
   function draw(ctx, w, h, C) {
     var b = S.batch, i, y1 = h * 0.30, y2 = h * 0.78;
@@ -43,8 +44,8 @@ Lab.register("curso3/c3m5-batchnorm", function (root, api) {
     var X0 = -4, X1 = 12, Z0 = -4, Z1 = 4;
     function px(v) { return pA.box.x + 6 + (v - X0) / (X1 - X0) * (pA.box.w - 12); }
     function pz(v) { return pA.box.x + 6 + (v - Z0) / (Z1 - Z0) * (pA.box.w - 12); }
-    axis(y1, X0, X1, "Entrada: las notas del lote tal cual", px);
-    axis(y2, Z0, Z1, w < 480 ? "Salida normalizada con el lote" : "Salida en entrenamiento: (x − media_lote) / √(var_lote + ε)", pz);
+    axis(y1, X0, X1, "ENTRADA: las notas del último lote, tal cual", px);
+    axis(y2, Z0, Z1, w < 480 ? "SALIDA al entrenar (con la media del lote)" : "SALIDA al entrenar: (x − media del lote) / √(varianza del lote + ε)", pz);
     if (b && b.xs) {
       var sd = Math.sqrt(b.v);
       for (i = 0; i < b.xs.length; i++) {
@@ -69,19 +70,20 @@ Lab.register("curso3/c3m5-batchnorm", function (root, api) {
     D.path(ctx, S.hist.map(function (q) { return [pB.x(q[0]), pB.y(q[1])]; }), C.terracota, 2.4);
     D.path(ctx, S.hist.map(function (q) { return [pB.x(q[0]), pB.y(q[2])]; }), C.oliva, 2.4);
     ctx.restore();
-    D.text(ctx, "líneas de puntos = valores reales (μ y σ²)", pB.box.x + pB.box.w - 6, pB.box.y + pB.box.h - 8, { align: "right", size: 11, color: C.muted });
+    D.text(ctx, "MEMORIA de la capa (puntos = el valor real)", pB.box.x, 13, { size: 11, weight: 700, color: C.ink2 });
   }
   vB.draw(drawB);
 
-  function f2(v) { return v.toFixed(2).replace("-", "−"); }
   function update() {
-    var b = S.batch, g = Math.sqrt(S.mv + EPS), xt = S.xt, inf = (xt - S.mm) / g;
-    var s = "Paso <b>" + S.steps + "</b> · moving_mean = <b>" + f2(S.mm) + "</b> (real " + S.mu.toFixed(1) + ") · moving_variance = <b>" + f2(S.mv) + "</b> (real " + (S.sd * S.sd).toFixed(2) + ")";
+    var b = S.batch, g = Math.sqrt(S.mv + EPS), xt = S.xt, inf = (xt - S.mm) / g, ideal = (xt - S.mu) / Math.sqrt(S.sd * S.sd + EPS);
+    var lejos = Math.abs(S.mm - S.mu) > 0.15 * Math.max(1, S.mu);
+    var s = "La capa ha visto <b>" + S.steps + " lote" + (S.steps === 1 ? "" : "s") + "</b>. Su memoria dice media <b>" + fc(S.mm, 2) + "</b> y varianza <b>" + fc(S.mv, 2) + "</b>; las de verdad son " + fc(S.mu, 1) + " y " + fc(S.sd * S.sd, 2) + ". " +
+      (S.steps === 0 ? "Aún no ha visto datos: arranca en 0 y 1." : (lejos ? "<span class='bad'>⚠ Todavía no ha llegado.</span>" : "<span class='good'>✓ Ya está cerca.</span>"));
     if (b && b.xs) {
-      var tr = (xt - b.m) / Math.sqrt(b.v + EPS), ideal = (xt - S.mu) / Math.sqrt(S.sd * S.sd + EPS);
-      s += "<br>Último lote: media <b>" + f2(b.m) + "</b>, varianza <b>" + f2(b.v) + "</b> (con " + S.n + " valores: " + (S.n < 8 ? "<span class='bad'>estimación muy ruidosa</span>" : "estimación razonable") + ")" +
-        "<br>Para x = " + xt.toFixed(1) + ": salida en <b>entrenamiento</b> (estadísticas del lote) = <b>" + f2(tr) + "</b> · en <b>inferencia</b> (medias móviles) = <b>" + f2(inf) + "</b> · valor ideal con la media y σ reales = " + f2(ideal);
-    } else s += "<br>Para x = " + xt.toFixed(1) + ": con las medias móviles iniciales (0 y 1) la salida en inferencia sería <b>" + f2(inf) + "</b>: la capa todavía no ha visto datos.";
+      var tr = (xt - b.m) / Math.sqrt(b.v + EPS);
+      s += "<br>Para la nota x = " + fc(xt, 1) + ": al <b>entrenar</b> (con la media del lote) sale <b>" + fc(tr, 2) + "</b>; al <b>predecir</b> (con la memoria) sale <b class='" + (Math.abs(inf - ideal) > 0.3 ? "bad" : "good") + "'>" + fc(inf, 2) + "</b>; lo correcto sería " + fc(ideal, 2) + "." +
+        (S.n < 8 ? "<br><span class='bad'>⚠ Con solo " + S.n + " notas por lote, la media de cada lote es muy ruidosa.</span>" : "");
+    } else s += "<br>Para la nota x = " + fc(xt, 1) + ", al predecir con esa memoria inicial saldría <b>" + fc(inf, 2) + "</b> en vez de " + fc(ideal, 2) + ". Pulsa <b>Entrenar 10 lotes</b>.";
     out.set(s); vA.redraw(); vB.redraw();
   }
   reset();

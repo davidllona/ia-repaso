@@ -4,14 +4,13 @@ Lab.register("curso1/c1m4-maldicion", function (root, api) {
   var N = 300, BINS = 24;
   var idx = 1, seed = 7, dist = [], dmin = 0, dmax = 1;
 
-  var view = api.view(root, { aspect: 1.6, minH: 240, label: "Histograma de las distancias desde un usuario a otros 299, divididas entre la del más lejano. Con muchas columnas, todas se amontonan cerca de la del más lejano." });
-  var plot = api.plot(view, { xr: [0, 1], yr: [0, 1], xticks: 4, yticks: 4, xlabel: "distancia ÷ la del más lejano", yfmt: function () { return ""; }, pad: { l: 14, r: 14, t: 40, b: 40 } });
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "el vecino más cercano"], [C0.terracota, "el más lejano"], [C0.oliva, "cuántos usuarios hay a cada distancia"]]);
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Columnas (dimensiones)", min: 0, max: DIMS.length - 1, step: 1, value: idx,
-    fmt: function (v) { return String(DIMS[v]); }, onInput: function (v) { idx = v; compute(); update(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Columnas (dimensiones) de cada usuario", min: 0, max: DIMS.length - 1, step: 1, value: idx,
+    fmt: function (v) { return DIMS[v].toLocaleString("es-ES"); }, onInput: function (v) { idx = v; compute(); update(); } });
   ui.button("Otra muestra al azar", function () { seed += 1; compute(); update(); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.6, minH: 240, label: "Histograma de las distancias desde un usuario a otros 299, divididas entre la del más lejano. Con muchas columnas, todas se amontonan cerca de la del más lejano." });
+  var plot = api.plot(view, { xr: [0, 1], yr: [0, 1], xticks: 4, yticks: 4, xlabel: "distancia, como fracción de la del más lejano →", xfmt: function (v) { return v.toFixed(2).replace(".", ","); }, yfmt: function () { return ""; }, pad: { l: 14, r: 14, t: 40, b: 40 } });
 
   function compute() {
     var d = DIMS[idx], r = api.rng(seed * 1000 + d), p0 = [], i, k;
@@ -46,10 +45,11 @@ Lab.register("curso1/c1m4-maldicion", function (root, api) {
 
   function update() {
     view.redraw();
-    var extra = (dmax - dmin) / dmin * 100;
-    out.set("<b>" + DIMS[idx] + "</b> columna" + (DIMS[idx] > 1 ? "s" : "") + " · más cercano a <b>" + dmin.toFixed(2) + "</b> · más lejano a <b>" + dmax.toFixed(2) + "</b><br>" +
+    var c = function (v) { return v.toFixed(2).replace(".", ","); };
+    var extra = (dmax - dmin) / dmin * 100, nd = DIMS[idx];
+    out.set("Con <b>" + nd.toLocaleString("es-ES") + "</b> columna" + (nd > 1 ? "s" : "") + ", de un usuario a los otros 299: el más cercano está a <b>" + c(dmin) + "</b> y el más lejano a <b>" + c(dmax) + "</b>.<br>" +
       "El más lejano está un <b>" + (extra >= 1000 ? Math.round(extra).toLocaleString("es-ES") : extra.toFixed(0)) + " %</b> más lejos que el más cercano. " +
-      (extra < 25 ? "<span class='bad'>Casi todos están igual de lejos: «parecerse» ya no significa nada.</span>" : "<span class='good'>Hay vecinos de verdad: cerca y lejos se distinguen.</span>"));
+      (extra < 25 ? "<span class='bad'>⚠ Casi todos están igual de lejos: «parecerse» ya no significa nada.</span>" : extra < 100 ? "Las distancias se están amontonando: cerca y lejos ya se distinguen poco." : "<span class='good'>✓ Hay vecinos de verdad: cerca y lejos se distinguen.</span>"));
   }
 
   compute(); view.draw(draw); update();

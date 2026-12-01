@@ -6,12 +6,12 @@ Lab.register("curso1/escalado-distancias", function (root, api) {
   var mAge = M.mean(people.map(function (p) { return p.age; })), sAge = M.std(people.map(function (p) { return p.age; }));
   var mSal = M.mean(people.map(function (p) { return p.sal; })), sSal = M.std(people.map(function (p) { return p.sal; }));
 
+  var ui = api.controls(root), out = api.readout(root);
   var view = api.view(root, { aspect: 1.55, drag: true, minH: 300, label: "Usuarios según edad y minutos vistos al año, con los K más parecidos al usuario marcado" });
   var plot = api.plot(view, { xr: [15, 75], yr: [10000, 160000], xlabel: "Edad (años)", ylabel: "Minutos vistos al año", xticks: 6, yticks: 5,
     yfmt: function (v) { return Math.round(v / 1000) + "k"; }, xfmt: function (v) { return Math.round(v); }, pad: { l: 52, r: 14, t: 12, b: 38 } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Cómo medimos la distancia", options: [[false, "Sin escalar"], [true, "Con StandardScaler"]], value: false, onChange: function (v) { scaled = v; update(); } });
-  ui.slider({ label: "K (vecinos que miramos)", min: 1, max: 8, step: 1, value: K, onInput: function (v) { K = v; update(); } });
+  ui.segmented({ label: "1 · ¿Cómo medimos la distancia?", options: [[false, "Sin escalar"], [true, "Con StandardScaler"]], value: false, onChange: function (v) { scaled = v; update(); } });
+  ui.slider({ label: "Cuántos vecinos buscamos (K)", min: 1, max: 8, step: 1, value: K, onInput: function (v) { K = v; update(); } });
 
   function dist(p) {
     var da = p.age - q.age, ds = p.sal - q.sal;
@@ -38,10 +38,10 @@ Lab.register("curso1/escalado-distancias", function (root, api) {
     ns.forEach(function (n) { a += n.a2; s += n.s2; });
     var pa = 100 * a / (a + s || 1);
     var ages = ns.map(function (n) { return n.p.age; }), minA = Math.min.apply(null, ages), maxA = Math.max.apply(null, ages);
-    out.set("Usuario marcado: <b>" + Math.round(q.age) + " años</b>, <b>" + Math.round(q.sal / 1000) + "k min</b><br>" +
-      "Vecinos elegidos: edades de <b>" + minA + "</b> a <b>" + maxA + " años</b><br>" +
-      "Parte de la distancia (al cuadrado) que aporta la <b>edad</b>: <b>" + pa.toFixed(1) + " %</b> · los minutos: <b>" + (100 - pa).toFixed(1) + " %</b>" +
-      (!scaled && pa < 5 ? "<br><span class='bad'>La edad apenas cuenta: el modelo «ve» solo los minutos vistos.</span>" : scaled ? "<br><span class='good'>Con las dos variables en la misma escala, ambas influyen.</span>" : ""));
+    var f1 = function (v) { return v.toFixed(1).replace(".", ","); };
+    out.set("Tú (punto naranja): <b>" + Math.round(q.age) + " años</b> y <b>" + Math.round(q.sal / 1000) + ".000 minutos</b> vistos al año. Tus " + K + " vecinos más parecidos tienen de <b>" + minA + "</b> a <b>" + maxA + " años</b>.<br>" +
+      "De la distancia a esos vecinos, la <b>edad</b> aporta el <b>" + f1(pa) + " %</b> y los <b>minutos</b> el <b>" + f1(100 - pa) + " %</b>.<br>" +
+      (!scaled && pa < 5 ? "<span class='bad'>⚠ La edad casi no cuenta: 10 años de diferencia pesan menos que 100 minutos. El modelo solo «ve» los minutos.</span>" : scaled ? "<span class='good'>✓ Con las dos columnas en la misma escala, las dos influyen: tus vecinos se parecen a ti en edad y en minutos.</span>" : ""));
   }
   function move(px, py) {
     if (!plot.inside(px, py)) return;

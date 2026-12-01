@@ -13,16 +13,17 @@ Lab.register("curso1/c1m2-polinomica", function (root, api) {
   function rmse(c, set) { return Math.sqrt(M.mean(set.map(function (p) { var e = M.polyval(c, u(p[0])) - p[1]; return e * e; }))); }
   function allErrs() { errs = []; for (var d = 1; d <= 12; d++) { var c = fit(d); errs.push([d, rmse(c, train), rmse(c, test)]); } }
 
+  var ui = api.controls(root), out = api.readout(root);
+  ui.slider({ label: "1 · Grado del polinomio (cuántas columnas x, x², x³…)", min: 1, max: 12, step: 1, value: deg, onInput: function (v) { deg = v; update(); } });
+  ui.slider({ label: "2 · Películas de entrenamiento", min: 8, max: 40, step: 1, value: N, onInput: function (v) { N = v; gen(); allErrs(); update(); } });
+  ui.slider({ label: "Ruido en los datos", min: 0.1, max: 1, step: 0.05, value: noise, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { noise = v; gen(); allErrs(); update(); } });
+  ui.button("Generar otros datos", function () { seed += 5; gen(); allErrs(); update(); }, "primary");
   var view = api.view(root, { aspect: 1.7, minH: 260, label: "Porcentaje de abandono según la duración de la película: puntos de entrenamiento, de test y la curva del polinomio" });
   var plot = api.plot(view, { xr: [0, 180], yr: [2, 14], xticks: 6, yticks: 6, xlabel: "Duración de la película (minutos)", ylabel: "Abandono (%)", pad: { l: 48, r: 12, t: 12, b: 40 } });
   var view2 = api.view(root, { aspect: 3.8, minH: 130, maxH: 190, label: "Error de entrenamiento y de test según el grado del polinomio" });
   var plot2 = api.plot(view2, { xr: [1, 12], yr: [0, 2], xticks: 11, yticks: 2, xlabel: "grado del polinomio", pad: { l: 40, r: 12, t: 8, b: 34 } });
-  api.legend(root, [[api.colors().cobalto, "entrenamiento (los que el modelo ve)"], [api.colors().muted, "test (nunca vistos)"], [api.colors().terracota, "curva del modelo"]]);
-  var ui = api.controls(root), tab = api.table(root, ["duración (min)", "x = (d − 90) / 60", "x²", "x³", ""]), out = api.readout(root);
-  ui.slider({ label: "Grado del polinomio (nº de columnas nuevas)", min: 1, max: 12, step: 1, value: deg, onInput: function (v) { deg = v; update(); } });
-  ui.slider({ label: "Películas de entrenamiento", min: 8, max: 40, step: 1, value: N, onInput: function (v) { N = v; gen(); allErrs(); update(); } });
-  ui.slider({ label: "Ruido en los datos", min: 0.1, max: 1, step: 0.05, value: noise, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { noise = v; gen(); allErrs(); update(); } });
-  ui.button("Generar otros datos", function () { seed += 5; gen(); allErrs(); update(); }, "primary");
+  root.appendChild(api.el("p", { style: { margin: "0", fontSize: "0.85rem", color: "var(--ink-2)" }, text: "Las columnas que recibe la regresión lineal para 4 de las películas (x es la duración centrada y escalada):" }));
+  var tab = api.table(root, ["Duración (min)", "x", "x²", "x³", ""]);
 
   function draw(ctx, w, h, C) {
     var D = api.d, c = fit(deg), i, tr = [], cur = [];
@@ -50,16 +51,20 @@ Lab.register("curso1/c1m2-polinomica", function (root, api) {
     var e = errs[deg - 1], rows = [], k, j;
     for (k = 0; k < 4; k++) {
       var v = train[Math.floor(k * (train.length - 1) / 3)][0], z = u(v), row = [v.toFixed(0)];
-      for (j = 1; j <= 3; j++) row.push(j <= deg ? Math.pow(z, j).toFixed(2) : "—");
+      for (j = 1; j <= 3; j++) row.push(j <= deg ? Math.pow(z, j).toFixed(2).replace(".", ",").replace("-", "−") : "—");
       row.push(deg > 3 ? "… hasta x^" + deg : "");
       rows.push(row);
     }
     tab.set(rows);
-    var tr = e[1], te = e[2], verdict, cls;
-    if (tr > 0.8) { verdict = "Infraajuste: una curva así de simple no recoge la forma de los datos."; cls = "bad"; }
-    else if (te > tr * 2 + 0.2) { verdict = "Sobreajuste: ha memorizado el ruido de las películas de entrenamiento; con películas nuevas falla mucho más."; cls = "bad"; }
-    else { verdict = "Buen equilibrio: error parecido y bajo en train y en test."; cls = "good"; }
-    out.set("Grado <b>" + deg + "</b> → <b>" + (deg + 1) + "</b> parámetros para <b>" + N + "</b> puntos · RMSE train = <b>" + tr.toFixed(2) + "</b> · RMSE test = <b>" + (te > 9 ? ">9" : te.toFixed(2)) + "</b> puntos porcentuales<br><span class='" + cls + "'>" + verdict + "</span>");
+    var tr = e[1], te = e[2], verdict, cls, best = 0, q;
+    for (q = 1; q < errs.length; q++) if (errs[q][2] < errs[best][2]) best = q;
+    var bTe = errs[best][2], bDeg = best + 1, c = function (x) { return x > 9 ? "más de 9" : x.toFixed(2).replace(".", ","); };
+    if (deg < bDeg && te > bTe * 1.3) { verdict = "⚠ Infraajuste: una curva tan simple no recoge la forma en «U» de los datos."; cls = "bad"; }
+    else if (deg > bDeg && te > bTe * 1.5 + 0.05) { verdict = "⚠ Sobreajuste: ha memorizado el ruido de las películas de entrenamiento; con películas nuevas falla mucho más."; cls = "bad"; }
+    else { verdict = "✓ Buen equilibrio: error bajo y parecido en train y en test."; cls = "good"; }
+    out.set("Grado <b>" + deg + "</b>: el modelo tiene <b>" + (deg + 1) + "</b> números que ajustar y solo <b>" + N + "</b> películas para aprenderlos.<br>" +
+      "Error típico (RMSE) con las películas de entrenamiento: <b>" + c(tr) + "</b> puntos de abandono. Con películas nuevas (test): <b>" + c(te) + "</b>.<br>" +
+      "<span class='" + cls + "'>" + verdict + "</span>" + (deg !== bDeg ? " El grado con menos error en test es el <b>" + bDeg + "</b>." : ""));
   }
   gen(); allErrs(); view.draw(draw); view2.draw(draw2); update();
 });

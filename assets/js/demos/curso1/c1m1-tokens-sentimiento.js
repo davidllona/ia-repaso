@@ -6,12 +6,12 @@ Lab.register("curso1/c1m1-tokens-sentimiento", function (root, api) {
   var texto = EJ[0], modo = "palabras", negar = false;
 
   var ui = api.controls(root);
-  ui.select({ label: "Frase de ejemplo", options: EJ.map(function (e, i) { return [i, e]; }), value: 0, onChange: function (v) { texto = EJ[+v]; inp.value = texto; render(); } });
-  ui.segmented({ label: "Cómo troceamos", options: [["palabras", "Palabras"], ["trozos", "Trozos de 3"], ["letras", "Letras"]], value: modo, onChange: function (v) { modo = v; render(); } });
+  ui.select({ label: "1 · Frase de ejemplo", options: EJ.map(function (e, i) { return [i, e]; }), value: 0, onChange: function (v) { texto = EJ[+v]; inp.value = texto; render(); } });
+  ui.segmented({ label: "2 · ¿En qué piezas (tokens) cortamos el texto?", options: [["palabras", "Palabras"], ["trozos", "Trozos de 3"], ["letras", "Letras"]], value: modo, onChange: function (v) { modo = v; render(); } });
   var inp = api.el("input", { type: "text", value: texto, "aria-label": "Escribe una frase", style: { padding: "0.45rem 0.55rem", border: "1px solid var(--ink)", background: "var(--paper)", color: "var(--ink)", font: "inherit", fontSize: "0.9rem", borderRadius: "2px", width: "100%", boxSizing: "border-box" } });
   inp.addEventListener("input", function () { texto = inp.value; render(); });
   root.appendChild(api.el("div", { style: { display: "flex", flexDirection: "column", gap: "0.2rem" } }, api.el("label", { text: "…o escribe tu frase", style: { fontSize: "0.82rem", fontWeight: "500", color: "var(--ink-2)" } }), inp));
-  ui.toggle({ label: "Tener en cuenta las negaciones («no es bueno»)", value: negar, onChange: function (v) { negar = v; render(); } });
+  ui.toggle({ label: "3 · Tener en cuenta las negaciones («no es bueno»)", value: negar, onChange: function (v) { negar = v; render(); } });
 
   var chips = api.el("div", { style: { display: "flex", flexWrap: "wrap", gap: "0.4rem", minHeight: "3.2rem", alignItems: "flex-start" } });
   root.appendChild(chips);
@@ -45,10 +45,15 @@ Lab.register("curso1/c1m1-tokens-sentimiento", function (root, api) {
     if (!ws.length) chips.appendChild(api.el("span", { text: "Escribe algo…", style: { color: "var(--muted)", fontSize: "0.85rem" } }));
     var verdict = score > 0 ? "POSITIVO" : score < 0 ? "NEGATIVO" : "NEUTRO";
     var trampa = !negar && ws.some(function (w) { return NEGADORES.indexOf(w.toLowerCase()) >= 0; }) && nPos + nNeg > 0;
-    out.set("Tokens: <b>" + ws.length + "</b> palabras · <b>" + tl.length + "</b> trozos de 3 letras · <b>" + ll.length + "</b> letras<br>" +
-      "Palabras positivas: <b>" + nPos + "</b> · negativas: <b>" + nNeg + "</b> → puntuación <b>" + (score > 0 ? "+" : "") + score + "</b> → <b>" + verdict + "</b>" +
-      (hallazgos.length ? "<br>Entidades (NER): <b>" + hallazgos.join(" · ") + "</b>" : "") +
-      (trampa ? "<br><span class='bad'>Ojo: la frase lleva un «no» y el diccionario no lo entiende. Activa las negaciones.</span>" : ""));
+    var nT = modo === "palabras" ? ws.length : modo === "trozos" ? tl.length : ll.length;
+    var NOMB = { palabras: "palabras", trozos: "trozos de 3 letras", letras: "letras" };
+    var otros = ["palabras", "trozos", "letras"].filter(function (m) { return m !== modo; }).map(function (m) { return (m === "palabras" ? ws.length : m === "trozos" ? tl.length : ll.length) + " en " + NOMB[m]; });
+    out.set("Cortado en <b>" + NOMB[modo] + "</b>, el texto da <b>" + nT + " tokens</b> (serían " + otros.join(" y ") + ").<br>" +
+      "El diccionario encuentra <b>" + nPos + "</b> palabra" + (nPos === 1 ? "" : "s") + " positiva" + (nPos === 1 ? "" : "s") + " (+1 cada una) y <b>" + nNeg + "</b> negativa" + (nNeg === 1 ? "" : "s") + " (−1): puntuación <b>" + (score > 0 ? "+" : "") + String(score).replace("-", "−") + "</b> → sentimiento <b>" + verdict + "</b>." +
+      (hallazgos.length ? "<br>Entidades con nombre encontradas (NER): <b>" + hallazgos.join(" · ") + "</b>." : "") +
+      (modo !== "palabras" ? "<br>El sentimiento y las entidades se calculan siempre sobre palabras enteras: un trozo como «bue» no está en el diccionario." : "") +
+      (trampa ? "<br><span class='bad'>⚠ Ojo: la frase lleva un «no» y el diccionario no lo entiende: solo ve palabras sueltas. Activa las negaciones.</span>" : "") +
+      (negar && info.some(function (c) { return /negado/.test(c.sub); }) ? "<br><span class='good'>✓ Una palabra va detrás de un «no»: se le da la vuelta a su puntuación.</span>" : ""));
   }
   render();
 });

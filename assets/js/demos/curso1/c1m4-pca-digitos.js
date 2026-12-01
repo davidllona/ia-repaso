@@ -212,17 +212,17 @@ function recon(sample, kk) {
 }
 function kFor(p) { for (var t = 0; t < D; t++) if (cum[t] >= p) return t + 1; return D; }
 
-var iview = api.view(root, { aspect: 3.1, minH: 120, maxH: 260, label: "Dígito original, su reconstrucción con k componentes y la diferencia" });
-var sview = api.view(root, { aspect: 2.6, minH: 170, maxH: 320, label: "Varianza explicada por cada componente (barras) y acumulada (línea)" });
-var splot = api.plot(sview, { xr: [0, 70], yr: [0, 1], xticks: 7, yticks: 4, xlabel: "número de componentes", ylabel: "varianza explicada", pad: { l: 46, r: 12, t: 20, b: 38 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v * 100) + "%"; } });
 var ui = api.controls(root);
-ui.slider({ label: "Componentes que conservas (k)", min: 1, max: 64, step: 1, value: k, onInput: function (v) { k = v; update(); } });
+ui.slider({ label: "1 · Componentes que conservas (k)", min: 1, max: 64, step: 1, value: k, onInput: function (v) { k = v; update(); } });
 ui.button("Otro dígito", function () { pick(); update(); }, "primary");
 ui.button("k = 90 % de varianza", function () { setK(kFor(0.9)); });
 ui.button("k = 95 % de varianza", function () { setK(kFor(0.95)); });
 var kslider = ui.el.querySelector("input[type=range]"), kout = ui.el.querySelector("output");
 function setK(v) { k = v; kslider.value = v; kout.textContent = String(v); update(); }
 var out = api.readout(root);
+var iview = api.view(root, { aspect: 3.1, minH: 120, maxH: 260, label: "Dígito original, su reconstrucción con k componentes y la diferencia" });
+var sview = api.view(root, { aspect: 2.6, minH: 170, maxH: 320, label: "Varianza explicada por cada componente (barras) y acumulada (línea)" });
+var splot = api.plot(sview, { xr: [0, 70], yr: [0, 1], xticks: 7, yticks: 4, xlabel: "número de componentes →", ylabel: "variación conservada", pad: { l: 46, r: 12, t: 20, b: 38 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v * 100) + "%"; } });
 
 function drawImg(ctx, x0, y0, cell, vals, C, lo, hi, diff) {
   for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
@@ -253,15 +253,16 @@ function drawS(ctx, w, h, C) {
   D2.line(ctx, splot.x(k), splot.box.y, splot.x(k), splot.box.y + splot.box.h, C.ink, 1.5);
   D2.circle(ctx, splot.x(k), splot.y(cum[k - 1]), 6, C.terracota, C.ink, 2);
   ctx.restore();
-  D2.text(ctx, w < 520 ? "línea = acumulada · barras = cada componente" : "línea = varianza acumulada · barras = varianza de cada componente (dibujadas ×2)", splot.box.x, splot.box.y - 6, { size: 11, weight: 600, color: C.ink2 });
+  D2.text(ctx, w < 520 ? "línea = acumulado · barras = cada componente" : "línea = variación acumulada · barras = la de cada componente (dibujadas ×2)", splot.box.x, splot.box.y - 6, { size: 11, weight: 600, color: C.ink2 });
 }
 function update() {
   iview.redraw(); sview.redraw();
+  var c1 = function (v) { return v.toFixed(1).replace(".", ","); };
   var rec = recon(X[idx], k), mse = 0; for (var q = 0; q < D; q++) mse += (rec[q] - X[idx][q]) * (rec[q] - X[idx][q]); mse /= D;
-  out.set("Dígito mostrado: un <b>" + Y[idx] + "</b> (64 píxeles → <b>" + k + "</b> números, " + (100 * k / 64).toFixed(0) + " % del tamaño)<br>" +
-    "Varianza que conservan los " + k + " primeros componentes: <b>" + (100 * cum[k - 1]).toFixed(1) + " %</b> · primer componente: <b>" + (100 * ratio[0]).toFixed(1) + " %</b><br>" +
-    "Error cuadrático medio de este dígito: <b>" + mse.toFixed(2) + "</b> por píxel (escala de 0 a 16)<br>" +
-    "Para conservar el 90 % hacen falta <b>" + kFor(0.9) + "</b> componentes, para el 95 % <b>" + kFor(0.95) + "</b> (calculado con estos " + N + " dígitos).");
+  out.set("Este dígito es un <b>" + Y[idx] + "</b>. Lo guardas con <b>" + k + "</b> número" + (k === 1 ? "" : "s") + " en vez de 64 (el " + (100 * k / 64).toFixed(0) + " % del tamaño) y lo reconstruyes a partir de ellos.<br>" +
+    (k === 1 ? "Ese componente conserva" : "Esos " + k + " componentes conservan") + " el <b>" + c1(100 * cum[k - 1]) + " %</b> de la variación de los dígitos" + (k > 1 ? " (solo el primero, el " + c1(100 * ratio[0]) + " %)" : "") + ". La reconstrucción se equivoca de media en <b>" + Math.sqrt(mse).toFixed(1).replace(".", ",") + "</b> puntos por píxel (en una escala de 0 a 16).<br>" +
+    "Para conservar el 90 % hacen falta <b>" + kFor(0.9) + "</b> componentes; para el 95 %, <b>" + kFor(0.95) + "</b>." +
+    (k <= 3 ? "<br><span class='bad'>⚠ Con tan pocos números la reconstrucción es una mancha: el dígito no se reconoce.</span>" : k >= 20 ? "<br><span class='good'>✓ Con " + k + " números ya casi no se distingue del original: el resto de píxeles aportaba poco.</span>" : ""));
 }
 iview.draw(drawI); sview.draw(drawS); update();
 

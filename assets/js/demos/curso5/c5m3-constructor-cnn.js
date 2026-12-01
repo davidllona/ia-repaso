@@ -91,15 +91,9 @@
     function shapeShort(st) { return st.dim === 4 ? st.C + "×" + st.H + "×" + st.W : String(st.F); }
     function clone(a) { return a.map(function (o) { return Object.assign({}, o); }); }
 
-    var view = api.view(root, { aspect: 1.9, minH: 190, maxH: 300, label: "Parámetros y multiplicaciones de cada capa de la red" });
-    /* En pantallas estrechas: sin columna «#», capa en forma compacta y forma sin la «N» (C×H×W), para que quepa a 375 px */
-    var narrow = !!(window.matchMedia && window.matchMedia("(max-width:520px)").matches);
-    var tb = api.table(root, narrow ? ["<span style='display:block;text-align:left'>capa</span>", "C×H×W", "param.", "mult."]
-                                    : ["#", "<span style='display:block;text-align:left'>capa</span>", "forma", "param.", "mult."]);
-    if (narrow) tb.el.querySelector("table").style.fontSize = ".66rem";
     var ui = api.controls(root), out = api.readout(root);
-    var selIn = ui.select({ label: "Miniatura de entrada (N, C, H, W)", value: S.inp, options: Object.keys(INPUTS).map(function (k) { return [k, INPUTS[k][3]]; }), onChange: function (v) { S.inp = v; update(); } });
-    var selT = ui.select({ label: "Capa a añadir", value: "conv", options: [["conv", "nn.Conv2d"], ["pool", "nn.MaxPool2d"], ["bn", "nn.BatchNorm (2d o 1d)"], ["relu", "nn.ReLU"], ["drop", "nn.Dropout"], ["gap", "nn.AdaptiveAvgPool2d(1)"], ["flat", "nn.Flatten"], ["lin", "nn.Linear"]] });
+    var selIn = ui.select({ label: "1 · Imagen de entrada (C×H×W)", value: S.inp, options: Object.keys(INPUTS).map(function (k) { return [k, INPUTS[k][3]]; }), onChange: function (v) { S.inp = v; update(); } });
+    var selT = ui.select({ label: "2 · Capa a añadir", value: "conv", options: [["conv", "nn.Conv2d"], ["pool", "nn.MaxPool2d"], ["bn", "nn.BatchNorm (2d o 1d)"], ["relu", "nn.ReLU"], ["drop", "nn.Dropout"], ["gap", "nn.AdaptiveAvgPool2d(1)"], ["flat", "nn.Flatten"], ["lin", "nn.Linear"]] });
     var selO = ui.select({ label: "Conv2d: out_channels", value: 16, options: [[4, "4"], [8, "8"], [16, "16"], [32, "32"], [64, "64"]] });
     var selK = ui.select({ label: "Conv2d / MaxPool2d: kernel", value: 3, options: [[1, "1"], [2, "2"], [3, "3"], [5, "5"], [7, "7"]] });
     var selS = ui.select({ label: "Conv2d: stride", value: 1, options: [[1, "1"], [2, "2"]] });
@@ -120,15 +114,21 @@
     ui.button("CNN dígitos 8×8", function () { load("dig"); });
     ui.button("Red de papel: póster 100×100×3", function () { load("papel"); });
     ui.button("Laboratorio + BatchNorm", function () { load("bn"); });
+    var view = api.view(root, { aspect: 1.9, minH: 190, maxH: 300, label: "Parámetros y multiplicaciones de cada capa de la red" });
+    /* En pantallas estrechas: sin columna «#», capa en forma compacta y forma sin la «N» (C×H×W), para que quepa a 375 px */
+    var narrow = !!(window.matchMedia && window.matchMedia("(max-width:520px)").matches);
+    var tb = api.table(root, narrow ? ["<span style='display:block;text-align:left'>capa</span>", "C×H×W", "parám.", "mult."]
+                                    : ["#", "<span style='display:block;text-align:left'>capa</span>", "forma que sale", "parámetros", "multiplicaciones"]);
+    if (narrow) tb.el.querySelector("table").style.fontSize = ".66rem";
     function load(k) { S.inp = PRESETS[k].inp; selIn.set(S.inp); S.layers = clone(PRESETS[k].layers); update(); }
 
     function draw(ctx, w, h, C) {
       var res = analyze(INPUTS[S.inp], S.layers), rows = res.rows, n = rows.length;
       if (!n) { D.text(ctx, "Añade capas o carga un ejemplo", w / 2, h / 2, { size: 13, align: "center", color: C.muted }); return; }
       var mp = 0, mm = 0; rows.forEach(function (r) { mp = Math.max(mp, r.params); mm = Math.max(mm, r.macs); });
-      var labW = Math.min(170, w * 0.5), top = 20, rh = Math.min(22, (h - top - 6) / n), bx = labW + 6, bw = w - bx - 8;
-      var fs = Math.min(11, rh * 0.55), maxCh = Math.max(8, Math.floor((labW - 6) / (fs * 0.62)));
-      D.text(ctx, w < 460 ? "azul: parámetros · naranja: multiplicaciones" : "azul: parámetros · naranja: multiplicaciones (cada barra respecto a su máximo)", 4, 11, { size: 10, color: C.muted });
+      var labW = Math.min(170, w * 0.5), top = 20, rh = Math.max(18, Math.min(22, (h - top - 6) / n)), bx = labW + 6, bw = w - bx - 8;
+      var fs = Math.max(11, Math.min(11.5, rh * 0.55)), maxCh = Math.max(8, Math.floor((labW - 6) / (fs * 0.62)));
+      D.text(ctx, w < 460 ? "azul: parámetros · naranja: multiplicaciones" : "azul: parámetros · naranja: multiplicaciones (cada barra respecto a su máximo)", 4, 12, { size: 11, color: C.muted });
       rows.forEach(function (r, i) {
         var y = top + i * rh, short = compact(r.code);
         if (short.length > maxCh) short = short.slice(0, maxCh - 1) + "…";
@@ -155,12 +155,13 @@
       trs.push(["", "<span style='display:block;text-align:left'><b>Total</b></span>", "", "<b>" + fmt(tp) + "</b>", "<b>" + fmt(tm) + "</b>"]);
       if (narrow) trs = trs.map(function (t) { return t.slice(1); });
       tb.set(trs);
-      var t = rows.length ? "Parámetros entrenables: <b>" + fmt(tp) + "</b> (" + fmt(tp * 4) + " bytes en float32) · multiplicaciones por imagen: <b>" + fmt(tm) + "</b>" : "Red vacía: añade una <code>nn.Conv2d</code> para empezar.";
-      if (errRow) t += "<br><span class='bad'>Capa " + errRow.i + ": " + errRow.msg + "</span>";
+      var t = rows.length ? "Tu red tiene <b>" + fmt(tp) + "</b> parámetros (números que aprende) y hace <b>" + fmt(tm) + "</b> multiplicaciones por imagen. Forma final: <b>" + shapeStr(res.end) + "</b>." : "Red vacía: elige una capa en «2 · Capa a añadir» y pulsa <b>Añadir capa</b>, o carga un ejemplo.";
+      if (errRow) t += "<br><span class='bad'>⚠ La capa " + errRow.i + " falla: " + errRow.msg + "</span>";
       else if (rows.length) {
-        var lin = rows.filter(function (r) { return /Linear/.test(r.code); }), big = 0, who = "";
-        rows.forEach(function (r) { if (r.params > big) { big = r.params; who = r.code; } });
-        if (tp && big / tp > 0.5) t += "<br>La capa que más pesa es <code>" + who + "</code>: <b>" + (100 * big / tp).toFixed(big / tp > 0.99 ? 1 : 0) + " %</b> de los parámetros.";
+        var big = 0, who = "", bigM = 0, whoM = "";
+        rows.forEach(function (r) { if (r.params > big) { big = r.params; who = r.code; } if (r.macs > bigM) { bigM = r.macs; whoM = r.code; } });
+        if (tp) t += "<br>Los <b>parámetros</b> se concentran en <code>" + who + "</code>: el <b>" + (100 * big / tp).toFixed(big / tp > 0.99 ? 1 : 0).replace(".", ",") + " %</b> del total.";
+        if (tm) t += "<br>Las <b>multiplicaciones</b>, en <code>" + whoM + "</code>: el <b>" + (100 * bigM / tm).toFixed(0) + " %</b>.";
       }
       out.set(t); view.redraw();
     }

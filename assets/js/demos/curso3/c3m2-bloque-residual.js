@@ -23,18 +23,24 @@ Lab.register("curso3/c3m2-bloque-residual", function (root, api) {
     return { g: g, out: x };
   }
 
-  var view = api.view(root, { aspect: 1.7, minH: 250, maxH: 380, label: "Gradiente (escala logarítmica) que llega a cada capa, red plana frente a red con atajos" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Profundidad L (nº de capas)", min: 2, max: MAXL, step: 1, value: st.L, onInput: function (v) { st.L = v; update(); } });
-  ui.slider({ label: "Escala de los pesos σ", min: 0.2, max: 1.4, step: 0.1, value: st.sigma, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { st.sigma = v; update(); } });
-  ui.button("Otros pesos al azar", function () { st.seed += 1; genW(); update(); });
-
-  var plot = api.plot(view, { xr: [1, 20], yr: [-30, 10], pad: { l: 52, r: 12, t: 22, b: 40 }, xticks: 5, yticks: 4, xlabel: "capa (1 = la más cercana a la entrada)", ylabel: "log₁₀ |gradiente|", yfmt: function (t) { return Math.round(t); }, xfmt: function (t) { return Math.round(t); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Profundidad (número de capas)", min: 2, max: MAXL, step: 1, value: st.L, onInput: function (v) { st.L = v; update(); } });
+  ui.slider({ label: "2 · Tamaño de los pesos (escala σ)", min: 0.2, max: 1.4, step: 0.1, value: st.sigma, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { st.sigma = v; update(); } });
+  ui.button("Otros pesos al azar", function () { st.seed += 1; genW(); update(); }, "primary");
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.7, minH: 260, maxH: 380, label: "Gradiente (escala logarítmica) que llega a cada capa, red plana frente a red con atajos" });
+  /* 10^k con superíndices */
+  function pot(t) {
+    var k = Math.round(t), SUP = { "-": "⁻", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+    if (k === 0) return "1"; if (k === 1) return "10";
+    return "10" + String(k).split("").map(function (c) { return SUP[c]; }).join("");
+  }
+  var plot = api.plot(view, { xr: [1, 20], yr: [-40, 10], pad: { l: 52, r: 12, t: 22, b: 40 }, xticks: 5, yticks: 5, xlabel: "capa (1 = la primera · a la derecha, la salida)", ylabel: "gradiente que llega", yfmt: pot, xfmt: function (t) { return Math.round(t); } });
 
   view.draw(function (ctx, w, h, C) {
     var D = api.d, P = run(false), R = run(true), l;
     plot.xr = [1, Math.max(st.L, 2)];
-    var mn = -30, mx = 10;
+    var mn = -40, mx = 10;
     plot.yr = [mn, mx];
     plot.axes(ctx);
     ctx.save(); plot.clip(ctx);
@@ -51,16 +57,21 @@ Lab.register("curso3/c3m2-bloque-residual", function (root, api) {
     D.text(ctx, "Red con atajos (ResNet)", plot.x(Math.max(st.L, 2)) - 6, plot.y(mx) + 14, { size: Math.max(11, 11), weight: 600, align: "right", color: C.olivaInk });
   });
 
-  function lg(v) { var a = Math.abs(v); return a > 0 ? Math.log10(a) : -Infinity; }
+  function sci(v) {
+    var a = Math.abs(v); if (a === 0) return "0";
+    if (a >= 0.01 && a < 1000) return a.toFixed(a < 1 ? 3 : 2).replace(".", ",");
+    var e = Math.floor(Math.log10(a)), m = a / Math.pow(10, e);
+    return m.toFixed(1).replace(".", ",") + "·" + pot(e);
+  }
   function update() {
     view.redraw();
-    var P = run(false), R = run(true), p1 = P.g[0], r1 = R.g[0];
-    var html = "Profundidad <b>" + st.L + "</b>, pesos de escala " + st.sigma.toFixed(1) + ".<br>" +
-      "Gradiente que llega a la capa 1 (plana): <b>" + p1.toExponential(1) + "</b> (log₁₀ = " + (isFinite(lg(p1)) ? lg(p1).toFixed(1) : "−∞") + ")<br>" +
-      "Gradiente que llega a la capa 1 (con atajos): <b>" + r1.toExponential(1) + "</b> (log₁₀ = " + (isFinite(lg(r1)) ? lg(r1).toFixed(1) : "−∞") + ")<br>";
-    if (Math.abs(p1) < 1e-6 && Math.abs(r1) > 1e-3) html += "<span class='good'>La red plana casi no recibe señal en las primeras capas; con atajos sigue llegando.</span>";
-    else if (Math.abs(r1) > 1e4) html += "<span class='bad'>Con pesos grandes, los atajos pueden hacer crecer el gradiente: por eso las ResNet reales usan BatchNorm y pesos pequeños.</span>";
-    else html += "A esta profundidad la diferencia aún es pequeña: sube L o baja σ.";
+    var P = run(false), R = run(true), p1 = Math.abs(P.g[0]), r1 = Math.abs(R.g[0]);
+    var html = "Con <b>" + st.L + "</b> capas, el aviso de error sale de la última con tamaño 1 y llega a la <b>capa 1</b> así:<br>" +
+      "· red plana: <b>" + sci(p1) + "</b><br>· red con atajos: <b>" + sci(r1) + "</b><br>";
+    if (p1 < 1e-6 && r1 > 1e-3 && r1 < 1e4) html += "<span class='good'>✓ La red plana casi no recibe señal en las primeras capas; con atajos sigue llegando.</span>";
+    else if (r1 >= 1e4) html += "<span class='bad'>⚠ Con pesos grandes, hasta con atajos el gradiente crece sin control: por eso las ResNet reales llevan BatchNorm y pesos pequeños.</span>";
+    else if (r1 <= 1e-3) html += "<span class='bad'>⚠ Con estos pesos, también con atajos el aviso llega muy débil.</span>";
+    else html += "Con tan pocas capas la diferencia aún es pequeña: sube la profundidad.";
     out.set(html);
   }
   update();

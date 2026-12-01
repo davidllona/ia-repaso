@@ -15,7 +15,7 @@ Lab.register("curso2/c2m3-pooling", function (root, api) {
     for (a = 0; a < f; a++) for (b = 0; b < f; b++) { var v = im[i * strideV() + a][j * strideV() + b]; vals.push(v); mx = Math.max(mx, v); sm += v; }
     return { max: mx, avg: sm / (f * f), vals: vals };
   }
-  function fmt(x) { return Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : (Math.round(x * 100) / 100).toString(); }
+  function fmt(x) { return Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : (Math.round(x * 100) / 100).toString().replace(".", ","); }
 
   var grid = api.el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,150px),1fr))", gap: "10px", alignItems: "start" } });
   root.appendChild(grid);
@@ -26,7 +26,7 @@ Lab.register("curso2/c2m3-pooling", function (root, api) {
   var ui = api.controls(root), out = api.readout(root);
   ui.select({ label: "Imagen", options: Object.keys(IMGS).map(function (k) { return [k, IMGS[k][0]]; }), value: preset, onChange: function (v) { load(v); fix(); update(); } });
   ui.segmented({ label: "Tamaño de la ventana (f)", options: [[2, "2×2"], [3, "3×3"]], value: f, onChange: function (v) { f = v; fix(); update(); } });
-  stSel = ui.segmented({ label: "Stride", options: [[0, "= f (sin solapar)"], [1, "1 (solapando)"]], value: 0, onChange: function (v) { st = v; fix(); update(); } });
+  stSel = ui.segmented({ label: "Stride (salto de la ventana)", options: [[0, "= f (sin solapar)"], [1, "1 (solapando)"]], value: 0, onChange: function (v) { st = v; fix(); update(); } });
   var sl = ui.slider({ label: "Posición de la ventana", min: 0, max: 3, step: 1, value: 0, fmt: function (v) { return (v + 1) + " de " + (outN() * outN() || 1); }, onInput: function (v) { pos = v; update(); } });
   ui.button("Desplazar la imagen 1 columna →", function () { shift = (shift + 1) % N; update(); }, "primary");
   ui.button("Quitar el desplazamiento", function () { shift = 0; update(); });
@@ -49,7 +49,7 @@ Lab.register("curso2/c2m3-pooling", function (root, api) {
   load("texto"); fix();
   vIn.draw(function (ctx, w, h, C) {
     var im = cur(), g = geom(vIn, N, 22), m = outN(), wi = m ? Math.floor(pos / m) : 0, wj = m ? pos % m : 0;
-    api.d.text(ctx, "Entrada " + N + "×" + N + " (toca para editar)", w / 2, 14, { size: 11, weight: 600, align: "center", color: C.ink2 });
+    api.d.text(ctx, "Entrada " + N + "×" + N + " (toca = +1)", w / 2, 14, { size: 11, weight: 600, align: "center", color: C.ink2 });
     drawGrid(ctx, g, N, function (i, j) { return im[i][j]; }, C);
     if (m) api.d.rect(ctx, g.x0 + wj * strideV() * g.sz, g.y0 + wi * strideV() * g.sz, f * g.sz, f * g.sz, null, C.terracota, 3.5);
   });
@@ -63,7 +63,7 @@ Lab.register("curso2/c2m3-pooling", function (root, api) {
       api.d.rect(ctx, g.x0 + (pos % m) * g.sz, g.y0 + Math.floor(pos / m) * g.sz, g.sz, g.sz, null, C.terracota, 3.5);
     });
   }
-  drawOut(vMax, "max", "Max pooling"); drawOut(vAvg, "avg", "Average pooling");
+  drawOut(vMax, "max", "Max pooling"); drawOut(vAvg, "avg", "Average (media)");
   vIn.pointer({ down: function (px, py) {
     var g = geom(vIn, N, 22), j = Math.floor((px - g.x0) / g.sz), i = Math.floor((py - g.y0) / g.sz);
     if (i >= 0 && i < N && j >= 0 && j < N) { var jb = ((j - shift) % N + N) % N; base[i][jb] = (base[i][jb] + 1) % 10; update(); }
@@ -82,10 +82,13 @@ Lab.register("curso2/c2m3-pooling", function (root, api) {
       if (Math.abs(p0.max - p1.max) > 1e-9) dMax++;
       if (Math.abs(p0.avg - p1.avg) > 1e-9) dAvg++;
     }
-    out.set("Ventana " + (wi + 1) + "," + (wj + 1) + ": valores [" + pl.vals.join(", ") + "] → max = <b>" + fmt(pl.max) + "</b> · media = (" + pl.vals.join(" + ") + ") / " + (f * f) + " = <b>" + fmt(pl.avg) + "</b><br>" +
-      "Tamaño: " + N + "×" + N + " → " + m + "×" + m + " · parámetros que se aprenden: <b>0</b>" +
-      (shift ? "<br>Desplazada " + shift + " col.: casillas distintas respecto a la imagen original → entrada <b>" + dIn + "</b> de " + (N * N) + " · max pooling <b>" + dMax + "</b> de " + (m * m) + " · average pooling <b>" + dAvg + "</b> de " + (m * m) : ""));
+    out.set("La ventana naranja (bloque de la fila " + (wi + 1) + ", columna " + (wj + 1) + ") contiene <b>" + pl.vals.join(", ") + "</b>. " +
+      "Max pooling se queda con el mayor: <b>" + fmt(pl.max) + "</b>. Average pooling hace la media: (" + pl.vals.join(" + ") + ") / " + (f * f) + " = <b>" + fmt(pl.avg) + "</b>." +
+      "<br>De " + N + "×" + N + " = " + (N * N) + " números pasas a " + m + "×" + m + " = <b>" + (m * m) + "</b>. El pooling no tiene pesos: <b>0 parámetros</b> que aprender." +
+      (shift ? "<br>Has movido la imagen <b>" + shift + "</b> columna" + (shift > 1 ? "s" : "") + ": cambian <b>" + dIn + "</b> de las " + (N * N) + " casillas de la entrada, pero solo <b>" + dMax + " de " + (m * m) + "</b> en el max pooling (y " + dAvg + " de " + (m * m) + " en el average). " +
+        (dMax > (m * m) / 2 ? "<span class='bad'>⚠ El objeto ya ha cambiado de bloque: el máximo también se mueve.</span>" : dMax < dAvg ? "<span class='good'>✓ El máximo es el que menos se inmuta.</span>" : "") : ""));
   }
+  root.insertBefore(out.el, root.firstChild); root.insertBefore(ui.el, out.el);
   update();
   return { destroy: function () { loop.stop(); } };
 });

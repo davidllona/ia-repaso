@@ -42,24 +42,25 @@ Lab.register("curso4/c4m3-lotes", function (root, api) {
 
   function mse(w, b) { var s = 0, i; for (i = 0; i < N; i++) { var e = w * X[i] + b - Y[i]; s += e * e; } return s / N; }
   var A = [[0, 0], [0, 0]];
-  var vS = api.view(root, { aspect: 9, minH: 52, maxH: 70, label: "Cómo reparte el DataLoader las 30 películas en lotes" });
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
+  var ui = api.controls(root);
+  var sBs = ui.slider({ label: "1 · Películas por lote (batch_size)", min: 1, max: 30, step: 1, value: bs, fmt: function (v) { return v; }, onInput: function (v) { bs = v; reset(); } });
+  var sLr = ui.slider({ label: "2 · Learning rate (tamaño del paso)", min: 0.005, max: 0.2, step: 0.005, value: lr, fmt: function (v) { return fc(v, 3); }, onInput: function (v) { lr = v; reset(); } });
+  ui.toggle({ label: "Barajar (shuffle)", value: true, onChange: function (on) { shuffle = on; reset(); } });
+  ui.toggle({ label: "Tirar el lote incompleto (drop_last)", value: false, onChange: function (on) { dropLast = on; reset(); } });
+  ui.button("Un lote", function () { stepBatch(); redraw(); }, "primary");
+  ui.button("Una época", function () { oneEpoch(); redraw(); });
+  ui.button("10 épocas", function () { for (var q = 0; q < 10; q++) oneEpoch(); redraw(); });
+  var out = api.readout(root);
+
+  var vS = api.view(root, { aspect: 8, minH: 58, maxH: 74, label: "Cómo reparte el DataLoader las 30 películas en lotes" });
   var row = api.el("div", { class: "lab-row" }); root.appendChild(row);
   var p1 = api.el("div", { style: { minWidth: 0 } }), p2 = api.el("div", { style: { minWidth: 0 } }); row.appendChild(p1); row.appendChild(p2);
   var vB = api.view(p1, { aspect: 1.1, minH: 250, label: "Camino de (w, b) sobre el mapa del coste" });
   var pB = api.plot(vB, { xr: [-6, 0], yr: [-3, 5], xticks: 3, yticks: 4, xlabel: "w", ylabel: "b", pad: { l: 40, r: 12, t: 12, b: 36 } });
   var heat = makeHeat(vB);
   var vC = api.view(p2, { aspect: 1.1, minH: 250, label: "MSE total al final de cada época, en escala logarítmica" });
-  var pC = api.plot(vC, { xr: [0, 20], yr: [-2, 2], xticks: 4, yticks: 4, xlabel: "época", yfmt: function (t) { return "1e" + t; }, pad: { l: 46, r: 12, t: 12, b: 36 } });
-  var ui = api.controls(root);
-  var sBs = ui.slider({ label: "batch_size", min: 1, max: 30, step: 1, value: bs, fmt: function (v) { return v; }, onInput: function (v) { bs = v; reset(); } });
-  var sLr = ui.slider({ label: "learning rate", min: 0.005, max: 0.2, step: 0.005, value: lr, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { lr = v; reset(); } });
-  ui.toggle({ label: "shuffle (barajar)", value: true, onChange: function (on) { shuffle = on; reset(); } });
-  ui.toggle({ label: "drop_last (tirar el lote incompleto)", value: false, onChange: function (on) { dropLast = on; reset(); } });
-  ui.button("Un lote", function () { stepBatch(); redraw(); }, "primary");
-  ui.button("Una época", function () { oneEpoch(); redraw(); });
-  ui.button("10 épocas", function () { for (var q = 0; q < 10; q++) oneEpoch(); redraw(); });
-  var out = api.readout(root);
-
+  var pC = api.plot(vC, { xr: [0, 20], yr: [-2, 2], xticks: 4, yticks: 4, xlabel: "época", ylabel: "error (MSE)", yfmt: function (t) { return t === 0 ? "1" : t > 0 ? "10" + "⁰¹²³⁴⁵⁶"[t] : "10⁻" + "⁰¹²³⁴⁵⁶"[-t]; }, pad: { l: 58, r: 12, t: 12, b: 36 } });
   function newPlan() {
     var idx = []; for (var q = 0; q < N; q++) idx.push(q);
     if (shuffle) rs.shuffle(idx);
@@ -83,15 +84,15 @@ Lab.register("curso4/c4m3-lotes", function (root, api) {
     for (bi = 0; bi < nb; bi++) {
       var bt = plan.batches[bi];
       for (k = 0; k < bt.length; k++) {
-        D.rect(ctx, x, 14, cw - 1, H - 28, pal[bi % 3], null);
-        if (cw >= 17) D.text(ctx, String(bt[k] + 1), x + (cw - 1) / 2, H / 2 + 4, { size: 10, color: C.paper, align: "center", weight: 600 });
+        D.rect(ctx, x, 18, cw - 1, H - 24, pal[bi % 3], null);
+        if (cw >= 17) D.text(ctx, String(bt[k] + 1), x + (cw - 1) / 2, H / 2 + 10, { size: 11, color: C.paper, align: "center", weight: 600 });
         x += cw;
       }
-      if (bi === ptr) D.rect(ctx, x - bt.length * cw - 2, 11, bt.length * cw + 3, H - 22, null, C.ink, 2);
+      if (bi === ptr) D.rect(ctx, x - bt.length * cw - 2, 15, bt.length * cw + 3, H - 18, null, C.ink, 2);
       x += gap;
     }
-    plan.dropped.forEach(function (q) { D.rect(ctx, x, 14, cw - 1, H - 28, null, C.muted, 1); if (cw >= 17) D.text(ctx, String(q + 1), x + (cw - 1) / 2, H / 2 + 4, { size: 10, color: C.muted, align: "center" }); x += cw; });
-    D.text(ctx, "próxima época: un color = un lote; el número es la película", pad, 10, { size: 10.5, color: C.ink2 });
+    plan.dropped.forEach(function (q) { D.rect(ctx, x, 18, cw - 1, H - 24, null, C.muted, 1); if (cw >= 17) D.text(ctx, String(q + 1), x + (cw - 1) / 2, H / 2 + 10, { size: 11, color: C.muted, align: "center" }); x += cw; });
+    D.text(ctx, W < 520 ? "Próxima época: cada color, un lote" : "Próxima época: cada color es un lote; el número, la película", pad, 11, { size: 11, color: C.ink2, weight: 600 });
   }
   function drawB(ctx, W, H, C) {
     var D = api.d, i, bx = pB.box;
@@ -102,7 +103,7 @@ Lab.register("curso4/c4m3-lotes", function (root, api) {
     if (path.length < 120) for (i = 0; i < path.length; i++) D.circle(ctx, pB.x(path[i][0]), pB.y(path[i][1]), 2.6, C.paper, C.cobaltoInk, 1.1);
     D.circle(ctx, pB.x(w), pB.y(b), 6.5, C.cobalto, C.paper, 2);
     ctx.restore();
-    D.text(ctx, "punto amarillo = mínimo", bx.x + 8, bx.y + 16, { size: 10.5, color: C.ink, weight: 600 });
+    D.text(ctx, "amarillo = fondo", bx.x + 8, bx.y + 16, { size: 11, color: C.ink, weight: 600 });
   }
   function drawC(ctx, W, H, C) {
     var D = api.d, mx = Math.max(20, Math.ceil((hist.length - 1) / 20) * 20);
@@ -115,9 +116,11 @@ Lab.register("curso4/c4m3-lotes", function (root, api) {
     vS.redraw(); vB.redraw(); vC.redraw();
     var nb = plan.batches.length, sizes = plan.batches.map(function (a) { return a.length; }), m = mse(w, b);
     var szTxt = sizes.length > 8 ? sizes.slice(0, 4).join(", ") + ", …, " + sizes[sizes.length - 1] : sizes.join(", ");
-    out.set("batch_size = <b>" + bs + "</b> → " + (dropLast ? "⌊30/" + bs + "⌋" : "⌈30/" + bs + "⌉") + " = <b>" + nb + "</b> actualizaciones por época (lotes de " + szTxt + ")" + (plan.dropped.length ? " · se tiran <b>" + plan.dropped.length + "</b> películas" : "") + "<br>" +
-      "época <b>" + epoch + "</b> · actualizaciones <b>" + updates + "</b> · películas leídas <b>" + (epoch * N + (ptr ? plan.batches.slice(0, ptr).reduce(function (s, a) { return s + a.length; }, 0) : 0)) + "</b><br>" +
-      "w = <b>" + (isFinite(w) ? w.toFixed(3) : "∞") + "</b> · b = <b>" + (isFinite(b) ? b.toFixed(3) : "∞") + "</b> · MSE total = <b>" + (m > 1e6 || !isFinite(m) ? "enorme (diverge)" : m.toFixed(3)) + "</b>" + (m > 1e4 || !isFinite(m) ? "<br><span class='bad'>lr demasiado grande para este tamaño de lote</span>" : ""));
+    var leidas = epoch * N + (ptr ? plan.batches.slice(0, ptr).reduce(function (s, a) { return s + a.length; }, 0) : 0);
+    var t = "Con lotes de <b>" + bs + "</b>, cada época " + (nb > 1 ? "son" : "es") + " <b>" + nb + "</b> paso" + (nb > 1 ? "s" : "") + " de corrección (lotes de " + szTxt + ")" + (plan.dropped.length ? " y se tiran <b>" + plan.dropped.length + "</b> películas" : "") + ".<br>" +
+      "Llevas <b>" + epoch + "</b> época" + (epoch !== 1 ? "s" : "") + " y <b>" + updates + "</b> pasos (" + leidas + " películas leídas). Ahora w = <b>" + (isFinite(w) ? fc(w, 3) : "∞") + "</b>, b = <b>" + (isFinite(b) ? fc(b, 3) : "∞") + "</b> y el error con las 30 películas es <b>" + (m > 1e6 || !isFinite(m) ? "enorme" : fc(m, 3)) + "</b>.";
+    if (m > 1e4 || !isFinite(m)) t += "<br><span class='bad'>⚠ Diverge: el lr es demasiado grande para lotes tan pequeños.</span>";
+    out.set(t);
   }
   reset();
   vS.draw(drawS); vB.draw(drawB); vC.draw(drawC); redraw();

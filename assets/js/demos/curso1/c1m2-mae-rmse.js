@@ -3,13 +3,13 @@
    y el RMSE sube, porque el cuadrado agranda el fallo gordo. */
 Lab.register("curso1/c1m2-mae-rmse", function (root, api) {
   var A = [5, 5, 5, 5, 5], B = [1, 1, 1, 1, 21], t = 0;
-  var view = api.view(root, { aspect: 1.5, minH: 270, maxH: 380, label: "Cinco barras con el error de cada película y dos medidores: MAE y RMSE" });
   var ui = api.controls(root), out = api.readout(root);
-  var s = ui.slider({ label: "Cómo se reparte el error", min: 0, max: 1, step: 0.01, value: 0,
+  var s = ui.slider({ label: "Cómo se reparten los 25 de error entre las 5 películas", min: 0, max: 1, step: 0.01, value: 0,
     fmt: function (v) { return v < 0.02 ? "repartido" : v > 0.98 ? "en una sola" : Math.round(v * 100) + " %"; },
     onInput: function (v) { t = v; update(); } });
   ui.button("Todos fallan 5", function () { anim(0); });
   ui.button("Uno falla 21", function () { anim(1); }, "primary");
+  var view = api.view(root, { aspect: 1.5, minH: 270, maxH: 380, label: "Cinco barras con el error de cada película y dos medidores: MAE y RMSE" });
 
   var loop = null;
   function anim(to) {
@@ -53,10 +53,10 @@ Lab.register("curso1/c1m2-mae-rmse", function (root, api) {
   function update() {
     view.redraw();
     var st = stats(), f = function (v) { return v.toFixed(2).replace(".", ","); };
-    out.set("Errores: <b>" + st.e.map(function (v) { return v.toFixed(1).replace(".", ","); }).join(" · ") + "</b> (suman 25)<br>" +
-      "MAE = 25 / 5 = <b>" + f(st.mae) + "</b> · MSE = <b>" + f(st.mse) + "</b> · RMSE = √MSE = <b>" + f(st.rmse) + "</b><br>" +
-      (t < 0.02 ? "Todos fallan igual: <span class='good'>MAE y RMSE coinciden</span>." :
-       "El MAE no se ha movido. El RMSE ha subido <b>" + f(st.rmse - st.mae) + "</b>: <span class='bad'>delata el fallo gordo</span>."));
+    out.set("Los errores de las 5 películas (miles de horas) son <b>" + st.e.map(function (v) { return v.toFixed(1).replace(".", ","); }).join(" · ") + "</b>: siempre suman 25.<br>" +
+      "<b>MAE</b> (la media de los errores) = 25 / 5 = <b>" + f(st.mae) + "</b>. <b>RMSE</b> (raíz de la media de los errores al cuadrado) = √" + f(st.mse) + " = <b>" + f(st.rmse) + "</b>.<br>" +
+      (t < 0.02 ? "<span class='good'>✓ Todos fallan lo mismo: MAE y RMSE coinciden.</span>" :
+       "<span class='bad'>⚠ El MAE sigue en 5, pero el RMSE ha subido " + f(st.rmse - st.mae) + ": el cuadrado agranda el fallo gordo y lo delata.</span>"));
   }
   view.draw(draw); update();
   return { destroy: function () { if (loop) loop.stop(); } };

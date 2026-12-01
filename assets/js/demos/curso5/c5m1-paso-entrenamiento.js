@@ -22,11 +22,9 @@ Lab.register("curso5/c5m1-paso-entrenamiento", function (root, api) {
   }
   function stat() { var c = calc(); return { p: c.p, L: c.L }; }
 
-  var view = api.view(root, { aspect: 2.6, minH: 150, maxH: 230, label: "Probabilidad de que el usuario termine la serie y pérdida en cada paso" });
-  var plot = api.plot(view, { xr: [0, 20], yr: [0, 1.2], xticks: 4, yticks: 4, xlabel: "pasos de descenso del gradiente", pad: { l: 40, r: 10, t: 18, b: 34 }, xfmt: function (v) { return Math.round(v); } });
-  var ui = api.controls(root), tb = api.table(root, ["cantidad", "valor"]), out = api.readout(root);
-  ui.slider({ label: "learning rate (η)", min: 0.1, max: 4, step: 0.1, value: S.lr, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.lr = v; update(); } });
-  ui.segmented({ label: "Etiqueta real y", value: 1, options: [[1, "y = 1 (la terminó)"], [0, "y = 0 (la abandonó)"]], onChange: function (v) { S.y = v; reset(); update(); } });
+  var ui = api.controls(root), out = api.readout(root);
+  ui.slider({ label: "Learning rate (η)", min: 0.1, max: 4, step: 0.1, value: S.lr, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.lr = v; update(); } });
+  ui.segmented({ label: "Etiqueta real (y)", value: 1, options: [[1, "y = 1 (la terminó)"], [0, "y = 0 (la abandonó)"]], onChange: function (v) { S.y = v; reset(); update(); } });
   function stepOnce() {
     var c = calc(), j, i;
     for (j = 0; j < 2; j++) { for (i = 0; i < 2; i++) S.W1[j][i] -= S.lr * c.dW1[j][i]; S.b1[j] -= S.lr * c.dz1[j]; S.W2[j] -= S.lr * c.dW2[j]; }
@@ -36,6 +34,9 @@ Lab.register("curso5/c5m1-paso-entrenamiento", function (root, api) {
   ui.button("Dar 5 pasos", function () { for (var i = 0; i < 5; i++) stepOnce(); update(); });
   ui.button("Reiniciar pesos", function () { reset(); update(); }, "warm");
 
+  var view = api.view(root, { aspect: 2.6, minH: 150, maxH: 230, label: "Probabilidad de que el usuario termine la serie y pérdida en cada paso" });
+  var plot = api.plot(view, { xr: [0, 20], yr: [0, 1.2], xticks: 4, yticks: 4, xlabel: "pasos de descenso del gradiente", pad: { l: 40, r: 10, t: 18, b: 34 }, xfmt: function (v) { return Math.round(v); } });
+  var tb = api.table(root, ["paso del cálculo", "valor"]);
   function v2(a) { return "[" + a.map(n4).join(", ") + "]"; }
   function m2(m) { return m.map(v2).join("<br>"); }
   view.draw(function (ctx, w, h, C) {
@@ -45,9 +46,9 @@ Lab.register("curso5/c5m1-paso-entrenamiento", function (root, api) {
     D.path(ctx, H.map(function (q, i) { return [plot.x(i), plot.y(Math.min(q.L, 1.2))]; }), C.terracota, 2.4);
     D.path(ctx, H.map(function (q, i) { return [plot.x(i), plot.y(q.p)]; }), C.cobalto, 2.4);
     ctx.restore();
-    D.line(ctx, plot.box.x, 10, plot.box.x + 20, 10, C.cobalto, 2.4); D.text(ctx, S.y ? "p (prob. de que termine)" : "p (prob. de terminarla; objetivo 0)", plot.box.x + 25, 14, { size: 10.5, color: C.cobaltoInk, weight: 600 });
+    D.line(ctx, plot.box.x, 10, plot.box.x + 20, 10, C.cobalto, 2.4); D.text(ctx, w < 400 ? "p (termina)" : (S.y ? "p (prob. de que termine)" : "p (prob. de terminarla; objetivo 0)"), plot.box.x + 25, 14, { size: 11, color: C.cobaltoInk, weight: 600 });
     var lx = plot.box.x + plot.box.w * 0.7;
-    D.line(ctx, lx, 10, lx + 20, 10, C.terracota, 2.4); D.text(ctx, "pérdida", lx + 25, 14, { size: 10.5, color: C.terracotaInk, weight: 600 });
+    D.line(ctx, lx, 10, lx + 20, 10, C.terracota, 2.4); D.text(ctx, "pérdida", lx + 25, 14, { size: 11, color: C.terracotaInk, weight: 600 });
   });
   function update() {
     var c = calc();
@@ -68,9 +69,14 @@ Lab.register("curso5/c5m1-paso-entrenamiento", function (root, api) {
     // en pantallas estrechas, solo el nombre (la fórmula está en la lección)
     if ((root.clientWidth || 600) < 480) filas.forEach(function (f) { f[0] = f[0].replace(/ = .*$/, "").replace(" actual", ""); });
     tb.set(filas);
-    out.set("Pasos dados: <b>" + (S.hist.length - 1) + "</b> · p = <b>" + n4(c.p) + "</b> · pérdida = <b>" + n4(c.L) + "</b><br>Cada paso hace W ← W − η·dW con η = <b>" + S.lr.toFixed(1) + "</b>." +
-      (S.hist.length === 1 && S.y === 1 && S.lr === 1 ? "<br>Primer paso con η = 1: p debería pasar de 0.4125 a <b>0.7249</b> (el paso 6 del laboratorio da el mismo número)." : "") +
-      (S.lr >= 3.5 ? "<br><span class='bad'>η muy grande: los pasos se pasan de largo y la pérdida puede subir.</span>" : ""));
+    var n = S.hist.length - 1, pc = function (v) { return v.toFixed(4).replace(".", ","); }, prev = n ? S.hist[n - 1] : null;
+    var txt = (n ? "Has dado <b>" + n + "</b> paso" + (n > 1 ? "s" : "") + ". " : "Todavía no has dado ningún paso. ") +
+      "El usuario " + (S.y ? "<b>sí terminó</b> la serie (y = 1)" : "<b>la abandonó</b> (y = 0)") + " y la red le da p = <b>" + pc(c.p) + "</b>, así que la pérdida es <b>" + pc(c.L) + "</b>.";
+    if (prev) txt += " El último paso movió p de " + pc(prev.p) + " a " + pc(c.p) + ".";
+    txt += "<br>El error p − y = <b>" + n4(c.dz2).replace(".", ",") + "</b> multiplica todos los gradientes de la tabla: cuanto más cerca está p de " + S.y + ", más pequeño es y más cortos son los pasos (W ← W − η·dW, con η = " + S.lr.toFixed(1).replace(".", ",") + ").";
+    if (n === 0 && S.y === 1 && S.lr === 1) txt += "<br>Pulsa <b>Dar un paso</b>: p debería pasar de 0,4125 a <b>0,7249</b>, el mismo número que el paso 6 del laboratorio.";
+    if (S.lr >= 3.5) txt += "<br><span class='bad'>⚠ η muy grande: los pasos son bruscos y pueden pasarse de largo.</span>";
+    out.set(txt);
     view.redraw();
   }
   reset(); update();

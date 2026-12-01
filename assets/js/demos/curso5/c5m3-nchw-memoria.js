@@ -35,12 +35,12 @@
     var S = { mode: "nchw", C: 3, H: 2, W: 3, sel: { c: 1, h: 0, w: 2 } };
     var CHN = [["cobalto", "cobaltoWash", "cobaltoInk"], ["terracota", "terracotaWash", "terracotaInk"], ["oliva", "olivaWash", "olivaInk"], ["marker", "markerWash", "ink"]];
 
-    var view = api.view(root, { aspect: 1.9, minH: 300, maxH: 360, drag: false, label: "Un póster en miniatura con C canales de H por W píxeles, y la tira de memoria donde se guardan sus números" });
     var ui = api.controls(root), out = api.readout(root);
-    ui.segmented({ label: "Formato", value: S.mode, options: [["nchw", "NCHW"], ["nhwc", "NHWC"], ["cl", "NCHW + channels_last"]], onChange: function (v) { S.mode = v; update(); } });
-    ui.slider({ label: "Canales C", min: 1, max: 4, step: 1, value: S.C, onInput: function (v) { S.C = v; fix(); update(); } });
-    ui.slider({ label: "Alto H", min: 1, max: 4, step: 1, value: S.H, onInput: function (v) { S.H = v; fix(); update(); } });
-    ui.slider({ label: "Ancho W", min: 1, max: 4, step: 1, value: S.W, onInput: function (v) { S.W = v; fix(); update(); } });
+    ui.segmented({ label: "1 · Orden de los números en memoria", value: S.mode, options: [["nchw", "NCHW"], ["nhwc", "NHWC"], ["cl", "NCHW + channels_last"]], onChange: function (v) { S.mode = v; update(); } });
+    ui.slider({ label: "Canales (C)", min: 1, max: 4, step: 1, value: S.C, onInput: function (v) { S.C = v; fix(); update(); } });
+    ui.slider({ label: "Alto (H)", min: 1, max: 4, step: 1, value: S.H, onInput: function (v) { S.H = v; fix(); update(); } });
+    ui.slider({ label: "Ancho (W)", min: 1, max: 4, step: 1, value: S.W, onInput: function (v) { S.W = v; fix(); update(); } });
+    var view = api.view(root, { aspect: 1.9, minH: 300, maxH: 360, drag: false, label: "Un póster en miniatura con C canales de H por W píxeles, y la tira de memoria donde se guardan sus números" });
 
     function fix() {
       S.sel.c = Math.min(S.sel.c, S.C - 1); S.sel.h = Math.min(S.sel.h, S.H - 1); S.sel.w = Math.min(S.sel.w, S.W - 1);
@@ -71,17 +71,17 @@
     function tinta(c) { return S.C === 3 ? " · " + ["rojo", "verde", "azul"][c] : S.C === 1 ? " · gris" : ""; }
     function draw(ctx, w, h, C) {
       var P = planes(w, h), G = memGeom(w, P.bottom + 34), a, c, hh, ww;
-      D.text(ctx, (w > 520 ? "Póster en miniatura " + MODES[S.mode].logical + ", N = 1: cada casilla muestra su posición en memoria" : "Cada casilla = su posición en memoria"), w / 2, 14, { size: 10.5, align: "center", color: C.ink2, weight: 600 });
+      D.text(ctx, (w > 520 ? "Póster " + MODES[S.mode].logical + ": el número de cada casilla es su sitio en memoria (toca una)" : "Número = su sitio en memoria (toca una)"), w / 2, 14, { size: 11, align: "center", color: C.ink2, weight: 600 });
       P.list.forEach(function (pl) {
         var col = CHN[pl.c];
-        D.text(ctx, "canal " + pl.c + (pl.cell * S.W >= 66 ? tinta(pl.c) : ""), pl.x + (pl.cell * S.W) / 2, pl.y - 3, { size: 10.5, align: "center", color: C[col[2]], weight: 600 });
+        D.text(ctx, "canal " + pl.c, pl.x + (pl.cell * S.W) / 2, pl.y - 3, { size: 11, align: "center", color: C[col[2]], weight: 600 });
         for (hh = 0; hh < S.H; hh++) for (ww = 0; ww < S.W; ww++) {
           var isSel = S.sel.c === pl.c && S.sel.h === hh && S.sel.w === ww, x = pl.x + ww * pl.cell, y = pl.y + hh * pl.cell;
           D.rect(ctx, x, y, pl.cell, pl.cell, C[col[1]], isSel ? C.ink : C[col[0]], isSel ? 3 : 1);
           D.text(ctx, String(addr(S.mode, S.C, S.H, S.W, pl.c, hh, ww)), x + pl.cell / 2, y + pl.cell / 2 + 4, { size: Math.min(13, pl.cell * 0.42), align: "center", mono: true, color: C.ink, weight: isSel ? 700 : 400 });
         }
       });
-      D.text(ctx, "Memoria: una sola fila de " + G.T + " casillas (0 … " + (G.T - 1) + ")", w / 2, G.y0 - 8, { size: 10.5, align: "center", color: C.ink2, weight: 600 });
+      D.text(ctx, "La memoria: una sola fila de " + G.T + " casillas", w / 2, G.y0 - 8, { size: 11, align: "center", color: C.ink2, weight: 600 });
       for (a = 0; a < G.T; a++) {
         var inv = inverse(S.mode, S.C, S.H, S.W, a), col2 = CHN[inv.c];
         var r = Math.floor(a / G.per), k = a % G.per, x2 = G.x0 + k * G.cell, y2 = G.y0 + r * (G.cell + 6);
@@ -91,7 +91,7 @@
       }
       /* la tira acaba donde acaban las filas */
       var yEnd = G.y0 + G.rows * (G.cell + 6) + 8;
-      D.text(ctx, "color = canal al que pertenece el número", w / 2, Math.min(h - 6, yEnd + 6), { size: 10.5, align: "center", color: C.muted });
+      D.text(ctx, "color = canal al que pertenece el número", w / 2, Math.min(h - 6, yEnd + 6), { size: 11, align: "center", color: C.muted });
     }
     view.draw(draw);
     view.pointer({
@@ -114,12 +114,12 @@
       var formula;
       if (S.mode === "nchw") formula = "c·H·W + h·W + w = " + s.c + "·" + H + "·" + W + " + " + s.h + "·" + W + " + " + s.w + " = <b>" + a + "</b>";
       else formula = "(h·W + w)·C + c = (" + s.h + "·" + W + " + " + s.w + ")·" + C + " + " + s.c + " = <b>" + a + "</b>";
-      var t = "Forma <b>" + shapeTxt + "</b> · strides <b>(" + st.join(", ") + ")</b> · <code>is_contiguous()</code> = <b>" + (contiguo(S.mode, C, H, W) ? "True" : "False") + "</b>" +
-        "<br>Elemento (canal " + s.c + ", fila " + s.h + ", columna " + s.w + ") → posición " + formula + " de " + (C * H * W) + ".";
-      if (S.mode === "nchw") t += "<br>Los " + (H * W) + " números de un canal están <b>seguidos</b>; para pasar al canal siguiente hay que saltar " + (H * W) + " casillas.";
-      else if (S.mode === "nhwc") t += "<br>Los " + C + " canales de un mismo píxel están <b>seguidos</b>; para pasar al canal siguiente solo hay que saltar 1 casilla.";
-      else if (contiguo(S.mode, C, H, W)) t += "<br>Con C = 1 (o con mapas de 1×1) la memoria NCHW y la channels_last son idénticas: no hay nada que reordenar.";
-      else t += "<br>El tensor <i>se comporta</i> como NCHW (las capas de PyTorch lo aceptan), pero su memoria es la de NHWC: <span class='bad'><code>x.view(1, -1)</code> falla</span>; <code>x.contiguous()</code> o <code>x.reshape(1, -1)</code> hacen una copia.";
+      var t = "La casilla con borde grueso es el número del <b>canal " + s.c + ", fila " + s.h + ", columna " + s.w + "</b>. En memoria vive en la casilla <b>" + a + "</b> de " + (C * H * W) + " (cuenta: " + formula.replace(/<\/?b>/g, "") + ").";
+      if (S.mode === "nchw") t += "<br><b>NCHW</b> guarda primero el canal 0 entero, luego el canal 1… Los " + (H * W) + " números de un canal están <b>seguidos</b>; para ir al mismo píxel del canal siguiente hay que saltar <b>" + (H * W) + "</b> casillas.";
+      else if (S.mode === "nhwc") t += "<br><b>NHWC</b> guarda píxel a píxel, con sus " + C + " canales juntos. Para ir al canal siguiente del mismo píxel basta con saltar <b>1</b> casilla; los números de un mismo canal quedan separados por " + C + ".";
+      else if (contiguo(S.mode, C, H, W)) t += "<br>Con un solo canal no hay nada que reordenar: este caso es idéntico a NCHW.";
+      else t += "<br>Esto es lo que da <code>.permute(0, 3, 1, 2)</code>: la forma dice (N, C, H, W), pero la memoria <b>sigue en orden NHWC</b>. Las capas lo aceptan, pero <span class='bad'>⚠ <code>x.view(1, -1)</code> falla</span>: hay que hacer <code>x.contiguous()</code> o <code>x.reshape(1, -1)</code>, que copian.";
+      t += "<br>Forma <b>" + shapeTxt + "</b> · strides (casillas que saltas al avanzar 1 en cada eje) <b>(" + st.join(", ") + ")</b> · <code>is_contiguous()</code> = <b>" + (contiguo(S.mode, C, H, W) ? "True" : "False") + "</b>";
       out.set(t); view.redraw();
     }
     fix(); update();

@@ -113,20 +113,12 @@ Lab.register("curso5/c5m1-capa-oculta-vivo", function (root, api) {
     var a = net.lossAcc(Xtr, Ytr); S.hist = [[0, a.loss]]; update();
   }
 
-  var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
-  row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
-  var view = api.view(colA, { aspect: 1.0, minH: 250, maxH: 420, label: "Mapa de gustos de los usuarios con la probabilidad de que terminen la serie y las rectas de las neuronas ocultas" });
-  var plot = api.plot(view, { xr: [-HM, HM], yr: [-HM, HM], xticks: 4, yticks: 4, xlabel: "x₁ · gusto por la acción", ylabel: "x₂ · comedia", pad: { l: 40, r: 14, t: 8, b: 38 }, xfmt: function (v) { return +v.toFixed(1); }, yfmt: function (v) { return +v.toFixed(1); } });
-  var viewT = api.view(colB, { aspect: 1.45, minH: 170, maxH: 280, label: "Miniaturas de lo que calcula cada neurona oculta" });
-  var viewL = api.view(colB, { aspect: 2.4, minH: 120, maxH: 190, label: "Curva de pérdida durante el entrenamiento" });
-  var plotL = api.plot(viewL, { xr: [0, 100], yr: [0, 1], xticks: 4, yticks: 2, xlabel: "pasos", pad: { l: 40, r: 24, t: 20, b: 34 }, xfmt: function (v) { return Math.round(v); } });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
 
   ui.select({ label: "Datos", value: S.data, options: Object.keys(DATASETS).map(function (k) { return [k, DATASETS[k]]; }), onChange: function (v) { S.data = v; genData(); build(); } });
-  ui.slider({ label: "H: neuronas ocultas", min: 1, max: 12, step: 1, value: S.H, fmt: function (v) { return v; }, onInput: function (v) { S.H = v; build(); } });
-  ui.select({ label: "Activación oculta", value: S.act, options: Object.keys(ACTS).map(function (k) { return [k, ACTS[k].n]; }), onChange: function (v) { S.act = v; build(); } });
-  ui.slider({ label: "Learning rate (Adam)", min: -3, max: -0.5, step: 0.1, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toPrecision(2); }, onInput: function (v) { S.lrExp = v; update(); } });
+  ui.slider({ label: "Neuronas ocultas (H)", min: 1, max: 12, step: 1, value: S.H, fmt: function (v) { return v; }, onInput: function (v) { S.H = v; build(); } });
+  ui.select({ label: "Activación de la capa oculta", value: S.act, options: Object.keys(ACTS).map(function (k) { return [k, ACTS[k].n]; }), onChange: function (v) { S.act = v; build(); } });
+  ui.slider({ label: "Learning rate (con Adam)", min: -3, max: -0.5, step: 0.1, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toPrecision(2); }, onInput: function (v) { S.lrExp = v; update(); } });
   ui.toggle({ label: "Pesos iniciales idénticos (simetría)", value: S.sym, onChange: function (v) { S.sym = v; build(); } });
   var btn = ui.button("▶ Entrenar", function () {
     if (S.run) { stop(); return; }
@@ -136,7 +128,13 @@ Lab.register("curso5/c5m1-capa-oculta-vivo", function (root, api) {
   ui.button("+100 pasos", function () { stop(); for (var i = 0; i < 100; i++) one(); update(); });
   ui.button("Reiniciar pesos", function () { S.seed++; build(); });
   ui.button("Otros datos", function () { S.dseed++; genData(); build(); });
-  api.legend(root, [[C0.cobalto, "termina la serie (clase 1)"], [C0.terracota, "la abandona (clase 0)"], [C0.muted, "cada punto es un usuario · lleno = entrenamiento · aro = test · rayas = z = 0 de cada neurona"]]);
+  var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
+  row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
+  var view = api.view(colA, { aspect: 1.0, minH: 250, maxH: 420, label: "Mapa de gustos de los usuarios con la probabilidad de que terminen la serie y las rectas de las neuronas ocultas" });
+  var plot = api.plot(view, { xr: [-HM, HM], yr: [-HM, HM], xticks: 4, yticks: 4, xlabel: "x₁ · gusto por la acción", ylabel: "x₂ · comedia", pad: { l: 40, r: 14, t: 8, b: 38 }, xfmt: function (v) { return +v.toFixed(1); }, yfmt: function (v) { return +v.toFixed(1); } });
+  var viewT = api.view(colB, { aspect: 1.45, minH: 170, maxH: 280, label: "Miniaturas de lo que calcula cada neurona oculta" });
+  var viewL = api.view(colB, { aspect: 2.4, minH: 120, maxH: 190, label: "Curva de pérdida durante el entrenamiento" });
+  var plotL = api.plot(viewL, { xr: [0, 100], yr: [0, 1], xticks: 4, yticks: 2, xlabel: "pasos", pad: { l: 40, r: 24, t: 20, b: 34 }, xfmt: function (v) { return Math.round(v); } });
 
   function one() {
     net.step(Xtr, Ytr, Math.pow(10, S.lrExp), "adam"); S.step++;
@@ -175,9 +173,9 @@ Lab.register("curso5/c5m1-capa-oculta-vivo", function (root, api) {
   viewT.draw(function (ctx, w, h, C) {
     if (!net) return;
     var n = net.H + 1, cols = Math.max(1, Math.min(n, Math.round(Math.sqrt(n * w / h * 1.1)))), rows = Math.ceil(n / cols);
-    var cw = w / cols, ch = h / rows, sz = Math.min(cw, ch) - 8, k;
+    var cw = w / cols, ch = h / rows, sz = Math.min(cw, ch - 6) - 8, k;
     for (k = 0; k < n; k++) {
-      var cx = (k % cols) * cw + (cw - sz) / 2, cy = Math.floor(k / cols) * ch + (ch - sz) / 2 + 4;
+      var cx = (k % cols) * cw + (cw - sz) / 2, cy = Math.floor(k / cols) * ch + (ch - sz) / 2 + 6;
       var isOut = k === net.H, vals = [], mn = Infinity, mx = -Infinity, i, j;
       for (j = 0; j < TG; j++) for (i = 0; i < TG; i++) {
         net.forward([-HM + 2 * HM * (i + 0.5) / TG, HM - 2 * HM * (j + 0.5) / TG]);
@@ -189,7 +187,7 @@ Lab.register("curso5/c5m1-capa-oculta-vivo", function (root, api) {
         return isOut ? vals[jj * TG + ii] : (vals[jj * TG + ii] - mn) / span;
       }, isOut ? rgb(C.terracota) : rgb(C.paper), isOut ? rgb(C.cobalto) : rgb(C.cobalto), 1);
       D.rect(ctx, cx, cy, sz, sz, null, C.ink, 1);
-      D.text(ctx, isOut ? "salida" : "h" + (k + 1), cx + sz / 2, cy - 1.5, { size: 9.5, align: "center", color: C.muted, weight: 600 });
+      D.text(ctx, isOut ? "salida" : "h" + (k + 1), cx + sz / 2, cy - 1.5, { size: 11, align: "center", color: C.ink2, weight: 600 });
     }
   });
   viewL.draw(function (ctx, w, h, C) {
@@ -214,13 +212,17 @@ Lab.register("curso5/c5m1-capa-oculta-vivo", function (root, api) {
   }
   function update() {
     var a = net.lossAcc(Xtr, Ytr), b = net.lossAcc(Xte, Yte), nd = distinct(), msg;
-    if (S.step === 0) msg = "Pulsa «Entrenar». Los pesos iniciales son aleatorios" + (S.sym ? " <b>pero idénticos en todas las neuronas</b>." : " (distintos en cada neurona).");
-    else if (nd < net.H && net.H > 1) msg = "<span class='bad'>Solo " + nd + " neurona" + (nd > 1 ? "s" : "") + " distinta" + (nd > 1 ? "s" : "") + " de " + net.H + ": las demás son copias exactas y no aportan nada.</span>";
-    else if (a.acc >= 0.97 && b.acc >= 0.9) msg = "<span class='good'>Resuelto: la red separa a quien termina la serie de quien la abandona y acierta también con usuarios nuevos (test).</span>";
-    else if (a.acc < 0.9) msg = "Todavía no la separa bien: más pasos, más neuronas u otra activación.";
-    else msg = "Casi resuelto.";
-    out.set("Paso <b>" + S.step + "</b> · parámetros: <b>" + net.nparams() + "</b> · pérdida = <b>" + a.loss.toFixed(3) + "</b><br>" +
-      "acierto train = <b>" + (a.acc * 100).toFixed(0) + " %</b> · test = <b>" + (b.acc * 100).toFixed(0) + " %</b> · neuronas ocultas distintas: <b>" + nd + " de " + net.H + "</b><br>" + msg);
+    var txt = S.step === 0 ? "Red sin entrenar, con " + net.H + " neurona" + (net.H > 1 ? "s" : "") + " oculta" + (net.H > 1 ? "s" : "") + " y pesos al azar" + (S.sym ? " <b>pero idénticos en todas las neuronas</b>" : " (distintos en cada neurona)") + ". Pulsa <b>▶ Entrenar</b>."
+      : "Paso <b>" + S.step + "</b>: pérdida <b>" + a.loss.toFixed(3).replace(".", ",") + "</b>. Acierta el <b>" + (a.acc * 100).toFixed(0) + " %</b> de los usuarios de entrenamiento y el <b>" + (b.acc * 100).toFixed(0) + " %</b> de los nuevos (test).";
+    txt += "<br>Neuronas ocultas <b>distintas</b> entre sí: <b>" + nd + " de " + net.H + "</b>. La red tiene " + net.nparams() + " números que aprender.";
+    if (S.step > 0) {
+      if (nd < net.H && net.H > 1) msg = "<span class='bad'>⚠ Solo " + nd + " neurona" + (nd > 1 ? "s" : "") + " distinta" + (nd > 1 ? "s" : "") + " de " + net.H + ": las demás son copias exactas (sus rectas coinciden) y no aportan nada.</span>";
+      else if (a.acc >= 0.97 && b.acc >= 0.9) msg = "<span class='good'>✓ Resuelto: separa a quien termina la serie de quien la abandona, también con usuarios nuevos.</span>";
+      else if (a.acc < 0.9) msg = "Todavía no los separa bien: deja más pasos, pon más neuronas o prueba otra activación.";
+      else msg = "Casi resuelto.";
+      txt += "<br>" + msg;
+    }
+    out.set(txt);
     view.redraw(); viewT.redraw(); viewL.redraw();
   }
   genData(); build();

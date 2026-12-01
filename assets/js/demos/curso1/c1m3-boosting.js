@@ -45,20 +45,20 @@ Lab.register("curso1/c1m3-boosting", function (root, api) {
     return tree(res, dep);
   }
 
-  var view = api.view(root, { aspect: 2.0, minH: 230, label: "Horas de series a la semana según la edad del usuario, y predicción del modelo de boosting tras las etapas elegidas" });
-  var plot = api.plot(view, { xr: [0, 10], yr: [-1, 8], xticks: 5, yticks: 3, xlabel: "edad del usuario (años)", ylabel: "horas de series / semana", pad: { l: 36, r: 10, t: 10, b: 38 }, xfmt: function (v) { return Math.round(10 + 6 * v); }, yfmt: function (v) { return Math.round(v); } });
-  var view2 = api.view(root, { aspect: 3.0, minH: 140, maxH: 200, label: "Residuos actuales y árbol que se añadirá a continuación" });
-  var plot2 = api.plot(view2, { xr: [0, 10], yr: [-4, 4], xticks: 5, yticks: 2, pad: { l: 36, r: 10, t: 8, b: 22 }, xfmt: function (v) { return Math.round(10 + 6 * v); }, yfmt: function (v) { return Math.round(v); } });
-  var view3 = api.view(root, { aspect: 3.4, minH: 120, maxH: 180, label: "Error cuadrático medio en train y en test según el número de árboles" });
-  var plot3 = api.plot(view3, { xr: [0, MAXM], yr: [0, 4], xticks: 8, yticks: 2, xlabel: "número de árboles añadidos", pad: { l: 36, r: 10, t: 8, b: 40 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return v.toFixed(1); } });
-  var ui = api.controls(root), out = api.readout(root), sM;
-  sM = ui.slider({ label: "Árboles añadidos (m)", min: 0, max: MAXM, step: 1, value: m, onInput: function (v) { m = v; update(); } });
-  ui.slider({ label: "Tasa de aprendizaje (η)", min: 0.05, max: 1, step: 0.05, value: eta, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { eta = v; fit(); update(); } });
-  ui.segmented({ label: "Árbol débil", options: [[1, "Stump (1 pregunta)"], [2, "Profundidad 2"]], value: dep, onChange: function (v) { dep = v; fit(); update(); } });
+  var ui = api.controls(root), sM;
   ui.button("+1 árbol", function () { stop(); m = Math.min(MAXM, m + 1); sM.set(m, true); update(); }, "primary");
   playBtn = ui.button("▶ Entrenar solo", function () { if (loop && loop.running) stop(); else start(); }, "warm");
+  sM = ui.slider({ label: "1 · Árboles sumados", min: 0, max: MAXM, step: 1, value: m, onInput: function (v) { m = v; update(); } });
+  ui.segmented({ label: "2 · Tamaño de cada árbol", options: [[1, "Stump (1 pregunta)"], [2, "Profundidad 2"]], value: dep, onChange: function (v) { dep = v; fit(); update(); } });
+  ui.slider({ label: "3 · Tasa de aprendizaje (η): qué parte de cada árbol se suma", min: 0.05, max: 1, step: 0.05, value: eta, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { eta = v; fit(); update(); } });
   ui.button("Generar otros datos", function () { stop(); seed += 3; gen(); update(); });
-  api.legend(root, [[api.colors().cobalto, "usuarios (datos)"], [api.colors().terracota, "modelo F"], [api.colors().muted, "curva real"], [api.colors().oliva, "residuos y árbol siguiente"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.0, minH: 230, label: "Horas de series a la semana según la edad del usuario, y predicción del modelo de boosting con los árboles elegidos" });
+  var plot = api.plot(view, { xr: [0, 10], yr: [-1, 8], xticks: 5, yticks: 3, xlabel: "edad del usuario (años) →", ylabel: "horas de series / semana", pad: { l: 36, r: 10, t: 10, b: 38 }, xfmt: function (v) { return Math.round(10 + 6 * v); }, yfmt: function (v) { return Math.round(v); } });
+  var view2 = api.view(root, { aspect: 3.0, minH: 150, maxH: 200, label: "Lo que le falta al modelo en cada usuario (residuos) y el árbol que se añadirá a continuación" });
+  var plot2 = api.plot(view2, { xr: [0, 10], yr: [-4, 4], xticks: 5, yticks: 2, pad: { l: 36, r: 10, t: 22, b: 22 }, xfmt: function (v) { return Math.round(10 + 6 * v); }, yfmt: function (v) { return Math.round(v); } });
+  var view3 = api.view(root, { aspect: 3.4, minH: 140, maxH: 180, label: "Error con los usuarios de entrenamiento y con usuarios nuevos según el número de árboles" });
+  var plot3 = api.plot(view3, { xr: [0, MAXM], yr: [0, 4], xticks: 8, yticks: 2, xlabel: "número de árboles sumados →", pad: { l: 36, r: 10, t: 22, b: 40 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return v.toFixed(1).replace(".", ","); } });
 
   function start() {
     if (api.reduceMotion) { m = Math.max(m, 30); sM.set(m, true); update(); return; }
@@ -87,22 +87,27 @@ Lab.register("curso1/c1m3-boosting", function (root, api) {
     for (i = 0; i <= 400; i++) { var x = 10 * i / 400; pts.push([plot2.x(x), plot2.y(ev(nt, x))]); }
     D.path(ctx, pts, C.ink, 2.4, [6, 3]);
     ctx.restore();
+    D.text(ctx, "● lo que le falta (residuos)", plot2.box.x, 14, { size: 11, weight: 700, color: C.olivaInk });
+    D.text(ctx, "- - próximo árbol", plot2.box.x + plot2.box.w, 14, { size: 11, weight: 700, color: C.ink, align: "right" });
   }
   function draw3(ctx, w, h, C) {
     plot3.yr = [0, Math.max(0.5, Math.ceil(Math.max(mseTr[0], mseTe[0]) * 1.05))]; plot3.axes(ctx);
-    D.path(ctx, mseTr.map(function (v, k) { return [plot3.x(k), plot3.y(v)]; }), C.cobalto, 2.4);
-    D.path(ctx, mseTe.map(function (v, k) { return [plot3.x(k), plot3.y(v)]; }), C.terracota, 2.4);
-    D.line(ctx, plot3.x(m), plot3.box.y, plot3.x(m), plot3.box.y + plot3.box.h, C.ink, 1.3, [4, 3]);
-    D.text(ctx, "train", plot3.box.x + plot3.box.w - 8, plot3.box.y + 14, { size: 11, color: C.cobaltoInk, weight: 600, align: "right" });
-    D.text(ctx, "test", plot3.box.x + plot3.box.w - 8, plot3.box.y + 28, { size: 11, color: C.terracotaInk, weight: 600, align: "right" });
+    D.path(ctx, mseTr.map(function (v, k) { return [plot3.x(k), plot3.y(v)]; }), C.ink, 2.4);
+    D.path(ctx, mseTe.map(function (v, k) { return [plot3.x(k), plot3.y(v)]; }), C.oliva, 2.4, [7, 4]);
+    D.line(ctx, plot3.x(m), plot3.box.y, plot3.x(m), plot3.box.y + plot3.box.h, C.muted, 1.3, [4, 3]);
+    D.text(ctx, "— error con los ya vistos", plot3.box.x, 14, { size: 11, color: C.ink, weight: 700 });
+    D.text(ctx, "- - con nuevos", plot3.box.x + plot3.box.w, 14, { size: 11, color: C.olivaInk, weight: 700, align: "right" });
   }
   function update() {
     view.redraw(); view2.redraw(); view3.redraw();
+    var c = function (v, k) { return v.toFixed(k).replace(".", ","); }, s2 = noise * noise;
     var bestK = 0; mseTe.forEach(function (v, k) { if (v < mseTe[bestK]) bestK = k; });
-    out.set("Árboles añadidos: <b>" + m + "</b> · F" + m + "(x) = F0 + " + eta.toFixed(2) + "·(h1 + … + h" + m + ") con F0 = media de y = <b>" + F0.toFixed(2) + "</b><br>" +
-      "Error cuadrático medio: train = <b>" + mseTr[m].toFixed(3) + "</b> · test = <b>" + mseTe[m].toFixed(3) + "</b> (sin árboles: " + mseTr[0].toFixed(2) + " / " + mseTe[0].toFixed(2) + ")<br>" +
-      "Mejor número de árboles para test con estos ajustes: <b>" + bestK + "</b> (" + mseTe[bestK].toFixed(3) + ")" +
-      (m > bestK + 8 && mseTe[m] > mseTe[bestK] * 1.08 ? "<br><span class='bad'>Sobreajuste: el error de train sigue bajando pero el de test ya sube.</span>" : ""));
+    var txt = (m === 0 ? "Sin árboles, el modelo predice para todos la media: <b>" + c(F0, 2) + "</b> horas (la línea naranja es plana)."
+      : "El modelo empieza en la media (" + c(F0, 2) + " h) y le suma <b>" + m + "</b> árbol" + (m > 1 ? "es" : "") + ", cada uno multiplicado por η = " + c(eta, 2) + ". Cada árbol se entrenó con <b>lo que le faltaba</b> al modelo de antes.") + "<br>" +
+      "Error con los 40 usuarios de entrenamiento: <b>" + c(mseTr[m], 3) + "</b> · con 200 usuarios nuevos: <b>" + c(mseTe[m], 3) + "</b> (sin árboles: " + c(mseTr[0], 2) + " y " + c(mseTe[0], 2) + "). Lo mejor con usuarios nuevos sale con <b>" + bestK + "</b> árboles.";
+    if (mseTr[m] < 0.5 * s2) txt += "<br><span class='bad'>⚠ El error con los ya vistos (" + c(mseTr[m], 3) + ") está por debajo del ruido propio de los datos (" + c(s2, 2) + "): los árboles ya están memorizando ruido. Con usuarios nuevos no mejora.</span>";
+    else if (m > 0 && mseTe[m] > 1.5 * mseTe[bestK]) txt += "<br>Aún le falta: sigue sumando árboles y mira cómo se encogen los residuos verdes.";
+    out.set(txt);
   }
   gen(); view.draw(draw); view2.draw(draw2); view3.draw(draw3); update();
   return { destroy: function () { if (loop) loop.stop(); } };

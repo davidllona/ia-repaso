@@ -10,10 +10,6 @@ Lab.register("curso1/c1m1-hiper-param", function (root, api) {
   for (i = 0; i < N - 1; i++) cands.push((pts[i].x + pts[i + 1].x) / 2);
 
   var maxQ = 1, model = null, sweep = null, stale = false;
-  var view = api.view(root, { aspect: 2.1, minH: 210, maxH: 300, label: "Veinte clientes colocados según sus días sin entrar. Al entrenar aparecen las líneas de corte (umbrales) que encuentra el modelo" });
-  var ui = api.controls(root);
-  var out = api.readout(root);
-  api.legend(root, [[api.colors().cobalto, "se quedó"], [api.colors().terracota, "canceló"]]);
 
   // dados unos umbrales, cada tramo predice su clase mayoritaria; devuelve fallos y clase por tramo
   function evalua(ths) {
@@ -34,10 +30,13 @@ Lab.register("curso1/c1m1-hiper-param", function (root, api) {
     return best;
   }
 
-  var sl = ui.slider({ label: "Hiperparámetro: máximo de preguntas (lo eliges tú)", min: 1, max: 3, step: 1, value: 1,
+  var ui = api.controls(root);
+  var sl = ui.slider({ label: "1 · Hiperparámetro: máximo de preguntas (lo eliges tú)", min: 1, max: 3, step: 1, value: 1,
     fmt: function (v) { return v + (v === 1 ? " pregunta" : " preguntas"); },
     onInput: function (v) { maxQ = v; if (model) stale = true; model = null; sweep = null; loop.stop(); btn.disabled = false; update(); } });
-  var btn = ui.button("Entrenar", function () { train(); }, "primary");
+  var btn = ui.button("2 · Entrenar", function () { train(); }, "primary");
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.1, minH: 210, maxH: 300, label: "Veinte clientes colocados según sus días sin entrar. Al entrenar aparecen las líneas de corte (umbrales) que encuentra el modelo" });
 
   var loop = api.loop(function () {
     sweep += 1.1; if (sweep >= 60) { sweep = null; btn.disabled = false; update(); return false; }
@@ -81,11 +80,12 @@ Lab.register("curso1/c1m1-hiper-param", function (root, api) {
   }
   function update() {
     view.redraw();
-    var tu = "Tú elegiste (hiperparámetro): <b>máximo " + maxQ + (maxQ === 1 ? " pregunta" : " preguntas") + "</b>";
-    if (!model) { out.set(tu + "<br>" + (stale ? "<span class='bad'>Has cambiado el hiperparámetro: los umbrales de antes ya no valen.</span> Pulsa «Entrenar»." : "El modelo aún no ha encontrado nada (parámetros): pulsa «Entrenar».")); return; }
+    var q = maxQ === 1 ? "1 pregunta" : maxQ + " preguntas";
+    var tu = "<b>Tú</b> has elegido el hiperparámetro: el modelo puede hacer como máximo <b>" + q + "</b> del tipo «¿lleva más de X días sin entrar?».<br>";
+    if (!model) { out.set(tu + (stale ? "<span class='bad'>⚠ Has cambiado el hiperparámetro: los umbrales de antes ya no valen. Pulsa «2 · Entrenar» otra vez.</span>" : "Los parámetros (los valores de X) aún no existen: los encontrará el modelo cuando pulses «2 · Entrenar».")); return; }
     var ths = model.ths.map(function (t) { return t.toFixed(1).replace(".", ","); });
-    out.set(tu + "<br>El modelo encontró (parámetros): <b>" + (ths.length === 1 ? "umbral " : "umbrales ") + ths.join(" · ") + "</b><br>Fallos: " +
-      (model.err ? "<span class='bad'>" + model.err + " de " + N + "</span> (círculos con aro)" : "<span class='good'>0 de " + N + "</span>"));
+    out.set(tu + "<b>El modelo</b> ha encontrado los parámetros al entrenar: " + (ths.length === 1 ? "el umbral <b>" + ths[0] + " días</b>" : "los umbrales <b>" + ths.join(" y ").replace(/ y (?=[^y]* y )/g, ", ") + " días</b>") + ".<br>" +
+      (model.err ? "<span class='bad'>⚠ Se equivoca con <b>" + model.err + " de " + N + "</b> clientes (los círculos con aro).</span>" : "<span class='good'>✓ Acierta con los <b>" + N + "</b> clientes: 0 fallos.</span>"));
   }
   view.draw(draw); update();
   return { destroy: function () { loop.stop(); } };

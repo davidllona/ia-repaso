@@ -26,25 +26,25 @@
   Lab.register("curso5/c5m3-conv-canales", function (root, api) {
     var D = api.d;
     var S = { o: 0, pos: 0, on1: true, bias: B0.slice() };
-    function fmt(x) { return Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : (Math.round(x * 10) / 10).toString(); }
+    function fmt(x) { return (Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : (Math.round(x * 10) / 10).toString()).replace(".", ",").replace("-", "−"); }
     function mask() { return [1, S.on1 ? 1 : 0]; }
     function posIJ() { return { i: Math.floor(S.pos / 2), j: S.pos % 2 }; }
 
+    var ui = api.controls(root), out = api.readout(root);
+    ui.segmented({ label: "1 · Qué filtro calculas", value: 0, options: [[0, "filtro 0"], [1, "filtro 1"]], onChange: function (v) { S.o = v; sb.set(S.bias[v], true); update(); } });
+    var sp = ui.slider({ label: "2 · Posición de la ventana", min: 0, max: 3, step: 1, value: 0, fmt: function (v) { return (v + 1) + " de 4"; }, onInput: function (v) { S.pos = v; update(); } });
+    var sb = ui.slider({ label: "Sesgo (bias) del filtro elegido", min: -3, max: 3, step: 0.5, value: S.bias[0], fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.bias[S.o] = v; update(); } });
+    ui.toggle({ label: "Canal de entrada 1 encendido", value: true, onChange: function (v) { S.on1 = v; update(); } });
+    ui.button("Siguiente posición ▶", function () { S.pos = (S.pos + 1) % 4; sp.set(S.pos, true); update(); }, "primary");
     var vA = api.view(root, { aspect: 2.2, minH: 152, maxH: 172, label: "Canal de entrada 0: imagen, kernel y productos" });
     var vB = api.view(root, { aspect: 2.2, minH: 152, maxH: 172, label: "Canal de entrada 1: imagen, kernel y productos" });
     var vO = api.view(root, { aspect: 2.2, minH: 152, maxH: 172, label: "Mapas de salida de los dos filtros (críticos)" });
-    var ui = api.controls(root), out = api.readout(root);
-    ui.segmented({ label: "Filtro de salida", value: 0, options: [[0, "filtro 0"], [1, "filtro 1"]], onChange: function (v) { S.o = v; sb.set(S.bias[v], true); update(); } });
-    var sp = ui.slider({ label: "Posición de la ventana", min: 0, max: 3, step: 1, value: 0, fmt: function (v) { return (v + 1) + " de 4"; }, onInput: function (v) { S.pos = v; update(); } });
-    var sb = ui.slider({ label: "Sesgo (bias) del filtro", min: -3, max: 3, step: 0.5, value: S.bias[0], fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.bias[S.o] = v; update(); } });
-    ui.toggle({ label: "Canal de entrada 1 (azul) activo", value: true, onChange: function (v) { S.on1 = v; update(); } });
-    ui.button("Siguiente posición ▶", function () { S.pos = (S.pos + 1) % 4; sp.set(S.pos, true); update(); }, "primary");
 
     function panel(c) {
       return function (ctx, w, h, C) {
         var p = posIJ(), g = 14, s = Math.max(16, Math.min(34, (w - 20 - 2 * g) / 7)), x0 = (w - (7 * s + 2 * g)) / 2, y0 = 30, a, b;
         var inactive = c === 1 && !S.on1, colr = c === 0 ? C.cobalto : C.terracota, wash = c === 0 ? C.cobaltoWash : C.terracotaWash, ink = c === 0 ? C.cobaltoInk : C.terracotaInk;
-        D.text(ctx, (w > 430 ? "canal " : "entrada ") + c + (inactive ? (w > 430 ? " · apagado" : " (off)") : (w > 430 ? (c === 0 ? " (rojo)" : " (azul)") : "")), x0, 14, { size: 11, weight: 600, color: inactive ? C.muted : ink });
+        D.text(ctx, "canal " + c + (inactive ? " · apagado" : ""), x0, 14, { size: 11, weight: 600, color: inactive ? C.muted : ink });
         D.text(ctx, "kernel K[" + S.o + "][" + c + "]", x0 + 3 * s + g, 14, { size: 11, weight: 600, color: C.ink2 });
         D.text(ctx, "productos", x0 + 5 * s + 2 * g, 14, { size: 11, weight: 600, color: C.ink2 });
         for (a = 0; a < 3; a++) for (b = 0; b < 3; b++) {
@@ -68,7 +68,7 @@
       var p = posIJ(), s = Math.max(18, Math.min(38, (w - 40) / 6)), gap = Math.max(24, (w - 4 * s) / 3), x0 = (w - (4 * s + gap)) / 2, y0 = 30, o, i, j, m = mask();
       for (o = 0; o < 2; o++) {
         var xo = x0 + o * (2 * s + gap);
-        D.text(ctx, "salida " + o + (o === S.o ? "  ◀ filtro elegido" : ""), xo, 14, { size: 11, weight: 600, color: o === S.o ? C.ink : C.muted });
+        D.text(ctx, "salida del filtro " + o + (o === S.o ? " ◀" : ""), xo, 14, { size: 11, weight: 600, color: o === S.o ? C.ink : C.muted });
         for (i = 0; i < 2; i++) for (j = 0; j < 2; j++) {
           var v = outAt(o, i, j, m, S.bias), cur = o === S.o && i === p.i && j === p.j;
           D.rect(ctx, xo + j * s, y0 + i * s, s, s, v > 0 ? C.cobaltoWash : v < 0 ? C.terracotaWash : C.paper, cur ? C.ink : C.line, cur ? 3 : 1);
@@ -81,9 +81,10 @@
     function update() {
       var p = posIJ(), m = mask(), s0 = partial(S.o, 0, p.i, p.j), s1 = partial(S.o, 1, p.i, p.j), tot = outAt(S.o, p.i, p.j, m, S.bias);
       vA.redraw(); vB.redraw(); vO.redraw();
-      out.set("Filtro <b>" + S.o + "</b>, ventana en fila <b>" + p.i + "</b>, columna <b>" + p.j + "</b><br>" +
-        "canal 0: Σ = <b>" + fmt(s0) + "</b> &nbsp;+&nbsp; canal 1: Σ = <b>" + (S.on1 ? fmt(s1) : "0 (apagado)") + "</b> &nbsp;+&nbsp; sesgo <b>" + fmt(S.bias[S.o]) + "</b> &nbsp;=&nbsp; <b>" + fmt(tot) + "</b>" +
-        "<br>Es <b>un solo número</b> por filtro y posición: los canales de entrada se suman. Parámetros de la capa: 2·2·2·2 pesos + 2 sesgos = <b>18</b>.");
+      var where = ["arriba a la izquierda", "arriba a la derecha", "abajo a la izquierda", "abajo a la derecha"][S.pos];
+      out.set("<b>Filtro " + S.o + "</b>, ventana en la posición " + (S.pos + 1) + " de 4 (" + where + ")." +
+        "<br>Aportación del canal 0 (Σ azul) <b>" + fmt(s0) + "</b> + aportación del canal 1 (Σ naranja) <b>" + (S.on1 ? fmt(s1) : "0, está apagado") + "</b> + sesgo <b>" + fmt(S.bias[S.o]) + "</b> = <b>" + fmt(tot) + "</b>, la casilla con borde grueso de la salida " + S.o + "." +
+        "<br>Los canales de entrada no dan salidas separadas: <b>se suman en un solo número</b>. La capa tiene 2 filtros × 2 canales × 4 pesos + 2 sesgos = <b>18</b> parámetros.");
     }
     update();
   });

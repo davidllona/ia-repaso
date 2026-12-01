@@ -3,14 +3,14 @@
    con lote = todas, batch. */
 Lab.register("curso1/c1m2-epocas", function (root, api) {
   var n = 60, lote = 8, orden = [], k = -1, t = 0, loop = null, seed = 3;
-  var view = api.view(root, { aspect: 1.7, minH: 220, maxH: 340, label: "Una cuadrícula de películas que se recorre por lotes; el lote actual se ilumina y se cuentan los pasos de la época" });
   var ui = api.controls(root), out = api.readout(root);
-  var sn = ui.slider({ label: "Películas", min: 10, max: 100, step: 1, value: n, fmt: function (v) { return v.toFixed(0); },
+  var sn = ui.slider({ label: "Películas en total", min: 10, max: 100, step: 1, value: n, fmt: function (v) { return v.toFixed(0); },
     onInput: function (v) { n = v; if (lote > n) { lote = n; sl.set(lote, true); } reset(); } });
-  var sl = ui.slider({ label: "Tamaño del lote", min: 1, max: 100, step: 1, value: lote,
+  var sl = ui.slider({ label: "2 · Tamaño del lote (películas por paso)", min: 1, max: 100, step: 1, value: lote,
     fmt: function (v) { return v.toFixed(0) + (v === 1 ? " (SGD)" : v >= n ? " (batch)" : ""); },
     onInput: function (v) { lote = Math.min(v, n); reset(); } });
-  ui.button("▶ Una época", function () { epoca(); }, "primary");
+  ui.button("1 · Una época", function () { epoca(); }, "primary");
+  var view = api.view(root, { aspect: 1.7, minH: 220, maxH: 340, label: "Una cuadrícula de películas que se recorre por lotes; el lote actual se ilumina y se cuentan los pasos de la época" });
 
   function pasos() { return Math.ceil(n / lote); }
   function reset() {
@@ -46,11 +46,11 @@ Lab.register("curso1/c1m2-epocas", function (root, api) {
   function update() {
     view.redraw();
     var K = pasos(), resto = n % lote;
-    var txt = n + " películas / lote de " + lote + " = " + (n / lote).toFixed(2).replace(".", ",") + " → <b>" + K + " paso" + (K > 1 ? "s" : "") + " por época</b>";
-    if (resto && lote > 1) txt += " (" + Math.floor(n / lote) + " lotes completos y uno último de " + resto + ")";
-    txt += "<br>";
-    if (k < 0) txt += "Pulsa «Una época»: en cada paso, el lote naranja calcula el gradiente y corrige los parámetros.";
-    else txt += "Paso <b>" + (k + 1) + " de " + K + "</b>. " + (k === K - 1 ? "<span class='good'>Época terminada: las " + n + " películas leídas una vez.</span>" : "Azules: ya leídas en esta época.");
+    var txt = "Con <b>" + n + "</b> películas y lotes de <b>" + lote + "</b>, una época (leer todas las películas una vez) tiene <b>" + K + " paso" + (K > 1 ? "s" : "") + "</b>";
+    if (resto && lote > 1) txt += ": " + Math.floor(n / lote) + " lotes completos y uno último de " + resto;
+    txt += ". " + (lote === 1 ? "Lote de 1: es <b>SGD</b>, un paso por película." : lote >= n ? "Lote = todas: es <b>GD por lotes completos (batch)</b>, un solo paso por época." : "Es <b>mini-batch</b>.") + "<br>";
+    if (k < 0) txt += "Pulsa «1 · Una época»: en cada paso, el lote naranja calcula el gradiente y corrige los parámetros una vez.";
+    else txt += "Paso <b>" + (k + 1) + " de " + K + "</b>. " + (k === K - 1 ? "<span class='good'>✓ Época terminada: las " + n + " películas leídas una vez, con " + K + (K === 1 ? " corrección" : " correcciones") + " de los parámetros.</span>" : "Las azules ya se han leído en esta época.");
     out.set(txt);
   }
   view.draw(draw); reset();

@@ -67,9 +67,21 @@
 </div>
 </section>
 
-<figure class="demo" data-demo="curso3/c3m5-clip-precipicio" data-titulo="Un precipicio en la pérdida: con y sin clipnorm">
-  <div class="haz">Empieza en w = 3, contra la pared, y compara las dos trayectorias. Luego empieza en 2,2.</div>
-  <div class="observa">Sin recorte, un paso de 12 lanza el peso lejísimos; con <code>clipnorm</code> baja por la pared. Desde 2,2 el recorte solo frena.</div>
+<figure class="demo" data-demo="curso3/c3m5-clip-precipicio" data-titulo="¿Qué pasa si caes por un precipicio?">
+  <div class="para">Esta pérdida es un cuenco suave con una <strong>pared casi vertical</strong> a la derecha. Junto a la pared el gradiente es enorme, y un paso enorme puede lanzar el peso lejísimos. ¿Lo evita recortar el gradiente con <code>clipnorm</code>?</div>
+  <div class="haz"><ol>
+    <li>Deja <strong>1 · Peso inicial w</strong> en 3,0, contra la pared. <em class="mira">La trayectoria naranja (sin recorte) sale disparada fuera de la gráfica: la lectura dice que el primer paso mide 12,08 y deja el peso en −9,08. La azul (con recorte) baja por la pared a pasitos de 0,30.</em></li>
+    <li>Mira la última línea de la lectura. <em class="mira">Tras 40 pasos, la pérdida es 1,88 sin recorte y 0,03 con recorte.</em></li>
+    <li>Mueve <strong>1 · Peso inicial w</strong> a 2,2 (o arrastra el círculo hueco). <em class="mira">Ahora las dos trayectorias acaban cerca del fondo: la azul solo va más despacio al principio.</em></li>
+    <li>Sube <strong>2 · Límite del recorte (clipnorm)</strong> a 20. <em class="mira">Las dos líneas se juntan: con un límite tan alto, el recorte ya no actúa.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span class="sw gris"></span>Curva gruesa: la pérdida para cada valor del peso</li>
+    <li><span class="sw naranja"></span>Pasos sin recorte</li>
+    <li><span class="sw azul"></span><span>Pasos con <code>clipnorm</code></span></li>
+    <li>Círculo hueco: el peso inicial</li>
+  </ul></div>
+  <div class="observa">Sin recorte, el tamaño del paso es η × gradiente: junto a la pared eso es 0,1 × 120 = 12, y el peso aterriza lejísimos. Con <code>clipnorm</code> el gradiente nunca pasa del límite, así que el paso nunca pasa de η × límite (0,30): <strong>baja por la pared en vez de saltar</strong>. Donde la pendiente es normal el recorte casi no se nota, porque solo actúa cuando el gradiente se pasa: es un cinturón de seguridad, no un freno permanente.</div>
 </figure>
 
 <section>
@@ -83,9 +95,21 @@
 <p>Eso es el <strong><em>loss scaling</em></strong>. Keras lo ajusta solo: si algún gradiente sale infinito, baja S.</p>
 </section>
 
-<figure class="demo" data-demo="curso3/c3m5-fp16" data-titulo="Loss scaling: rescatar gradientes del underflow">
-  <div class="haz">Mira el porcentaje de ceros sin escalar y sube la escala <em>S</em>. Luego sube la magnitud a 10⁻³.</div>
-  <div class="observa">Sin escalar, el 15,7 % se vuelve 0; con S = 2¹⁰, ninguno. Con S enorme aparecen <code>inf</code>.</div>
+<figure class="demo" data-demo="curso3/c3m5-fp16" data-titulo="¿Cómo se salvan los gradientes diminutos en float16?">
+  <div class="para">En float16 no cabe nada menor que unos 6·10⁻⁸: más pequeño, se redondea a 0 y ese peso no aprende. El truco (<em>loss scaling</em>) es multiplicar la pérdida por un número grande S, para que los gradientes también crezcan y quepan, y dividir después. ¿Cuántos se salvan?</div>
+  <div class="haz"><ol>
+    <li>Mira la gráfica sin tocar nada (S = 1). <em class="mira">Parte de las barras cae en la zona naranja de la izquierda: la lectura dice que el 15,7 % de los gradientes se vuelve 0.</em></li>
+    <li>Sube <strong>1 · Loss scale S</strong> a 2^10 = 1024. <em class="mira">Todas las barras se desplazan a la derecha, ya en azul: 0 % se pierde y la lectura sale en verde.</em></li>
+    <li>Sube <strong>2 · Tamaño típico de los gradientes</strong> a 10^−3,0 y después <strong>1 · Loss scale S</strong> a 2^20. <em class="mira">Ahora las barras se salen por la derecha (amarillo): un 3 % se convierte en inf.</em></li>
+    <li>Pulsa <strong>Escalado dinámico (como Keras)</strong>. <em class="mira">S baja solo hasta 2^15 y desaparecen los inf.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span class="sw azul"></span>Gradientes que caben en float16</li>
+    <li><span class="sw naranja"></span>Demasiado pequeños: se vuelven 0</li>
+    <li><span class="sw" style="color:var(--marker);background:var(--marker-wash)"></span>Demasiado grandes (más de 65504): se vuelven inf</li>
+    <li>Cada barra cuenta cuántos gradientes tienen ese tamaño; cada paso a la derecha en el eje es ×10</li>
+  </ul></div>
+  <div class="observa">Multiplicar la pérdida por S <strong>desplaza todos los gradientes a la vez</strong>: los que iban a ser 0 entran en la zona que cabe, y al dividir otra vez entre S (en float32, donde sí caben) recuperas su valor casi exacto. Pero si te pasas, los grandes revientan por arriba (inf) y estropean el paso. Por eso Keras ajusta S solo: si sale algún inf, se salta ese paso y baja S a la mitad.</div>
 </figure>
 
 <details class="predice">
@@ -218,9 +242,19 @@
 
 <p>Con dos variables, \( a \) con gradiente \( [3,4] \) y \( b \) con gradiente \( [12] \): <code>clipnorm=1.0</code> recorta <em>cada variable por separado</em> y da \( a\to[0{,}6;0{,}8] \), \( b\to[1] \); en cambio <code>global_clipnorm=1.0</code> calcula la norma de todo junto, \( \sqrt{9+16+144}=13 \), y reduce <em>todos</em> los gradientes por el mismo factor 1/13: \( a\to[0{,}2308;0{,}3077] \), \( b\to[0{,}9231] \). El global conserva las proporciones entre capas (la dirección de «todo el gradiente»), el recorte por variable no. Es lo que prefieren los Transformers (<code>global_clipnorm=1.0</code>).</p>
 
-<figure class="demo" data-demo="curso3/c3m5-clip-geometria" data-titulo="Recortar un gradiente: el círculo y el cuadrado">
-  <div class="haz">Arrastra la punta del gradiente \( g \) por el plano (o mueve los deslizadores de g₁ y g₂). El círculo es <code>clipnorm</code> y el cuadrado es <code>clipvalue</code>. Mueve \( g \) dentro de las dos figuras, luego fuera, y mira la fila de resultados. Cambia el radio y el lado con los deslizadores.</div>
-  <div class="observa">Dentro del círculo (y del cuadrado) <strong>no pasa nada</strong>: el recorte es un cinturón de seguridad que solo actúa cuando hace falta. Fuera, <code>clipnorm</code> lleva \( g \) a lo largo de su propia dirección hasta el borde del círculo: el cambio de ángulo es siempre 0°. <code>clipvalue</code> lo aplasta contra el cuadrado y la dirección <strong>cambia</strong> (con \( g=(4{,}2;\,1{,}2) \) y \( v=1{,}5 \) pasa de 15,9° a 38,7°, un cambio de unos 23°). Solo coincide con la dirección original cuando \( g \) está sobre un eje o sobre la diagonal.</div>
+<figure class="demo" data-demo="curso3/c3m5-clip-geometria" data-titulo="¿Recortar cambia hacia dónde apunta el gradiente?">
+  <div class="para">Con dos pesos, el gradiente es una flecha en el plano. <code>clipnorm</code> la mete en un <strong>círculo</strong> y <code>clipvalue</code> en un <strong>cuadrado</strong>. Los dos la acortan, pero ¿la siguen dejando apuntar al mismo sitio?</div>
+  <div class="haz"><ol>
+    <li>Mira la flecha inicial, g = (4,20; 1,20), que se sale de las dos figuras. <em class="mira">La flecha azul (clipnorm) queda encima de la original, solo más corta: 0° de cambio. La naranja (clipvalue) queda en la esquina del cuadrado y apunta más arriba: unos 23° de cambio, en rojo.</em></li>
+    <li>Arrastra la punta de la flecha (o mueve <strong>g₁</strong> y <strong>g₂</strong>) hasta dentro del círculo, por ejemplo a (1; 0,5). <em class="mira">La lectura dice «no se toca» en las dos: las tres flechas coinciden.</em></li>
+    <li>Llévala lejos sobre la diagonal, por ejemplo a (3; 3). <em class="mira">Ahora clipvalue tampoco cambia la dirección: es uno de los pocos casos en que coinciden.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li>Flecha fina, del color del texto: el gradiente original g (su punta es el círculo que arrastras)</li>
+    <li><span class="sw azul"></span><span>Círculo y flecha de <code>clipnorm</code></span></li>
+    <li><span class="sw naranja"></span><span>Cuadrado y flecha de <code>clipvalue</code></span></li>
+  </ul></div>
+  <div class="observa">Dentro del círculo (y del cuadrado) <strong>no pasa nada</strong>: el recorte solo actúa cuando hace falta. Fuera, <code>clipnorm</code> encoge la flecha a lo largo de su propia dirección hasta el borde del círculo: el ángulo no cambia nunca. <code>clipvalue</code> corta cada número por separado y la aplasta contra el cuadrado, así que la dirección <strong>cambia</strong> (con g = (4,2; 1,2) y lado 1,5 pasa de 15,9° a 38,7°). Solo coinciden cuando g está sobre un eje o sobre la diagonal.</div>
 </figure>
 
 <h3>Un entrenamiento que explota de verdad</h3>

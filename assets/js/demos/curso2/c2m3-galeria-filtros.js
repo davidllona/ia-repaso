@@ -51,13 +51,13 @@ Lab.register("curso2/c2m3-galeria-filtros", function (root, api) {
   var vB = api.view(cellDiv(), { aspect: 1, minH: 200, maxH: 420, label: "Póster resultante tras aplicar el filtro" });
   var ui = api.controls(root), out = api.readout(root);
   sel = ui.select({ label: "Filtro", options: Object.keys(F).map(function (k) { return [k, F[k][0]]; }), value: "sobelx", onChange: function (v) { if (F[v][1]) setK(F[v][1]); update(); } });
-  ui.slider({ label: "Ruido (grano de la película)", min: 0, max: 0.35, step: 0.01, value: 0, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { noise = v; mix(); update(); } });
-  ui.toggle({ label: "Aplicar ReLU a la salida", value: false, onChange: function (v) { relu = v; update(); } });
+  ui.slider({ label: "Ruido (grano)", min: 0, max: 0.35, step: 0.01, value: 0, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { noise = v; mix(); update(); } });
+  ui.toggle({ label: "Aplicar ReLU (negativos → 0)", value: false, onChange: function (v) { relu = v; update(); } });
 
   var kbox = api.el("div", { style: { display: "grid", gridTemplateColumns: "repeat(3,70px)", gap: "4px" } });
   var kwrap = api.el("div", { style: { display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" } },
-    api.el("span", { style: { fontSize: ".82rem", fontWeight: "500" }, text: "Valores del filtro:" }), kbox);
-  root.insertBefore(kwrap, root.querySelector(".lab-controls"));
+    api.el("span", { style: { fontSize: ".82rem", fontWeight: "500" }, text: "Pesos del filtro (puedes escribir otros):" }), kbox);
+  root.appendChild(kwrap);
   for (var a = 0; a < 3; a++) kInputs.push([]);
   for (a = 0; a < 3; a++) for (var b = 0; b < 3; b++) (function (a, b) {
     var inp = api.el("input", { type: "number", step: "0.1", "aria-label": "Peso fila " + (a + 1) + " columna " + (b + 1),
@@ -79,8 +79,8 @@ Lab.register("curso2/c2m3-galeria-filtros", function (root, api) {
   vA.draw(function (ctx, w, h, C) {
     api.d.rect(ctx, 0, 0, w, h, C.surface);
     drawPixels(ctx, w, h, function (i, j) { return img[i][j]; }, 0, S);
-    api.d.rect(ctx, 0, 0, 112, 20, C.surface);
-    api.d.text(ctx, "Póster (32×32)", 6, 14, { size: 11, weight: 600, color: C.ink2 });
+    api.d.rect(ctx, 0, 0, 120, 20, C.surface);
+    api.d.text(ctx, "Original (32×32)", 6, 14, { size: 11, weight: 600, color: C.ink2 });
   });
   vB.draw(function (ctx, w, h, C) {
     api.d.rect(ctx, 0, 0, w, h, C.surface);
@@ -89,18 +89,26 @@ Lab.register("curso2/c2m3-galeria-filtros", function (root, api) {
     var amp = Math.max(Math.abs(res.mn), Math.abs(res.mx), 1e-6);
     var f = signed ? function (v) { return relu ? v / amp : 0.5 + 0.5 * v / amp; } : function (v) { return v; };
     drawPixels(ctx, w, h, function (i, j) { return f(res.o[i][j]); }, 1, S - 2);
-    api.d.rect(ctx, 0, 0, 128, 20, C.surface);
-    api.d.text(ctx, "Resultado (30×30)", 6, 14, { size: 11, weight: 600, color: C.ink2 });
+    api.d.rect(ctx, 0, 0, 150, 20, C.surface);
+    api.d.text(ctx, "Tras el filtro (30×30)", 6, 14, { size: 11, weight: 600, color: C.ink2 });
   });
   function update() {
     mix(); conv();
     vA.redraw(); vB.redraw();
-    var ks = ksum(), signed = Math.abs(ks) < 0.05;
-    var rows = kernel.map(function (r) { return r.map(function (v) { return (Math.round(v * 100) / 100).toString().padStart(5, " "); }).join(" "); }).join("<br>");
-    out.set("Filtro 3×3 (valid: la salida es 30×30)<br><span style='white-space:pre'>" + rows.replace(/<br>/g, "\n") + "</span><br>" +
-      "Suma de los pesos = <b>" + (Math.round(ks * 100) / 100) + "</b> · salida mínima <b>" + res.mn.toFixed(2) + "</b>, máxima <b>" + res.mx.toFixed(2) + "</b><br>" +
-      (signed ? "Suma ≈ 0: en zonas lisas la salida es 0 (se pinta gris medio); solo reaccionan los cambios." : "Suma ≈ " + (Math.abs(ks - 1) < 0.05 ? "1: el brillo medio se conserva." : "distinta de 1: cambia el brillo global."))
-      + (relu ? "<br>Con ReLU los valores negativos pasan a 0 (negro)." : ""));
+    var ks = ksum(), signed = Math.abs(ks) < 0.05, uno = Math.abs(ks - 1) < 0.05, ksr = Math.round(ks * 100) / 100;
+    var amp = 0; kernel.forEach(function (r) { r.forEach(function (v) { amp += v * v; }); }); amp = Math.sqrt(amp);
+    var nombre = F[sel.get()] ? F[sel.get()][0] : "Personalizado";
+    var t = "Filtro: <b>" + nombre + "</b>. Sus 9 pesos suman <b>" + String(ksr).replace(".", ",") + "</b>. ";
+    if (signed) t += "Al sumar 0, en las zonas lisas da 0 (gris medio en el dibujo) y <b>solo reacciona donde el brillo cambia</b>: es un detector de bordes.";
+    else if (uno) t += "Al sumar 1, <b>conserva el brillo</b> de cada zona y solo retoca los detalles.";
+    else t += "Como no suman ni 0 ni 1, <b>cambia el brillo de toda la imagen</b>.";
+    t += "<br>El grano del póster sale multiplicado por <b>×" + amp.toFixed(1).replace(".", ",") + "</b>" +
+      (noise > 0 ? (amp > 1.5 ? " <span class='bad'>⚠ el ruido se dispara</span>" : amp < 0.8 ? " <span class='good'>✓ el ruido se suaviza</span>" : "") : " (súbele el ruido para verlo)") + ".";
+    t += "<br>La salida mide <b>30×30</b>: el filtro de 3×3 no cabe centrado en el borde, así que pierde un píxel por cada lado.";
+    if (relu) t += "<br>Con ReLU los valores negativos pasan a 0 (negro): de cada borde solo queda un lado.";
+    out.set(t);
   }
+  /* controles y lectura antes de los dibujos */
+  root.insertBefore(out.el, root.firstChild); root.insertBefore(ui.el, out.el);
   update();
 });

@@ -9,14 +9,14 @@ Lab.register("curso3/c3m6-retorno", function (root, api) {
     riesgo: { n: "Estreno polémico o clásico seguro", A: [1, 1, 1, 8, -15, 0, 0, 0], B: [1, 1, 1, 1, 1, 1, 1, 4] }
   };
   var S = { gamma: 0.9, A: PRESETS.moneda.A.slice(), B: PRESETS.moneda.B.slice() };
-  var view = api.view(root, { aspect: 1.55, minH: 250, maxH: 380, drag: !matchMedia("(pointer:coarse)").matches, label: "Barras de recompensa de dos recomendaciones A y B, y su contribución tras descontar con γ" });
-  var p = api.plot(view, { xr: [0, N], yr: [-20, 40], xticks: N, yticks: 6, ylabel: "recompensa r", pad: { l: 44, r: 10, t: 12, b: 46 }, xfmt: function () { return ""; }, yfmt: function (v) { return Math.round(v); } });
-  api.legend(root, [[api.colors().cobalto, "recomendación A"], [api.colors().terracota, "recomendación B"], [api.colors().muted, "contorno = recompensa r · relleno = γᵗ·r (lo que cuenta)"]]);
-  var ui = api.controls(root), out = api.readout(root);
-  var sl = ui.slider({ label: "Factor de descuento γ", min: 0.3, max: 1, step: 0.01, value: S.gamma, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.gamma = v; update(); } });
-  var sel = ui.select({ label: "Ejemplo", options: Object.keys(PRESETS).map(function (k) { return [k, PRESETS[k].n]; }), value: "moneda", onChange: function (k) { S.A = PRESETS[k].A.slice(); S.B = PRESETS[k].B.slice(); slB.set(S.B[N - 1], true); update(); } });
+  var ui = api.controls(root);
+  var sel = ui.select({ label: "1 · Ejemplo", options: Object.keys(PRESETS).map(function (k) { return [k, PRESETS[k].n]; }), value: "moneda", onChange: function (k) { S.A = PRESETS[k].A.slice(); S.B = PRESETS[k].B.slice(); slB.set(S.B[N - 1], true); update(); } });
+  var sl = ui.slider({ label: "2 · Descuento γ (cuánto vale el futuro)", min: 0.3, max: 1, step: 0.01, value: S.gamma, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.gamma = v; update(); } });
   /* alternativa al arrastre (en pantallas táctiles el lienzo no se arrastra, para no bloquear el scroll) */
-  var slB = ui.slider({ label: "Recompensa de B en el último paso (t = 7)", min: -20, max: 40, step: 1, value: S.B[N - 1], fmt: function (v) { return String(v).replace("-", "−"); }, onInput: function (v) { S.B[N - 1] = v; update(); } });
+  var slB = ui.slider({ label: "Premio de B en el último paso (t = 7)", min: -20, max: 40, step: 1, value: S.B[N - 1], fmt: function (v) { return String(v).replace("-", "−"); }, onInput: function (v) { S.B[N - 1] = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.55, minH: 250, maxH: 380, drag: !matchMedia("(pointer:coarse)").matches, label: "Barras de recompensa de dos recomendaciones A y B, y su contribución tras descontar con γ" });
+  var p = api.plot(view, { xr: [0, N], yr: [-20, 40], xticks: N, yticks: 6, ylabel: "recompensa", pad: { l: 44, r: 10, t: 12, b: 46 }, xfmt: function () { return ""; }, yfmt: function (v) { return Math.round(v); } });
 
   function G(seq, g) { var s = 0; for (var t = 0; t < seq.length; t++) s += Math.pow(g, t) * seq[t]; return s; }
   function draw(ctx, w, h, C) {
@@ -55,14 +55,18 @@ Lab.register("curso3/c3m6-retorno", function (root, api) {
     for (var t = 0; t < N; t++) if (seq[t] !== 0) parts.push((t === 0 ? "" : g.toFixed(2).replace(".", ",") + "<sup>" + t + "</sup>·") + "(" + seq[t] + ")");
     return parts.join(" + ") || "0";
   }
+  function fc(v) { return v.toFixed(2).replace(".", ",").replace("-", "−"); }
   function update() {
     var gA = G(S.A, S.gamma), gB = G(S.B, S.gamma), g1A = G(S.A, 1), g1B = G(S.B, 1);
-    var win = Math.abs(gA - gB) < 0.005 ? "empatan" : (gA > gB ? "gana A" : "gana B");
-    var hor = S.gamma >= 0.995 ? "∞ (sin descuento)" : (1 / (1 - S.gamma)).toFixed(1).replace(".", ",") + " pasos";
-    out.set(
-      "<b style='color:inherit'>A</b>: G = " + terms(S.A, S.gamma) + " = <b>" + gA.toFixed(2).replace(".", ",") + "</b> &nbsp;(sin descontar: " + g1A + ")<br>" +
-      "<b>B</b>: G = " + terms(S.B, S.gamma) + " = <b>" + gB.toFixed(2).replace(".", ",") + "</b> &nbsp;(sin descontar: " + g1B + ")<br>" +
-      "Con γ = <b>" + S.gamma.toFixed(2).replace(".", ",") + "</b> ⇒ <span class='" + (win === "empatan" ? "" : "good") + "'><b>" + win + "</b></span> · horizonte efectivo ≈ 1/(1−γ) = " + hor);
+    var gm = fc(S.gamma);
+    var hor = S.gamma >= 0.995 ? "todo el futuro cuenta igual" : "en la práctica mira unos <b>" + (1 / (1 - S.gamma)).toFixed(0) + " pasos</b> hacia delante (1/(1−γ))";
+    var veredicto = Math.abs(gA - gB) < 0.005 ? "<b>empatan</b>."
+      : (gA > gB ? "<span class='good'>✓ <b>gana A</b></span>" : "<span class='good'>✓ <b>gana B</b></span>") +
+        ((gA > gB) === (g1A > g1B) ? "." : ", aunque sin descontar ganaría " + (g1A > g1B ? "A" : "B") + ": el descuento ha cambiado la decisión.");
+    out.set("Cada premio se multiplica por γ<sup>t</sup> (la fila «peso γᵗ» bajo las barras): cuanto más tarde llega, menos cuenta. Con γ = " + gm + ", " + hor + "." +
+      "<br><b>A</b> suma " + g1A + " sin descontar y vale <b>" + fc(gA) + "</b>: " + terms(S.A, S.gamma) + "." +
+      "<br><b>B</b> suma " + g1B + " sin descontar y vale <b>" + fc(gB) + "</b>: " + terms(S.B, S.gamma) + "." +
+      "<br>Resultado: " + veredicto);
     view.redraw();
   }
   view.draw(draw); update();

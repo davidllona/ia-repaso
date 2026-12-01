@@ -85,15 +85,16 @@ Lab.register("curso1/c1m3-svm", function (root, api) {
     model = { al: al, b: b, sv: sv, w: w, viol: viol, acc: ok / n, C: C, fn: function (x, y) { var s = b, p = [x, y]; for (var m = 0; m < sv.length; m++) s += al[sv[m]] * pts[sv[m]][2] * kfun(pts[sv[m]], p); return s; } };
   }
 
-  var view = api.view(root, { aspect: 1.35, minH: 290, label: "Películas infantiles y thrillers según su nivel de violencia y de suspense, la frontera de una SVM, su margen y los vectores de soporte con un aro" });
+  var ui = api.controls(root), out, sG;
+  function num(v) { return String(+v.toPrecision(2)).replace(".", ","); }
+  ui.select({ label: "1 · Películas", options: [["sep", "Separables"], ["over", "Solapados"], ["moons", "Lunas"], ["circ", "Círculos"]], value: data, onChange: function (v) { data = v; update(true); } });
+  ui.segmented({ label: "2 · Tipo de frontera (kernel)", options: [["lin", "Recta (lineal)"], ["rbf", "Curva (RBF)"]], value: kernel, onChange: function (v) { kernel = v; update(); } });
+  ui.slider({ label: "3 · C: multa por cada película mal colocada", min: -2, max: 2, step: 0.25, value: logC, fmt: function (v) { return num(Math.pow(10, v)); }, onInput: function (v) { logC = v; update(); } });
+  sG = ui.slider({ label: "4 · γ (gamma): alcance de cada película (solo curva)", min: -1.5, max: 0.8, step: 0.1, value: logG, fmt: function (v) { return num(Math.pow(10, v)); }, onInput: function (v) { logG = v; update(); } });
+  ui.toggle({ label: "Añadir un thriller atípico", value: outlier, onChange: function (v) { outlier = v; update(true); } });
+  out = api.readout(root);
+  var view = api.view(root, { aspect: 1.35, minH: 290, label: "Películas infantiles y thrillers según su nivel de violencia y de suspense, la frontera de una SVM, los bordes de la calle y los vectores de soporte con un aro" });
   var plot = api.plot(view, { xr: XR, yr: YR, xticks: 5, yticks: 5, grid: false, xlabel: "nivel de violencia →", ylabel: "nivel de suspense →", pad: { l: 26, r: 10, t: 10, b: 36 }, xfmt: function () { return ""; }, yfmt: function () { return ""; } });
-  var ui = api.controls(root), out = api.readout(root), sG;
-  ui.select({ label: "Datos", options: [["sep", "Separables"], ["over", "Solapados"], ["moons", "Lunas"], ["circ", "Círculos"]], value: data, onChange: function (v) { data = v; update(true); } });
-  ui.segmented({ label: "Kernel", options: [["lin", "Lineal"], ["rbf", "RBF (gaussiano)"]], value: kernel, onChange: function (v) { kernel = v; update(); } });
-  ui.slider({ label: "C (penalización por violar el margen)", min: -2, max: 2, step: 0.25, value: logC, fmt: function (v) { return String(+Math.pow(10, v).toPrecision(2)); }, onInput: function (v) { logC = v; update(); } });
-  sG = ui.slider({ label: "γ (alcance del kernel RBF)", min: -1.5, max: 0.8, step: 0.1, value: logG, fmt: function (v) { return String(+Math.pow(10, v).toPrecision(2)); }, onInput: function (v) { logG = v; update(); } });
-  ui.toggle({ label: "Añadir un thriller atípico (naranja) dentro de la zona de infantiles", value: outlier, onChange: function (v) { outlier = v; update(true); } });
-  api.legend(root, [[api.colors().cobalto, "infantiles (−1)"], [api.colors().terracota, "thrillers (+1)"], [api.colors().ink, "aro = vector de soporte"]]);
 
   function draw(ctx, w, h, C) {
     plot.axes(ctx);
@@ -130,12 +131,19 @@ Lab.register("curso1/c1m3-svm", function (root, api) {
     if (rebuild) makeData();
     sG.input.disabled = kernel !== "rbf";
     train(); view.redraw();
-    var m = model, txt = "Kernel <b>" + (kernel === "lin" ? "lineal" : "RBF, γ = " + String(+Math.pow(10, logG).toPrecision(2))) + "</b> · C = <b>" + String(+m.C.toPrecision(2)) + "</b> · <b>" + m.sv.length + "</b> vectores de soporte de " + pts.length + " películas<br>";
+    var m = model, c2 = function (v) { return v.toFixed(2).replace(".", ","); }, g = Math.pow(10, logG);
+    var txt = "Frontera <b>" + (kernel === "lin" ? "recta" : "curva (RBF, γ = " + num(g) + ")") + "</b> con multa C = <b>" + num(m.C) + "</b>. ";
     if (kernel === "lin") {
       var nw = Math.hypot(m.w[0], m.w[1]);
-      txt += "w = (" + m.w[0].toFixed(2) + ", " + m.w[1].toFixed(2) + ") · b = " + m.b.toFixed(2) + " · ancho del margen = 2/‖w‖ = <b>" + (nw > 1e-9 ? (2 / nw).toFixed(2) : "∞") + "</b><br>";
-    }
-    txt += "Películas dentro del margen o mal clasificadas: <b>" + m.viol + "</b> · acierto en train: <b>" + (m.acc * 100).toFixed(1) + " %</b><br><span style='opacity:.75'>Solucionador SMO simplificado: los números pueden diferir un poco de los de scikit-learn.</span>";
+      txt += "La calle mide <b>" + (nw > 1e-9 ? c2(2 / nw) : "∞") + "</b> de ancho y ";
+    } else txt += "La frontera ";
+    txt += "la sujetan <b>" + m.sv.length + "</b> de las " + pts.length + " películas (las del aro: <b>vectores de soporte</b>).<br>" +
+      "<b>" + m.viol + "</b> película" + (m.viol === 1 ? " paga" : "s pagan") + " multa (dentro de la calle o en el lado equivocado) · acierta el <b>" + (m.acc * 100).toFixed(1).replace(".", ",") + " %</b> de estas películas.";
+    if (kernel === "lin" && m.acc < 0.8) txt += "<br><span class='bad'>⚠ Ninguna recta separa estos datos: prueba la frontera curva.</span>";
+    else if (kernel === "rbf" && g >= 3) txt += "<br><span class='bad'>⚠ γ muy alto: cada película solo influye a su alrededor y la frontera se ciñe a cada punto (o hace islas). Acertar aquí el 100 % no significa nada: está memorizando.</span>";
+    else if (m.C <= 0.05) txt += "<br>Multa barata: el modelo prefiere una calle ancha aunque muchas películas se queden dentro.";
+    else if (m.viol === 0) txt += "<br><span class='good'>✓ Ninguna película dentro de la calle: el margen más ancho posible sin fallos.</span>";
+    txt += "<br><small>Calculado con un método simplificado (SMO): las cifras pueden diferir un poco de las de scikit-learn.</small>";
     out.set(txt);
   }
   makeData(); train(); view.draw(draw); update(false);

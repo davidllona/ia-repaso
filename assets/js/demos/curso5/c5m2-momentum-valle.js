@@ -24,19 +24,17 @@ Lab.register("curso5/c5m2-momentum-valle", function (root, api) {
     if (!isFinite(m.w[0]) || Math.abs(m.w[0]) > 1e6 || Math.abs(m.w[1]) > 1e6) m.broken = true;
   }
 
-  var view = api.view(root, { aspect: 1.75, minH: 250, maxH: 400, drag: !matchMedia("(pointer:coarse)").matches, label: "Valle largo y estrecho (dos perillas del recomendador) con el camino de SGD y el de SGD con momentum, y las flechas de un paso" });
-  var plot = api.plot(view, { xr: XR, yr: YR, xticks: 6, yticks: 4, pad: { l: 34, r: 10, t: 10, b: 26 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return +v.toFixed(1); } });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.slider({ label: "Learning rate (escala log)", min: -2.4, max: -1.1, step: 0.01, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toFixed(3); }, onInput: function (v) { S.lrExp = v; reset(); update(); } });
-  ui.slider({ label: "Momentum μ", min: 0, max: 0.99, step: 0.01, value: S.mu, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.mu = v; reset(); update(); } });
-  ui.slider({ label: "Lo estrecho que es el valle (k)", min: 2, max: 40, step: 1, value: S.k, onInput: function (v) { S.k = v; reset(); update(); } });
-  ui.toggle({ label: "Nesterov", value: S.nest, onChange: function (v) { S.nest = v; reset(); update(); } });
+  ui.slider({ label: "Tamaño del paso (learning rate)", min: -2.4, max: -1.1, step: 0.01, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toFixed(3); }, onInput: function (v) { S.lrExp = v; reset(); update(); } });
+  ui.slider({ label: "Inercia μ (momentum)", min: 0, max: 0.99, step: 0.01, value: S.mu, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.mu = v; reset(); update(); } });
+  ui.slider({ label: "Lo estrecho del valle (k)", min: 2, max: 40, step: 1, value: S.k, onInput: function (v) { S.k = v; reset(); update(); } });
+  ui.toggle({ label: "Nesterov (mirar antes de saltar)", value: S.nest, onChange: function (v) { S.nest = v; reset(); update(); } });
   ui.button("Dar 1 paso", function () { step(); update(); }, "primary");
   ui.button("Dar 10 pasos", function () { for (var i = 0; i < 10; i++) step(); update(); });
   ui.button("Dar 50 pasos", function () { for (var i = 0; i < 50; i++) step(); update(); });
   ui.button("Volver al inicio", function () { reset(); update(); });
-  api.legend(root, [[C0.muted, "SGD simple"], [C0.cobalto, "SGD con momentum"], [C0.terracota, "flecha −lr·g (el gradiente de hoy)"], [C0.oliva, "flecha −lr·μ·v (la inercia)"]]);
+  var view = api.view(root, { aspect: 1.75, minH: 250, maxH: 400, drag: !matchMedia("(pointer:coarse)").matches, label: "Valle largo y estrecho (dos perillas del recomendador) con el camino de SGD y el de SGD con momentum, y las flechas de un paso" });
+  var plot = api.plot(view, { xr: XR, yr: YR, xticks: 6, yticks: 4, pad: { l: 34, r: 10, t: 10, b: 26 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return +v.toFixed(1); } });
   view.pointer({ down: mv, drag: mv });
   function mv(px, py) { var p = [plot.ix(px), plot.iy(py)]; if (plot.inside(px, py)) { S.start = [Math.max(XR[0] + 0.5, Math.min(XR[1] - 0.5, p[0])), Math.max(YR[0] + 0.3, Math.min(YR[1] - 0.3, p[1]))]; reset(); update(); } }
 
@@ -63,17 +61,27 @@ Lab.register("curso5/c5m2-momentum-valle", function (root, api) {
     D.circle(ctx, plot.x(0), plot.y(0), 4.5, null, C.ink, 1.6);
     D.circle(ctx, plot.x(S.start[0]), plot.y(S.start[1]), 6, C.marker, C.ink, 1.6);
     ctx.restore();
-    D.text(ctx, "meta", plot.x(0) + 8, plot.y(0) - 8, { size: 10.5, color: C.muted });
-    D.text(ctx, "toca o arrastra el punto amarillo", plot.box.x + 6, plot.box.y + plot.box.h - 6, { size: 10.5, color: C.muted });
+    D.text(ctx, "meta", plot.x(0) + 8, plot.y(0) - 8, { size: 11, color: C.muted });
+    D.text(ctx, "toca o arrastra el punto amarillo (salida)", plot.box.x + 6, plot.box.y + plot.box.h - 6, { size: 11, color: C.muted });
   }
   reset();
   view.draw(draw);
   function f3(v) { return (Math.abs(v) < 5e-4 ? 0 : v).toFixed(2).replace("-", "−"); }
+  function c2(v) { return f3(v).replace(".", ","); }
+  function dist(p) { return Math.sqrt(p[0] * p[0] + p[1] * p[1]); }
   function update() {
-    var m = S.paths.mom, a = S.paths.sgd, L = lr(), s = "Paso <b>" + S.n + "</b> · coste: SGD <b>" + f(a.w).toExponential(2) + "</b> · momentum <b>" + f(m.w).toExponential(2) + "</b>";
-    if (m.last) s += "<br>Último paso del momentum: g = (" + f3(m.last.g[0]) + "; " + f3(m.last.g[1]) + ") · v = μ·v_ant + g = (" + f3(m.last.v[0]) + "; " + f3(m.last.v[1]) + ") · movimiento = −lr·" + (S.nest ? "(g + μ·v)" : "v") + " = (" + f3(-L * m.last.dir[0]) + "; " + f3(-L * m.last.dir[1]) + ")";
-    if (m.broken || a.w[0] !== a.w[0] || Math.abs(a.w[1]) > 1e3) s += "<br><span class='bad'>Algo diverge: el learning rate es demasiado grande para lo estrecho del valle (SGD simple se estabiliza si lr·k &lt; 2: aquí lr·k = " + (L * S.k).toFixed(2) + ").</span>";
-    else s += "<br>lr·k = " + (L * S.k).toFixed(2) + " (SGD simple se estabiliza mientras sea &lt; 2). La flecha verde es la inercia y la terracota el gradiente de hoy: su suma es el paso.";
+    var m = S.paths.mom, a = S.paths.sgd, L = lr(), dS = dist(a.w), dM = dist(m.w), s;
+    if (!S.n) s = "Las dos bolas salen del punto amarillo, a <b>" + c2(dist(S.start)) + "</b> de la meta. Pulsa <b>Dar 1 paso</b>.";
+    else {
+      s = "Pasos dados: <b>" + S.n + "</b>. Distancia a la meta: SGD simple (gris) <b>" + (isFinite(dS) ? c2(dS) : "∞") + "</b> · con momentum (azul) <b>" + (isFinite(dM) ? c2(dM) : "∞") + "</b>.";
+      if (m.last) {
+        var ine = [-L * S.mu * m.last.vprev[0], -L * S.mu * m.last.vprev[1]], gh = [-L * m.last.g[0], -L * m.last.g[1]];
+        s += "<br>Último paso del momentum = inercia (verde, (" + c2(ine[0]) + "; " + c2(ine[1]) + ")) + gradiente de hoy (naranja, (" + c2(gh[0]) + "; " + c2(gh[1]) + ")).";
+      }
+    }
+    if (m.broken || a.w[0] !== a.w[0] || Math.abs(a.w[1]) > 1e3) s += "<br><span class='bad'>⚠ Se sale del valle: el paso es demasiado grande para lo estrecho que es (SGD simple solo es estable si paso × k &lt; 2, y aquí vale " + (L * S.k).toFixed(2).replace(".", ",") + ").</span>";
+    else if (S.n >= 20 && dM < dS) s += "<br><span class='good'>✓ El momentum va " + (dS / Math.max(dM, 1e-9) > 100 ? "más de 100" : (dS / Math.max(dM, 1e-9)).toFixed(1).replace(".", ",")) + " veces más cerca de la meta que SGD simple.</span>";
+    else if (S.n >= 20 && dM >= dS) s += "<br><span class='bad'>⚠ Aquí el momentum no gana: con tanta inercia se pasa de largo y oscila.</span>";
     out.set(s); view.redraw();
   }
   reset(); update();

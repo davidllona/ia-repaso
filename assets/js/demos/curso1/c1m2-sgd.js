@@ -29,19 +29,18 @@ Lab.register("curso1/c1m2-sgd", function (root, api) {
     t++;
   }
 
+  var ui = api.controls(root), out = api.readout(root);
+  ui.slider({ label: "2 · Learning rate α (tamaño del paso)", min: 0.005, max: 0.2, step: 0.005, value: lr, fmt: function (v) { return v.toFixed(3).replace(".", ","); }, onInput: function (v) { lr = v; init(); redraw(); } });
+  ui.slider({ label: "Tamaño del mini-batch (películas por paso)", min: 2, max: 30, step: 1, value: B, onInput: function (v) { B = v; init(); redraw(); } });
+  ui.slider({ label: "Velocidad (actualizaciones por paso de animación)", min: 1, max: 10, step: 1, value: spd, onInput: function (v) { spd = v; } });
+  ui.toggle({ label: "3 · Learning rate decreciente", value: false, onChange: function (v) { decay = v; init(); redraw(); } });
+  var bPlay = ui.button("1 · Ejecutar", function () { if (loop.running) loop.stop(); else { if (api.reduceMotion) { for (var q = 0; q < 150; q++) tick(); redraw(); } else loop.start(); } }, "primary");
+  ui.button("Nuevo sorteo de películas", function () { seed += 7; init(); redraw(); });
   var view = api.view(root, { aspect: 1.25, minH: 300, label: "Curvas de nivel del coste según el intercepto y la pendiente, con la trayectoria de tres algoritmos de descenso" });
   var plot = api.plot(view, { xr: [-2, 6], yr: [-1, 7], xticks: 8, yticks: 8, xlabel: "θ₀ (intercepto)", ylabel: "θ₁ (pendiente)", pad: { l: 42, r: 12, t: 12, b: 40 } });
   var view2 = api.view(root, { aspect: 3.8, minH: 130, maxH: 190, label: "Error de cada algoritmo según el número de actualizaciones" });
   var plot2 = api.plot(view2, { xr: [0, 100], yr: [0, 8], xticks: 5, yticks: 4, xlabel: "actualizaciones de los parámetros", ylabel: "RMSE", pad: { l: 42, r: 12, t: 8, b: 32 } });
-  api.legend(root, [[api.colors().cobalto, NAMES[0]], [api.colors().oliva, NAMES[1]], [api.colors().terracota, NAMES[2]], [api.colors().marker, "mínimo exacto (OLS)"]]);
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Learning rate (α)", min: 0.005, max: 0.2, step: 0.005, value: lr, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { lr = v; init(); redraw(); } });
-  ui.slider({ label: "Tamaño del mini-batch", min: 2, max: 30, step: 1, value: B, onInput: function (v) { B = v; init(); redraw(); } });
-  ui.slider({ label: "Velocidad (actualizaciones por paso de animación)", min: 1, max: 10, step: 1, value: spd, onInput: function (v) { spd = v; } });
-  ui.toggle({ label: "Learning rate decreciente", value: false, onChange: function (v) { decay = v; init(); redraw(); } });
-  var bPlay = ui.button("Ejecutar", function () { if (loop.running) loop.stop(); else { if (api.reduceMotion) { for (var q = 0; q < 150; q++) tick(); redraw(); } else loop.start(); } }, "primary");
-  ui.button("Nuevo sorteo de películas", function () { seed += 7; init(); redraw(); });
-  loop = api.loop(function () { for (var q = 0; q < spd; q++) tick(); redraw(); return t < 400; }, { fps: 15, onState: function (on) { bPlay.textContent = on ? "Pausa" : "Ejecutar"; } });
+  loop = api.loop(function () { for (var q = 0; q < spd; q++) tick(); redraw(); return t < 400; }, { fps: 15, onState: function (on) { bPlay.textContent = on ? "Pausa" : "1 · Ejecutar"; } });
 
   var grid = null, gridKey = "";
   function bands(ctx, C) {
@@ -76,11 +75,15 @@ Lab.register("curso1/c1m2-sgd", function (root, api) {
   }
   function redraw() {
     view.redraw(); view2.redraw();
-    var a = decay ? lr / (1 + 0.03 * t) : lr;
-    function f(k) { var p = algs[k].th, d = Math.hypot(p[0] - opt.b, p[1] - opt.m); return "(" + p[0].toFixed(2) + ", " + p[1].toFixed(2) + ") · distancia al mínimo <b>" + d.toFixed(2) + "</b> · RMSE <b>" + algs[k].loss[algs[k].loss.length - 1].toFixed(2) + "</b>"; }
-    out.set("Actualizaciones: <b>" + t + "</b> · learning rate actual = <b>" + a.toFixed(3) + "</b> · mínimo exacto (" + opt.b.toFixed(2) + ", " + opt.m.toFixed(2) + ")<br>" +
-      "GD: " + f(0) + "<br>Mini-batch (" + B + "): " + f(1) + "<br>SGD: " + f(2) + "<br>" +
-      "Películas leídas hasta ahora → GD: <b>" + (t * N) + "</b> · mini-batch: <b>" + (t * B) + "</b> · SGD: <b>" + t + "</b>");
+    var a = decay ? lr / (1 + 0.03 * t) : lr, c = function (v, n) { return v.toFixed(n).replace(".", ","); };
+    function d(k) { var p = algs[k].th; return Math.hypot(p[0] - opt.b, p[1] - opt.m); }
+    var miles = function (v) { return v.toLocaleString("es-ES"); };
+    if (!t) { out.set("Los tres parten del mismo punto («salida») y quieren llegar al mínimo (círculo grande). Pulsa «1 · Ejecutar». Learning rate: <b>" + c(a, 3) + "</b>."); return; }
+    var sgdLejos = d(2) > 0.5 && t > 150;
+    out.set("Van <b>" + t + "</b> pasos (actualizaciones de los parámetros), con learning rate <b>" + c(a, 3) + "</b>" + (decay ? " (va bajando)" : "") + ".<br>" +
+      "Distancia al mínimo: GD <b>" + c(d(0), 2) + "</b> · mini-batch <b>" + c(d(1), 2) + "</b> · SGD <b>" + c(d(2), 2) + "</b>.<br>" +
+      "Películas leídas para llegar aquí: GD <b>" + miles(t * N) + "</b> · mini-batch <b>" + miles(t * B) + "</b> · SGD solo <b>" + miles(t) + "</b>." +
+      (sgdLejos ? "<br><span class='bad'>⚠ El SGD no se asienta: cada paso lo empuja una sola película, y con este learning rate da vueltas alrededor del mínimo sin llegar.</span>" : ""));
   }
   init(); view.draw(draw); view2.draw(draw2); redraw();
   return { destroy: function () { loop.stop(); } };

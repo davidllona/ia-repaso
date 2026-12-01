@@ -199,13 +199,13 @@ var CEN = [[3.6, 3.2], [12.2, 3.6], [8.2, 7.9]], P = [], L = [], X = [5.3, 4.6],
   var r = api.rng(12), k, i;
   for (k = 0; k < 3; k++) for (i = 0; i < 7; i++) { P.push([CEN[k][0] + r.normal(0, 0.95), CEN[k][1] + r.normal(0, 0.95)]); L.push(k); }
 })();
+var ui = api.controls(root);
+ui.segmented({ label: "El usuario «x» pertenece al…", options: [[0, "grupo 1 (drama)"], [1, "grupo 2 (acción)"], [2, "grupo 3 (comedia)"]], value: 0, onChange: function (v) { own = v; update(); } });
+ui.toggle({ label: "Mostrar los círculos a y b", value: true, onChange: function (v) { showLines = v; update(); } });
+var out = api.readout(root);
+var gview = api.view(root, { aspect: 9, minH: 62, maxH: 80, label: "Escala del silhouette de -1 a 1 con la nota del usuario x" });
 var view = api.view(root, { aspect: 1.6, minH: 230, maxH: 600, drag: true, label: "Tres grupos de espectadores (drama, acción y comedia) y un usuario arrastrable cuyo silhouette se calcula en vivo" });
 var plot = api.plot(view, { xr: [0, 16], yr: [0, 10], pad: { l: 18, r: 8, t: 8, b: 22 } });
-var gview = api.view(root, { aspect: 9, minH: 62, maxH: 80, label: "Escala del silhouette de -1 a 1 con la posición del punto" });
-var ui = api.controls(root), out = api.readout(root);
-api.legend(root, [[api.colors().cobalto, "grupo 1 · fans del drama"], [api.colors().terracota, "grupo 2 · fans de la acción"], [api.colors().oliva, "grupo 3 · fans de la comedia"]]);
-ui.segmented({ label: "El usuario «x» (arrastrable) pertenece al…", options: [[0, "grupo 1 (drama)"], [1, "grupo 2 (acción)"], [2, "grupo 3 (comedia)"]], value: 0, onChange: function (v) { own = v; update(); } });
-ui.toggle({ label: "Mostrar distancias y círculos a y b", value: true, onChange: function (v) { showLines = v; update(); } });
 
 function calc() {
   var sum = [0, 0, 0], cnt = [0, 0, 0], i, k;
@@ -249,22 +249,23 @@ function drawG(ctx, w, h, C) {
   function gx(v) { return L0 + (v + 1) / 2 * (R0 - L0); }
   var gr = ctx.createLinearGradient(L0, 0, R0, 0); gr.addColorStop(0, C.terracotaWash); gr.addColorStop(0.5, C.paper2); gr.addColorStop(1, C.olivaWash);
   ctx.fillStyle = gr; ctx.fillRect(L0, y0, R0 - L0, bh); D.rect(ctx, L0, y0, R0 - L0, bh, null, C.ink, 1.2);
-  [-1, -0.5, 0, 0.5, 1].forEach(function (t) { D.line(ctx, gx(t), y0 + bh, gx(t), y0 + bh + 4, C.ink, 1); D.text(ctx, String(t), gx(t), y0 + bh + 17, { size: 11, align: "center", color: C.muted, mono: true }); });
+  [-1, -0.5, 0, 0.5, 1].forEach(function (t) { D.line(ctx, gx(t), y0 + bh, gx(t), y0 + bh + 4, C.ink, 1); D.text(ctx, String(t).replace(".", ","), gx(t), y0 + bh + 17, { size: 11, align: "center", color: C.muted, mono: true }); });
+  D.text(ctx, "mal asignado", L0, y0 - 5, { size: 11, color: C.terracotaInk, weight: 600 }); D.text(ctx, "bien asignado", R0, y0 - 5, { size: 11, color: C.olivaInk, weight: 600, align: "right" });
   var mx = gx(Math.max(-1, Math.min(1, r.s)));
   ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(mx, y0 - 2); ctx.lineTo(mx - 6, y0 - 12); ctx.lineTo(mx + 6, y0 - 12); ctx.closePath(); ctx.fill();
   D.line(ctx, mx, y0, mx, y0 + bh, C.ink, 3);
 }
 function update() {
   view.redraw(); gview.redraw();
-  var r = calc(), cls, msg;
-  if (r.s >= 0.5) { cls = "good"; msg = "Bien asignado: está claramente más cerca de su grupo que de cualquier otro."; }
-  else if (r.s >= 0.1) { cls = ""; msg = "Asignación floja: el usuario está en una zona intermedia."; }
-  else if (r.s >= -0.1) { cls = "bad"; msg = "Usuario de frontera: a ≈ b, podría estar en cualquiera de los dos grupos."; }
-  else { cls = "bad"; msg = "Probablemente mal asignado: está más cerca del grupo " + (r.bk + 1) + " que del suyo."; }
-  out.set("a(x) = distancia media a su grupo (" + (own + 1) + ") = <b>" + r.a.toFixed(2) + "</b><br>" +
-    "b(x) = distancia media al grupo vecino más cercano (" + (r.bk + 1) + ") = <b>" + r.b.toFixed(2) + "</b><br>" +
-    "s(x) = (b − a) / máx(a, b) = (" + r.b.toFixed(2) + " − " + r.a.toFixed(2) + ") / " + Math.max(r.a, r.b).toFixed(2) + " = <b>" + r.s.toFixed(2) + "</b><br>" +
-    "<span class='" + cls + "'>" + msg + "</span><br>Silhouette medio de los 22 usuarios: <b>" + r.mean.toFixed(2) + "</b>");
+  var r = calc(), cls, msg, c = function (v) { return v.toFixed(2).replace(".", ","); };
+  if (r.s >= 0.5) { cls = "good"; msg = "✓ Bien asignado: está claramente más cerca de su grupo que de cualquier otro."; }
+  else if (r.s >= 0.1) { cls = ""; msg = "Asignación floja: está en una zona intermedia."; }
+  else if (r.s >= -0.1) { cls = "bad"; msg = "⚠ En la frontera: a y b casi iguales, podría estar en cualquiera de los dos grupos."; }
+  else { cls = "bad"; msg = "⚠ Mal asignado: está más cerca del grupo " + (r.bk + 1) + " que del suyo."; }
+  out.set("<b>a</b> = distancia media de x a los de su grupo (" + (own + 1) + "): <b>" + c(r.a) + "</b>. " +
+    "<b>b</b> = distancia media al grupo vecino más cercano (" + (r.bk + 1) + "): <b>" + c(r.b) + "</b>.<br>" +
+    "Nota silhouette = (b − a) ÷ el mayor de los dos = (" + c(r.b) + " − " + c(r.a) + ") ÷ " + c(Math.max(r.a, r.b)) + " = <b>" + c(r.s) + "</b><br>" +
+    "<span class='" + cls + "'>" + msg + "</span><br><small>Nota media de los 22 usuarios (la de todo el agrupamiento): <b>" + c(r.mean) + "</b></small>");
 }
 function move(px, py) {
   if (!plot.inside(px, py)) return;

@@ -58,9 +58,21 @@
 <p>Si le das a PyTorch el orden equivocado, no adivina: lee el alto como si fueran canales.</p>
 </section>
 
-<figure class="demo" data-demo="curso5/c5m3-nchw-memoria" data-titulo="dónde vive cada número en memoria">
-  <div class="haz">Toca una casilla en NCHW, pulsa «NHWC» y tócala otra vez. Luego pulsa «NCHW + channels_last».</div>
-  <div class="observa">En NCHW un canal está seguido en memoria; en NHWC lo están los colores de un píxel. Tras <code>permute</code> la forma es NCHW, pero la memoria no.</div>
+<figure class="demo" data-demo="curso5/c5m3-nchw-memoria" data-titulo="¿En qué orden se guardan los números de una imagen?">
+  <div class="para">Una imagen tiene canales, filas y columnas, pero la memoria del ordenador es <strong>una sola fila de casillas</strong>. PyTorch guarda primero un canal entero y luego el siguiente (<strong>NCHW</strong>); Keras guarda píxel a píxel con sus canales juntos (<strong>NHWC</strong>). Aquí ves dónde acaba cada número en cada caso.</div>
+  <div class="haz"><ol>
+    <li>Con <strong>NCHW</strong>, mira la casilla con borde grueso (canal 1, fila 0, columna 2). <em class="mira">Su número es 8, y en la fila de memoria de abajo la casilla 8 también tiene el borde grueso. Los números naranjas del canal 1 van seguidos: 6, 7, 8, 9, 10, 11.</em></li>
+    <li>Pulsa <strong>NHWC</strong>. <em class="mira">La misma casilla pasa a ser la 7, y la memoria queda a rayas: azul, naranja, verde, azul, naranja, verde… (los 3 canales de cada píxel juntos).</em></li>
+    <li>Pulsa <strong>NCHW + channels_last</strong>. <em class="mira">Los números del dibujo son los mismos que en NHWC, pero la forma ya dice (1, 3, 2, 3) y la respuesta avisa: <code>is_contiguous()</code> = False.</em></li>
+    <li>Toca cualquier otra casilla, arriba o en la fila de memoria. <em class="mira">El borde grueso salta a su pareja y la respuesta explica la cuenta.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span class="sw azul"></span>Números del canal 0</li>
+    <li><span class="sw naranja"></span>Números del canal 1</li>
+    <li><span class="sw verde"></span>Números del canal 2</li>
+    <li>Arriba, la imagen como la imaginas (un plano por canal); abajo, la memoria real. El número de cada casilla es su sitio en memoria.</li>
+  </ul></div>
+  <div class="observa">En NCHW los números de un canal están <strong>seguidos</strong> (para saltar de canal avanzas H·W casillas); en NHWC lo están los <strong>canales de un mismo píxel</strong> (saltas 1). Al convertir con <code>permute</code> solo cambias cómo se leen los números, no dónde están: la forma dice NCHW, pero la memoria sigue siendo NHWC. Por eso <code>is_contiguous()</code> da False y <code>view</code> falla hasta que haces <code>.contiguous()</code>.</div>
 </figure>
 
 <section>
@@ -92,9 +104,20 @@
 </div>
 </section>
 
-<figure class="demo" data-demo="curso5/c5m3-forma-entrada" data-titulo="qué hace nn.Conv2d con el tensor que le das">
-  <div class="haz">Con <code>nn.Conv2d(1, 8, 3)</code>, elige uno a uno los tensores de la lista y lee el mensaje.</div>
-  <div class="observa">Solo (N, C, H, W) en <code>float32</code> (decimales) funciona; <code>uint8</code> (enteros 0–255) falla siempre.</div>
+<figure class="demo" data-demo="curso5/c5m3-forma-entrada" data-titulo="¿Qué tensores acepta nn.Conv2d y cómo los lee?">
+  <div class="para"><code>nn.Conv2d</code> no mira nombres: lee las dimensiones <strong>por su posición</strong>, como (lote, canales, alto, ancho). Si le das las dimensiones en otro orden o con otro tipo de número, falla. Aquí pruebas tensores típicos y ves cómo los interpreta, qué error da PyTorch y cómo se arregla.</div>
+  <div class="haz"><ol>
+    <li>Mira el tensor de partida, (5, 8, 8, 1), al estilo Keras. <em class="mira">La caja de la posición 1 sale naranja: Conv2d cree que hay 8 canales. Error, y el arreglo es <code>x.permute(0, 3, 1, 2)</code>.</em></li>
+    <li>En <strong>1 · Tu tensor</strong> elige «(5, 1, 8, 8): lote NCHW de miniaturas en gris». <em class="mira">La caja C se pone verde y la respuesta dice ✓ Funciona: sale (5, 8, 6, 6).</em></li>
+    <li>Elige «(8, 8): una miniatura suelta». <em class="mira">Las cajas salen con «?»: con 2 dimensiones Conv2d no sabe qué es cada una.</em></li>
+    <li>Vuelve a «(5, 1, 8, 8)» y en <strong>3 · Tipo de número</strong> pulsa <strong>uint8 (enteros 0–255)</strong>. <em class="mira">Aunque la forma es correcta, falla: los pesos son decimales y los píxeles enteros.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span class="sw verde"></span>La dimensión de canales coincide con lo que pide la capa</li>
+    <li><span class="sw naranja"></span>La dimensión de canales no coincide: error</li>
+    <li>Arriba de cada caja, el tamaño de esa dimensión; debajo, cómo la interpreta Conv2d (N lote, C canales, H alto, W ancho).</li>
+  </ul></div>
+  <div class="observa">Lo seguro es siempre <strong>(N, C, H, W) en float32</strong>, con C igual al primer número de <code>nn.Conv2d</code>. Una imagen suelta (C, H, W) también se acepta, pero la salida sale sin lote. Las imágenes al estilo Keras (canales al final) hay que reordenarlas con <code>permute</code>, y los píxeles <code>uint8</code> hay que pasarlos a decimales: es el error que antes aparece, incluso con la forma bien.</div>
 </figure>
 
 <section>
@@ -226,7 +249,7 @@
 <p>Un tensor es, por debajo, una lista plana de números en memoria. Los <abbr class="t" data-def="stride (de un tensor): cuántas posiciones de la memoria hay que saltar para avanzar una unidad en cada dimensión. Es un concepto distinto del stride de una convolución, aunque se llamen igual.">strides</abbr> (¡otra vez la palabra, pero aquí no tiene que ver con la convolución!) dicen cuánto hay que saltar en esa lista para avanzar una unidad en cada dimensión. Para un tensor contiguo de forma (N, C, H, W) los strides son \( (CHW,\; HW,\; W,\; 1) \): dentro de un canal las filas están seguidas, y para cambiar de canal hay que saltar \( H\cdot W \) casillas. En NHWC son \( (HWC,\; WC,\; C,\; 1) \).</p>
 
 <div class="callout recuerda">
-  <span class="lbl">Experimento de arriba: «dónde vive cada número en memoria», con todo detalle</span>
+  <span class="lbl">Experimento de arriba: «¿En qué orden se guardan los números de una imagen?», con todo detalle</span>
   <p><strong>Haz esto.</strong> Toca una casilla de los planos (o de la fila de memoria) y mira su posición. Pulsa «NHWC» y vuelve a tocarla. Luego pulsa «NCHW + channels_last» y compara los strides con los de NHWC. Cambia C, H y W (con C = 3 son las tres láminas de tinta, roja, verde y azul, de un póster en miniatura).</p>
   <p><strong>Fíjate en.</strong> En NCHW los números de un canal están seguidos (0, 1, 2…); en NHWC los canales de un píxel están seguidos y los de un mismo canal quedan separados por C casillas. El tercer botón es lo que obtienes con <code>permute</code>: la forma <em>lógica</em> es NCHW pero la memoria sigue siendo NHWC, y por eso <code>is_contiguous()</code> da <code>False</code>.</p>
 </div>
@@ -260,7 +283,7 @@
 <p>Los mensajes sobre canales llevan una pista: la forma que PyTorch <em>vio</em> (por ejemplo <code>input[5, 8, 8, 1]</code>) y el número de canales que <em>leyó</em> (<code>got 8 channels</code>). Si ese número es en realidad tu altura o anchura, tienes NHWC. Si es tu tamaño de lote, te falta la dimensión de canal.</p>
 
 <div class="callout recuerda">
-  <span class="lbl">Experimento de arriba: «qué hace nn.Conv2d con el tensor que le das», con todo detalle</span>
+  <span class="lbl">Experimento de arriba: «¿Qué tensores acepta nn.Conv2d y cómo los lee?», con todo detalle</span>
   <p><strong>Haz esto.</strong> Elige uno por uno los tensores de la lista con <code>nn.Conv2d(1, 8, 3)</code> y mira el mensaje. Cambia a <code>nn.Conv2d(3, 8, 3)</code>: ¿qué tensores valen ahora? Cambia el dtype a <code>uint8</code> y repite.</p>
   <p><strong>Fíjate en.</strong> Solo hay un formato recomendable: (N, C, H, W) con C igual a <code>in_channels</code> y <code>float32</code>. Una imagen suelta (C, H, W) también se acepta, pero devuelve la salida sin lote. El tipo <code>uint8</code> falla siempre, incluso con la forma correcta, y su error se muestra antes que el de la forma. Los mensajes son los de PyTorch real (se han comprobado las 28 combinaciones).</p>
 </div>

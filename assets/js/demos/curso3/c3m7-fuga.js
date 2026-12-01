@@ -47,22 +47,22 @@ Lab.register("curso3/c3m7-fuga", function (root, api) {
     res = { leak: leak, fair: fair, mLeak: api.math.mean(leak), mFair: api.math.mean(fair) };
   }
 
-  var view = api.view(root, { aspect: 1.9, minH: 250, maxH: 330, label: "Acierto al predecir si le gusta una película, con la selección de columnas hecha antes o después del reparto, 30 repeticiones" });
-  var plot = api.plot(view, { xr: [0, 3], yr: [0.3, 1], xticks: 3, yticks: 7, grid: true, pad: { l: 44, r: 12, t: 12, b: 46 },
-    xfmt: function () { return ""; }, yfmt: function (v) { return Math.round(v * 100) + "%"; } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Películas (n)", min: 30, max: 200, step: 10, value: S.n, onInput: function (v) { S.n = v; update(); } });
-  ui.slider({ label: "Columnas de ruido por película (p)", min: 20, max: 500, step: 20, value: S.p, onInput: function (v) { S.p = v; update(); } });
-  ui.slider({ label: "Columnas que se eligen (k)", min: 1, max: 30, step: 1, value: S.k, onInput: function (v) { S.k = v; update(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Columnas de ruido por película", min: 20, max: 500, step: 20, value: S.p, onInput: function (v) { S.p = v; update(); } });
+  ui.slider({ label: "2 · Películas en la tabla", min: 30, max: 200, step: 10, value: S.n, onInput: function (v) { S.n = v; update(); } });
+  ui.slider({ label: "Columnas que se quedan (las más parecidas a la etiqueta)", min: 1, max: 30, step: 1, value: S.k, onInput: function (v) { S.k = v; update(); } });
   ui.button("Otro sorteo de datos", function () { S.seed = S.seed % 9 + 1; update(); });
-  api.legend(root, [[api.colors().terracota, "elegir ANTES de repartir (fuga)"], [api.colors().cobalto, "elegir solo con el train (correcto)"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.9, minH: 260, maxH: 330, label: "Acierto al predecir si le gusta una película, con la selección de columnas hecha antes o después del reparto, 30 repeticiones" });
+  var plot = api.plot(view, { xr: [0, 3], yr: [0.3, 1], xticks: 3, yticks: 7, grid: true, pad: { l: 54, r: 12, t: 12, b: 50 },
+    xfmt: function () { return ""; }, yfmt: function (v) { return Math.round(v * 100) + "%"; }, ylabel: "acierto en el test" });
 
   function draw(ctx, w, h, C) {
     plot.axes(ctx);
     if (!res) return;
-    var b = plot.box, cols = [[1, res.leak, res.mLeak, C.terracota, "ANTES de repartir"], [2, res.fair, res.mFair, C.cobalto, "DESPUÉS (solo train)"]];
+    var b = plot.box, cols = [[1, res.leak, res.mLeak, C.terracota, "elige mirando", "TODAS las filas"], [2, res.fair, res.mFair, C.cobalto, "elige mirando", "solo el train"]];
     D.line(ctx, b.x, plot.y(0.5), b.x + b.w, plot.y(0.5), C.muted, 1.5, [5, 4]);
-    D.text(ctx, "azar", b.x + 4, plot.y(0.5) - 5, { size: 10.5, color: C.muted });
+    D.text(ctx, "azar (50 %)", b.x + 4, plot.y(0.5) - 5, { size: 11, color: C.muted });
     cols.forEach(function (c) {
       var cx = plot.x(c[0]), bw = Math.min(70, b.w / 3 * 0.55);
       var y0 = plot.y(0.3), y1 = plot.y(Math.max(0.3, c[2]));
@@ -73,17 +73,20 @@ Lab.register("curso3/c3m7-fuga", function (root, api) {
       });
       D.line(ctx, cx - bw / 2 - 4, y1, cx + bw / 2 + 4, y1, C.ink, 2.4);
       D.text(ctx, Math.round(c[2] * 100) + " %", cx, y0 - 8, { align: "center", size: 13, weight: 700, color: C.ink });
-      D.text(ctx, w < 420 ? c[4].split(" ")[0] : c[4], cx, b.y + b.h + 17, { align: "center", size: w < 420 ? 10 : 11.5, weight: 600, color: C.ink2 });
+      D.text(ctx, c[4], cx, b.y + b.h + 16, { align: "center", size: 11, color: C.ink2 });
+      D.text(ctx, c[5], cx, b.y + b.h + 31, { align: "center", size: 11.5, weight: 700, color: c[3] });
     });
   }
   view.draw(draw);
 
   function update() {
     compute();
-    out.set("<b>" + S.n + " películas, " + S.p + " columnas de ruido puro, eliges " + S.k + "</b> (media de " + REP + " sorteos)" +
-      "<br>Elegir ANTES de repartir: <span class='bad'><b>" + (res.mLeak * 100).toFixed(1).replace(".", ",") + " %</b></span> de acierto en el test" +
-      "<br>Elegir solo con el train: <span class='good'><b>" + (res.mFair * 100).toFixed(1).replace(".", ",") + " %</b></span> (el azar puro)" +
-      "<br>Fuga: <b>+" + ((res.mLeak - res.mFair) * 100).toFixed(1).replace(".", ",") + " puntos</b> de acierto que no existen: es como haber ojeado el final (el test) antes de predecir.");
+    var pc = function (v) { return (v * 100).toFixed(1).replace(".", ","); };
+    out.set("La tabla tiene <b>" + S.n + " películas</b> y <b>" + S.p + " columnas de números al azar</b>: ninguna dice nada de verdad sobre si gustó. Se quedan las <b>" + S.k + "</b> que más se parecen a la etiqueta y se predice el test (media de " + REP + " sorteos)." +
+      "<br>Eligiendo con <b>todas las filas</b> (test incluido): <span class='bad'><b>" + pc(res.mLeak) + " %</b> de acierto</span>." +
+      "<br>Eligiendo <b>solo con el train</b>: <span class='good'><b>" + pc(res.mFair) + " %</b>, lo mismo que tirar una moneda</span>." +
+      "<br>" + (res.mLeak - res.mFair > 0.05 ? "<span class='bad'>⚠ Son <b>" + pc(res.mLeak - res.mFair) + " puntos</b> de acierto falsos: el selector ya había visto las respuestas del test.</span>"
+                                             : "<span class='good'>✓ Aquí la fuga apenas se nota (" + pc(res.mLeak - res.mFair) + " puntos).</span>"));
     view.redraw();
   }
   update();

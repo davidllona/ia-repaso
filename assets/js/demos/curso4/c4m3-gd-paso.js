@@ -41,19 +41,10 @@ Lab.register("curso4/c4m3-gd-paso", function (root, api) {
   function mse(w, b) { var s = 0, i; for (i = 0; i < n; i++) { var e = w * X[i] + b - Y[i]; s += e * e; } return s / n; }
   function grad(w, b) { var gw = 0, gb = 0, i; for (i = 0; i < n; i++) { var e = w * X[i] + b - Y[i]; gw += 2 * e * X[i] / n; gb += 2 * e / n; } return [gw, gb]; }
   w = w0; b = b0; k = 0; trail = [[w, b]]; hist = [mse(w, b)]; status = "run";
-  var row = api.el("div", { class: "lab-row" }); root.appendChild(row);
-  var p1 = api.el("div", { style: { minWidth: 0 } }), p2 = api.el("div", { style: { minWidth: 0 } }); row.appendChild(p1); row.appendChild(p2);
-  var vA = api.view(p1, { aspect: 1.05, minH: 250, label: "Las tres películas (presupuesto y horas vistas) y la recta actual" });
-  var pA = api.plot(vA, { xr: [0, 4], yr: [-2, 12], xticks: 4, yticks: 7, xlabel: "presupuesto x (×10 M€)", ylabel: "horas vistas y", pad: { l: 40, r: 12, t: 12, b: 36 } });
-  var coarse = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
-  var vB = api.view(p2, { aspect: 1.05, minH: 250, drag: !coarse, label: "Mapa del coste con el camino del descenso; haz clic para elegir el punto de partida" });
-  var pB = api.plot(vB, { xr: [-1, 7], yr: [-5, 3], xticks: 4, yticks: 4, xlabel: "w", ylabel: "b", pad: { l: 40, r: 12, t: 12, b: 36 } });
-  var heat = makeHeat(vB);
-  var vC = api.view(root, { aspect: 4.2, minH: 120, maxH: 170, label: "Curva de aprendizaje: log del MSE frente al paso" });
-  var pC = api.plot(vC, { xr: [0, 60], yr: [-6, 3], xticks: 6, yticks: 3, xlabel: "paso", yfmt: function (t) { return "1e" + t; }, pad: { l: 46, r: 12, t: 8, b: 32 } });
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
   var ui = api.controls(root);
-  var sl = ui.slider({ label: "learning rate (lr)", min: 0.005, max: 0.3, step: 0.005, value: lr, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { lr = v; reset(); } });
-  ui.toggle({ label: "Centrar x (presupuesto − media: −1, 0, 1)", value: false, onChange: function (on) { centered = on; setData(); } });
+  var sl = ui.slider({ label: "1 · Learning rate (tamaño del paso, lr)", min: 0.005, max: 0.3, step: 0.005, value: lr, fmt: function (v) { return fc(v, 3); }, onInput: function (v) { lr = v; reset(); } });
+  ui.toggle({ label: "2 · Centrar x (presupuesto − media: −1, 0, 1)", value: false, onChange: function (on) { centered = on; setData(); } });
   ui.button("Un paso", function () { if (!loop.running) step(); }, "primary");
   var bPlay = ui.button("Ejecutar", function () {
     if (loop.running) { loop.stop(); return; }
@@ -63,6 +54,16 @@ Lab.register("curso4/c4m3-gd-paso", function (root, api) {
   ui.button("Volver al inicio", function () { reset(); });
   var out = api.readout(root);
 
+  var row = api.el("div", { class: "lab-row" }); root.appendChild(row);
+  var p1 = api.el("div", { style: { minWidth: 0 } }), p2 = api.el("div", { style: { minWidth: 0 } }); row.appendChild(p1); row.appendChild(p2);
+  var vA = api.view(p1, { aspect: 1.05, minH: 250, label: "Las tres películas (presupuesto y horas vistas) y la recta actual" });
+  var pA = api.plot(vA, { xr: [0, 4], yr: [-2, 12], xticks: 4, yticks: 7, xlabel: "presupuesto x (×10 M€)", ylabel: "horas vistas y", pad: { l: 40, r: 12, t: 12, b: 36 } });
+  var coarse = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
+  var vB = api.view(p2, { aspect: 1.05, minH: 250, drag: !coarse, label: "Mapa del coste con el camino del descenso; haz clic para elegir el punto de partida" });
+  var pB = api.plot(vB, { xr: [-1, 7], yr: [-5, 3], xticks: 4, yticks: 4, xlabel: "w", ylabel: "b", pad: { l: 40, r: 12, t: 12, b: 36 } });
+  var heat = makeHeat(vB);
+  var vC = api.view(root, { aspect: 3.4, minH: 150, maxH: 190, label: "Curva de aprendizaje: log del MSE frente al paso" });
+  var pC = api.plot(vC, { xr: [0, 60], yr: [-6, 3], xticks: 6, yticks: 3, xlabel: "paso", yfmt: function (t) { return t === 0 ? "1" : t > 0 ? "10" + "⁰¹²³⁴⁵⁶"[t] : "10⁻" + "⁰¹²³⁴⁵⁶"[-t]; }, pad: { l: 46, r: 12, t: 8, b: 32 } });
   function setData() {
     X = centered ? [-1, 0, 1] : [1, 2, 3];
     pA.xr = centered ? [-2, 2] : [0, 4]; pB.yr = centered ? [-1, 9] : [-5, 3];
@@ -98,24 +99,25 @@ Lab.register("curso4/c4m3-gd-paso", function (root, api) {
     for (i = 0; i < trail.length && i < 80; i++) D.circle(ctx, pB.x(trail[i][0]), pB.y(trail[i][1]), 3, C.paper, C.cobaltoInk, 1.2);
     D.circle(ctx, pB.x(w), pB.y(b), 6.5, C.cobalto, C.paper, 2);
     ctx.restore();
-    D.text(ctx, "amarillo = mínimo; clic = nueva partida", bx.x + 8, bx.y + 16, { size: 10.5, color: C.ink, weight: 600 });
+    D.text(ctx, "amarillo = fondo · clic = otra salida", bx.x + 8, bx.y + 16, { size: 11, color: C.ink, weight: 600 });
   }
   function drawC(ctx, W, H, C) {
     var D = api.d, mx = Math.max(60, Math.ceil((hist.length - 1) / 60) * 60);
     pC.xr = [0, mx]; pC.axes(ctx); ctx.save(); pC.clip(ctx);
     D.path(ctx, hist.map(function (m, i) { return [pC.x(i), pC.y(api.math.clamp(Math.log(Math.max(m, 1e-12)) / Math.LN10, -6, 3))]; }), C.terracota, 2.5);
     ctx.restore();
+    D.text(ctx, "error (MSE) en cada paso", pC.box.x + pC.box.w - 6, pC.box.y + 14, { size: 11, color: C.terracotaInk, weight: 600, align: "right" });
   }
-  function f3(v) { return Math.abs(v) > 1e6 ? v.toExponential(1) : v.toFixed(3); }
+  function f3(v) { return Math.abs(v) > 1e6 ? v.toExponential(1) : fc(v, 3); }
   function redraw() {
     vA.redraw(); vB.redraw(); vC.redraw();
     var g = grad(w, b), m = mse(w, b), msg = "";
-    if (status === "converge") msg = "<br><span class='good'>CONVERGE: MSE &lt; 1e-6 en " + k + " pasos. (w, b) = (" + w.toFixed(3) + ", " + b.toFixed(3) + ").</span>";
-    else if (status === "diverge") msg = "<br><span class='bad'>DIVERGE: cada paso se pasa del fondo y acaba más arriba. lr demasiado grande para esta forma de valle.</span>";
-    else if (status === "limit") msg = "<br><span class='bad'>3000 pasos y aún sin asentarse.</span>";
-    out.set("paso <b>" + k + "</b> · w = <b>" + f3(w) + "</b> · b = <b>" + f3(b) + "</b> · MSE = <b>" + (m > 1e6 ? m.toExponential(1) : m.toFixed(4)) + "</b><br>" +
-      "gradiente: dw = <b>" + f3(g[0]) + "</b>, db = <b>" + f3(g[1]) + "</b><br>" +
-      "siguiente: w = " + f3(w) + " − " + lr.toFixed(3) + "·(" + f3(g[0]) + ") = <b>" + f3(w - lr * g[0]) + "</b> · b = " + f3(b) + " − " + lr.toFixed(3) + "·(" + f3(g[1]) + ") = <b>" + f3(b - lr * g[1]) + "</b>" + msg);
+    if (status === "converge") msg = "<br><span class='good'>✓ Llega al fondo (error por debajo de 0,000001) en <b>" + k + " pasos</b>: w = " + fc(w, 3) + ", b = " + fc(b, 3) + ".</span>";
+    else if (status === "diverge") msg = "<br><span class='bad'>⚠ <b>Diverge</b>: cada paso se pasa del fondo y acaba más arriba que el anterior. El lr es demasiado grande para este valle.</span>";
+    else if (status === "limit") msg = "<br><span class='bad'>⚠ 3000 pasos y aún no se ha asentado.</span>";
+    out.set("Paso <b>" + k + "</b>. Ahora w = <b>" + f3(w) + "</b>, b = <b>" + f3(b) + "</b> y el error es <b>MSE = " + (m > 1e6 ? m.toExponential(1) : fc(m, 4)) + "</b>.<br>" +
+      "Pendiente (gradiente): <b>" + f3(g[0]) + "</b> en w y <b>" + f3(g[1]) + "</b> en b. El siguiente paso va cuesta abajo, lr × pendiente:<br>" +
+      "w = " + f3(w) + " − " + fc(lr, 3) + " × (" + f3(g[0]) + ") = <b>" + f3(w - lr * g[0]) + "</b> · b = " + f3(b) + " − " + fc(lr, 3) + " × (" + f3(g[1]) + ") = <b>" + f3(b - lr * g[1]) + "</b>" + msg);
   }
   function pick(px, py) {
     if (!pB.inside(px, py)) return;

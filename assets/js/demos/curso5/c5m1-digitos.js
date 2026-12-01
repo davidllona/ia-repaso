@@ -16,17 +16,17 @@ Lab.register("curso5/c5m1-digitos", function (root, api) {
     fw.p = M.softmax(fw.logit);
   }
 
-  var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
-  row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
-  var vG = api.view(colA, { aspect: 1.0, minH: 240, maxH: 380, drag: true, label: "Cuadrícula de 8 por 8 píxeles donde se dibuja el dígito" });
-  var vH = api.view(colB, { aspect: 1.0, minH: 240, maxH: 380, label: "Las 16 neuronas ocultas: sus pesos como imagen de 8 por 8 y su activación" });
-  var vO = api.view(root, { aspect: 3.6, minH: 120, maxH: 190, label: "Probabilidad que da la red a cada dígito del 0 al 9" });
   var ui = api.controls(root), out = api.readout(root);
   var sIdx = ui.slider({ label: "Dígito de test nº", min: 1, max: SAMPLES.length, step: 1, value: 1, fmt: function (v) { return v; }, onInput: function (v) { load(v - 1); update(); } });
   ui.segmented({ label: "Herramienta", value: "pencil", options: [["pencil", "Lápiz"], ["eraser", "Goma"]], onChange: function (v) { S.mode = v; } });
   ui.button("Borrar todo", function () { S.pix = new Array(64).fill(0); S.fromSample = false; update(); }, "warm");
   ui.button("Otro dígito de test ▶", function () { var n = (S.idx + 1) % SAMPLES.length; sIdx.set(n + 1, true); load(n); update(); }, "primary");
 
+  var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
+  row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
+  var vG = api.view(colA, { aspect: 1.0, minH: 240, maxH: 380, drag: true, label: "Cuadrícula de 8 por 8 píxeles donde se dibuja el dígito" });
+  var vH = api.view(colB, { aspect: 1.0, minH: 240, maxH: 380, label: "Las 16 neuronas ocultas: sus pesos como imagen de 8 por 8 y su activación" });
+  var vO = api.view(root, { aspect: 3.6, minH: 120, maxH: 190, label: "Probabilidad que da la red a cada dígito del 0 al 9" });
   /* --- dibujar con el ratón o el dedo --- */
   function cellAt(px, py) {
     var g = gridBox(); var cx = Math.floor((px - g.x) / g.s * 8), cy = Math.floor((py - g.y) / g.s * 8);
@@ -74,7 +74,7 @@ Lab.register("curso5/c5m1-digitos", function (root, api) {
       diverge(ctx, C, px, py, sz, W1[j]);
       var act = fw.h[j] > 0;
       D.rect(ctx, px, py, sz, sz, null, act ? C.ink : C.line, act ? 1 + 3.5 * fw.h[j] / mxh : 1);
-      D.text(ctx, "h" + (j + 1) + " = " + fw.h[j].toFixed(1), px + sz / 2, py + sz + 13, { size: 10.5, mono: true, align: "center", weight: act ? 700 : 400, color: act ? C.ink : C.muted });
+      D.text(ctx, "h" + (j + 1) + " = " + fw.h[j].toFixed(1), px + sz / 2, py + sz + 13, { size: 11, mono: true, align: "center", weight: act ? 700 : 400, color: act ? C.ink : C.muted });
     }
   });
   vO.draw(function (ctx, w, h, C) {
@@ -85,7 +85,7 @@ Lab.register("curso5/c5m1-digitos", function (root, api) {
       var x = gap + k * (bw + gap), bh = (base - top) * fw.p[k];
       D.rect(ctx, x, base - bh, bw, bh, k === best ? C.cobalto : C.cobaltoWash, C.ink, 1);
       D.text(ctx, String(k), x + bw / 2, h - 6, { size: 13, weight: 700, align: "center", color: k === best ? C.cobaltoInk : C.ink2 });
-      if (fw.p[k] >= 0.02) D.text(ctx, (fw.p[k] * 100).toFixed(0) + "%", x + bw / 2, base - bh - 4, { size: 10.5, mono: true, align: "center", color: C.ink });
+      if (fw.p[k] >= 0.02) D.text(ctx, (fw.p[k] * 100).toFixed(0) + "%", x + bw / 2, base - bh - 4, { size: 11, mono: true, align: "center", color: C.ink });
     }
   });
 
@@ -93,12 +93,14 @@ Lab.register("curso5/c5m1-digitos", function (root, api) {
     forward();
     var order = fw.p.map(function (p, k) { return [p, k]; }).sort(function (a, b) { return b[0] - a[0]; });
     var nAct = fw.h.filter(function (v) { return v > 0; }).length, empty = S.pix.every(function (v) { return v === 0; });
-    var msg = "Predicción: <b>" + order[0][1] + "</b> (" + (order[0][0] * 100).toFixed(1) + " %) · segunda opción: " + order[1][1] + " (" + (order[1][0] * 100).toFixed(1) + " %)<br>" +
-      "Neuronas ocultas activas (h &gt; 0): <b>" + nAct + " de 16</b> · mayor logit = " + Math.max.apply(null, fw.logit).toFixed(2);
+    var pc = function (v) { return (v * 100).toFixed(0) + " %"; };
+    var msg = empty ? "La cuadrícula está vacía: dibuja un dígito arrastrando sobre ella." :
+      "La red dice que es un <b>" + order[0][1] + "</b> (" + pc(order[0][0]) + "); su segunda opción es el " + order[1][1] + " (" + pc(order[1][0]) + ").";
     if (S.fromSample) {
       var ok = order[0][1] === SAMPLES[S.idx].y;
-      msg += "<br>Etiqueta real de este dígito de test: <b>" + SAMPLES[S.idx].y + "</b> " + (ok ? "<span class='good'>✓ acierta</span>" : "<span class='bad'>✗ la red se equivoca</span>");
-    } else msg += empty ? "<br>La cuadrícula está vacía: dibuja un dígito con el lápiz." : "<br>Dibujo tuyo: no hay etiqueta real; fíjate en cuánta confianza tiene la red.";
+      msg += " Es el dígito de test nº " + (S.idx + 1) + ", que de verdad es un <b>" + SAMPLES[S.idx].y + "</b>: " + (ok ? "<span class='good'>✓ acierta.</span>" : "<span class='bad'>⚠ se equivoca.</span>");
+    } else if (!empty) msg += order[0][0] < 0.7 ? " <span class='bad'>⚠ Con tu dibujo duda bastante: no se parece a los dígitos con los que entrenó.</span>" : " Es tu dibujo: no hay respuesta correcta guardada, fíjate en su seguridad.";
+    msg += "<br>Se encienden <b>" + nAct + " de 16</b> neuronas ocultas (las de borde grueso; cuanto más grueso, más activa).";
     out.set(msg);
     vG.redraw(); vH.redraw(); vO.redraw();
   }

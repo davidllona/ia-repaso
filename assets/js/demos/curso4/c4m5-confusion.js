@@ -18,12 +18,11 @@ Lab.register("curso4/c4m5-confusion", function (root, api) {
     for (i = 0; i < DATA.y.length; i++) cm[+DATA.y.charAt(i)][+pr.charAt(i)]++;
     return cm;
   }
+  var ui = api.controls(root), out = api.readout(root);
+  ui.slider({ label: "Época del entrenamiento", min: 0, max: EPS.length - 1, step: 1, value: S.e, fmt: function (v) { return EPS[v] === 0 ? "0 (sin entrenar)" : EPS[v]; }, onInput: function (v) { S.e = v; update(); } });
+  ui.toggle({ label: "Mostrar % de cada fila", value: false, onChange: function (v) { S.pct = v; update(); } });
   var view = api.view(root, { aspect: 1.05, minH: 300, maxH: 470, drag: false, label: "Matriz de confusión de diez por diez: filas la clase real, columnas la predicha" });
   var geo = {};
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.68rem, 2.5vw, .8rem)";
-  ui.slider({ label: "época del entrenamiento", min: 0, max: EPS.length - 1, step: 1, value: S.e, fmt: function (v) { return EPS[v] === 0 ? "0 (sin entrenar)" : EPS[v]; }, onInput: function (v) { S.e = v; update(); } });
-  ui.toggle({ label: "Mostrar % de cada fila (recall)", value: false, onChange: function (v) { S.pct = v; update(); } });
   view.pointer({ down: function (px, py) {
     var c = Math.floor((px - geo.x0) / geo.cs), r = Math.floor((py - geo.y0) / geo.cs);
     if (c < 0 || c > 9 || r < 0 || r > 9) return; S.r = r; S.c = c; update();
@@ -32,8 +31,8 @@ Lab.register("curso4/c4m5-confusion", function (root, api) {
     var cm = matrix(EPS[S.e]), cs = Math.floor(Math.min((w - 54) / 10, (h - 62) / 10)), x0 = Math.round((w - 10 * cs) / 2) + 14, y0 = 40, i, j;
     geo = { cs: cs, x0: x0, y0: y0 };
     var pa = rgb(C.surface), ol = rgb(C.oliva), te = rgb(C.terracota);
-    D.text(ctx, "clase predicha por el modelo", x0 + 5 * cs, 14, { size: 11, weight: 700, align: "center", color: C.ink2 });
-    D.text(ctx, "real", x0 - 34, y0 + 5 * cs, { size: 11, weight: 700, align: "center", color: C.ink2, rotate: -Math.PI / 2 });
+    D.text(ctx, "lo que dijo el modelo", x0 + 5 * cs, 14, { size: 11, weight: 700, align: "center", color: C.ink2 });
+    D.text(ctx, "dígito real", x0 - 34, y0 + 5 * cs, { size: 11, weight: 700, align: "center", color: C.ink2, rotate: -Math.PI / 2 });
     for (i = 0; i < 10; i++) {
       D.text(ctx, String(i), x0 + i * cs + cs / 2, y0 - 8, { size: 11, mono: true, align: "center", weight: i === S.c ? 700 : 400, color: i === S.c ? C.ink : C.muted });
       D.text(ctx, String(i), x0 - 10, y0 + i * cs + cs / 2 + 4, { size: 11, mono: true, align: "center", weight: i === S.r ? 700 : 400, color: i === S.r ? C.ink : C.muted });
@@ -57,11 +56,12 @@ Lab.register("curso4/c4m5-confusion", function (root, api) {
     for (i = 0; i < 10; i++) for (j = 0; j < 10; j++) { tot += cm[i][j]; if (i === j) tr += cm[i][j]; }
     var k = S.r, tp = cm[k][k], rs = 0, cs = 0;
     for (j = 0; j < 10; j++) rs += cm[k][j]; for (i = 0; i < 10; i++) cs += cm[i][k];
-    var fn = rs - tp, fp = cs - tp, prec = cs ? tp / cs : 0, rec = rs ? tp / rs : 0;
-    out.set("Época <b>" + ep + "</b> · diagonal = " + tr + " de " + tot + " → exactitud (accuracy) = <b>" + (tr / tot).toFixed(4) + "</b><br>" +
-      "Celda marcada: real <b>" + S.r + "</b> → predicho <b>" + S.c + "</b>: <b>" + cm[S.r][S.c] + "</b> imágenes" + (S.r === S.c ? " (acierto)" : " (error)") + "<br>" +
-      "Clase " + k + ": TP = " + tp + ", FN = " + fn + " (resto de su fila), FP = " + fp + " (resto de su columna)<br>" +
-      "recall = " + tp + "/" + rs + " = <b>" + rec.toFixed(3) + "</b> · precisión = " + tp + "/" + cs + " = <b>" + (cs ? prec.toFixed(3) : "—") + "</b>");
+    var pc = function (a, b) { return b ? (100 * a / b).toFixed(0) + " %" : "—"; }, n = cm[S.r][S.c];
+    var txt = (ep === 0 ? "Época 0 (sin entrenar)" : "Época <b>" + ep + "</b>") + ": acierta <b>" + tr + " de " + tot + "</b> imágenes de test (<b>" + (100 * tr / tot).toFixed(1).replace(".", ",") + " %</b>, la exactitud o <i>accuracy</i>).<br>";
+    txt += S.r === S.c ? "Celda marcada (diagonal): <b>" + n + "</b> imágenes de un " + S.r + " que el modelo reconoció bien."
+      : (n ? "Celda marcada: <b>" + n + "</b> " + (n === 1 ? "imagen" : "imágenes") + " de un <b>" + S.r + "</b> que el modelo tomó por un <b>" + S.c + "</b>." : "Celda marcada: ninguna imagen de un <b>" + S.r + "</b> se tomó por un <b>" + S.c + "</b>.");
+    txt += "<br>Del dígito " + k + ": de los " + rs + " que había, reconoció " + tp + " (<b>recall " + pc(tp, rs) + "</b>); de las " + cs + " veces que dijo «" + k + "», acertó " + tp + " (<b>precisión " + pc(tp, cs) + "</b>).";
+    out.set(txt);
     view.redraw();
   }
   update();

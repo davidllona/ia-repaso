@@ -16,15 +16,16 @@ Lab.register("curso3/c3m5-clip-precipicio", function (root, api) {
     }
     return { ws: ws, gs: gs };
   }
-  var view = api.view(root, { aspect: 2.1, minH: 230, maxH: 340, drag: !coarse, label: "Pérdida con un precipicio y los recorridos del descenso sin recorte y con clipnorm" });
+  var ui = api.controls(root);
+  var sW = ui.slider({ label: "1 · Peso inicial w (o arrastra el círculo hueco)", min: -2, max: 3.4, step: 0.1, value: S.w0, fmt: function (v) { return fc(v, 1); }, onInput: function (v) { S.w0 = v; update(); } });
+  ui.slider({ label: "2 · Límite del recorte (clipnorm)", min: 0.5, max: 20, step: 0.5, value: S.c, fmt: function (v) { return fc(v, 1); }, onInput: function (v) { S.c = v; update(); } });
+  ui.slider({ label: "Learning rate η", min: 0.01, max: 0.2, step: 0.01, value: S.lr, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { S.lr = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.1, minH: 240, maxH: 340, drag: !coarse, label: "Pérdida con un precipicio y los recorridos del descenso sin recorte y con clipnorm" });
   var plot = api.plot(view, { xr: [-8, 4], yr: [0, 6], xticks: 6, yticks: 3, xlabel: "peso w", ylabel: "pérdida", pad: { l: 40, r: 14, t: 14, b: 34 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "learning rate η", min: 0.01, max: 0.2, step: 0.01, value: S.lr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.lr = v; update(); } });
-  ui.slider({ label: "clipnorm c", min: 0.5, max: 20, step: 0.5, value: S.c, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.c = v; update(); } });
-  ui.slider({ label: "w inicial (también puedes arrastrar el punto)", min: -2, max: 3.4, step: 0.1, value: S.w0, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w0 = v; update(); } });
-  api.legend(root, [[api.colors().terracota, "sin recorte"], [api.colors().cobalto, "con clipnorm"]]);
+  function fc(v, k) { return v.toFixed(k).replace(".", ",").replace("-", "−"); }
   view.pointer({ down: function (px) { setW(px); }, drag: function (px) { setW(px); } });
-  function setW(px) { S.w0 = Math.round(M.clamp(plot.ix(px), -2, 3.4) * 10) / 10; update(); }
+  function setW(px) { S.w0 = Math.round(M.clamp(plot.ix(px), -2, 3.4) * 10) / 10; sW.set(S.w0, true); update(); }
 
   function drawPath(ctx, p, col, dy, C) {
     var i, pts = [];
@@ -45,17 +46,21 @@ Lab.register("curso3/c3m5-clip-precipicio", function (root, api) {
     drawPath(ctx, path(false), C.terracota, 0, C); drawPath(ctx, path(true), C.cobalto, 0, C);
     ctx.restore();
     var pn = path(false), last = pn.ws[Math.min(1, pn.ws.length - 1)];
-    if (last < -8) D.text(ctx, "← el primer paso lo lanza fuera de la gráfica (w = " + last.toFixed(1) + ")", b.x + 8, b.y + 18, { size: 11, color: C.terracotaInk, weight: 600 });
+    if (last < -8) D.text(ctx, "← sin recorte, el 1.er paso lo lanza fuera (w = " + fc(last, 1) + ")", b.x + 8, b.y + 18, { size: 11, color: C.terracotaInk, weight: 600 });
   }
   view.draw(draw);
 
   function update() {
-    var a = path(false), c = path(true), g0 = g(S.w0);
-    function at(p, k) { var v = p.ws[Math.min(k, p.ws.length - 1)]; return Math.abs(v) > 1e5 ? v.toExponential(1) : v.toFixed(2); }
-    out.set("Gradiente inicial en w = " + S.w0.toFixed(1) + ": <b>" + g0.toFixed(1) + "</b> → paso sin recorte = η·g = <b>" + (S.lr * g0).toFixed(2) + "</b>; con clipnorm = " + S.c.toFixed(1) + " → paso = <b>" + (S.lr * Math.min(Math.abs(g0), S.c) * Math.sign(g0)).toFixed(2) + "</b> (nunca más de η·c = " + (S.lr * S.c).toFixed(2) + ")" +
-      "<br>w tras 1 paso: sin recorte <b>" + at(a, 1) + "</b> · con clipnorm <b>" + at(c, 1) + "</b>" +
-      "<br>w tras " + STEPS + " pasos: sin recorte <b>" + at(a, STEPS) + "</b> · con clipnorm <b>" + at(c, STEPS) + "</b> (el mínimo está en w ≈ " + WMIN.toFixed(2) + ", con pérdida " + f(WMIN).toFixed(3) + ")" +
-      "<br>pérdida final: sin recorte <b class='bad'>" + f(M.clamp(a.ws[a.ws.length - 1], -1e3, 1e3)).toFixed(2) + "</b> · con clipnorm <b class='good'>" + f(c.ws[c.ws.length - 1]).toFixed(2) + "</b>");
+    var a = path(false), c = path(true), g0 = g(S.w0), recorta = Math.abs(g0) > S.c;
+    function at(p, k) { var v = p.ws[Math.min(k, p.ws.length - 1)]; return Math.abs(v) > 1e5 ? "muy lejos" : fc(v, 2); }
+    var la = f(M.clamp(a.ws[a.ws.length - 1], -1e3, 1e3)), lc = f(c.ws[c.ws.length - 1]);
+    var txt = "En w = " + fc(S.w0, 1) + " el gradiente (la pendiente) vale <b>" + fc(g0, 1) + "</b>" + (g0 > 20 ? ": estás contra la pared, casi vertical" : "") + ". ";
+    if (recorta) txt += "Sin recorte, el paso sería η·g = <b>" + fc(S.lr * g0, 2) + "</b>, y el peso salta a <b>" + at(a, 1) + "</b>." +
+      "<br>Con clipnorm = " + fc(S.c, 1) + " el gradiente se encoge a " + fc(S.c, 1) + ", así que el paso no pasa de η·c = <b>" + fc(S.lr * S.c, 2) + "</b>: el peso baja a <b>" + at(c, 1) + "</b>.";
+    else txt += "No pasa del límite (" + fc(S.c, 1) + "): <b>el recorte no hace nada</b> en este paso.";
+    txt += "<br>Tras " + STEPS + " pasos, la pérdida es <b>" + fc(la, 2) + "</b> sin recorte y <b>" + fc(lc, 2) + "</b> con recorte (el mínimo, en w ≈ " + fc(WMIN, 2) + ", vale " + fc(f(WMIN), 3) + "). " +
+      (la > lc * 3 ? "<span class='good'>✓ El recorte evita el salto.</span>" : (Math.abs(la - lc) < 0.005 ? "Las dos acaban igual." : "<span class='good'>Las dos llegan cerca del mínimo: aquí el recorte solo frena un poco.</span>"));
+    out.set(txt);
     view.redraw();
   }
   update();

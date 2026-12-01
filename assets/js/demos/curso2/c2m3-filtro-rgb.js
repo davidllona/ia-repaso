@@ -7,25 +7,26 @@ Lab.register("curso2/c2m3-filtro-rgb", function (root, api) {
   var KR = [[1, 0, -1], [1, 0, -1], [1, 0, -1]];
   var KG = [[0, 1, 0], [1, -4, 1], [0, 1, 0]];
   var KB = [[1, 1, 1], [0, 0, 0], [-1, -1, -1]];
-  var CH = [{ n: "Canal R", img: R, k: KR }, { n: "Canal G", img: G, k: KG }, { n: "Canal B", img: B, k: KB }];
+  var CH = [{ n: "Rojo", img: R, k: KR }, { n: "Verde", img: G, k: KG }, { n: "Azul", img: B, k: KB }];
   var N = 5, F = 3, M = N - F + 1;          // 5×5, filtro 3×3, mapa 3×3
   var pos = 0, bias = 2, ver = "pix", relu = true, nf = 16, visto = [true, false, false, false, false, false, false, false, false];
   var playing = false;
 
+  var ui = api.controls(root), out = api.readout(root);
   var grid = api.el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,140px),1fr))", gap: "8px" } });
   root.appendChild(grid);
   function cellDiv() { var c = api.el("div", { style: { minWidth: "0" } }); grid.appendChild(c); return c; }
   var vs = CH.map(function (c) { return api.view(cellDiv(), { aspect: 1, minH: 140, maxH: 260, label: c.n + " de la imagen 5×5, con la ventana 3×3 marcada" }); });
   var vOut = api.view(cellDiv(), { aspect: 1, minH: 140, maxH: 260, label: "Mapa de salida 3×3 del filtro" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui2 = api.controls(root);
 
   var slPos = ui.slider({ label: "Posición de la ventana", min: 0, max: M * M - 1, step: 1, value: 0, fmt: function (v) { return (v + 1) + " de " + (M * M); }, onInput: function (v) { pos = v; visto[v] = true; update(); } });
-  ui.slider({ label: "Sesgo del filtro (b)", min: -6, max: 6, step: 1, value: bias, onInput: function (v) { bias = v; update(); } });
+  ui2.slider({ label: "Sesgo del filtro (b)", min: -6, max: 6, step: 1, value: bias, onInput: function (v) { bias = v; update(); } });
   ui.segmented({ label: "Dentro de la ventana, ver…", options: [["pix", "píxeles"], ["pes", "pesos"], ["pro", "productos"]], value: ver, onChange: function (v) { ver = v; update(); } });
-  ui.slider({ label: "Filtros en la capa (F)", min: 1, max: 64, step: 1, value: nf, onInput: function (v) { nf = v; update(); } });
+  ui2.slider({ label: "Filtros en la capa (F)", min: 1, max: 64, step: 1, value: nf, onInput: function (v) { nf = v; update(); } });
   ui.button("Siguiente posición", function () { slPos.set((pos + 1) % (M * M)); });
   var playBtn = ui.button("Reproducir", function () { if (playing) loop.stop(); else start(); });
-  ui.toggle({ label: "ReLU", value: relu, onChange: function (v) { relu = v; update(); } });
+  ui2.toggle({ label: "ReLU (negativos → 0)", value: relu, onChange: function (v) { relu = v; update(); } });
   var loop = api.loop(function () {
     if (pos >= M * M - 1) return false;
     slPos.set(pos + 1); return true;
@@ -67,7 +68,7 @@ Lab.register("curso2/c2m3-filtro-rgb", function (root, api) {
   });
   vOut.draw(function (ctx, w, h, C) {
     var D = api.d, g = geom(vOut, M, 22), i, j;
-    D.text(ctx, "Mapa de salida 3×3", w / 2, 14, { size: 11, weight: 600, align: "center", color: C.ink2 });
+    D.text(ctx, "Mapa de salida (3×3)", w / 2, 14, { size: 11, weight: 600, align: "center", color: C.ink2 });
     for (i = 0; i < M; i++) for (j = 0; j < M; j++) {
       var k = i * M + j, x = g.x0 + j * g.sz, y = g.y0 + i * g.sz;
       D.rect(ctx, x, y, g.sz, g.sz, visto[k] ? C.markerWash : C.surface, C.line, 1);
@@ -78,10 +79,13 @@ Lab.register("curso2/c2m3-filtro-rgb", function (root, api) {
   function update() {
     vs.forEach(function (v) { v.redraw(); }); vOut.redraw();
     var r = parcial(CH[0], pos), gg = parcial(CH[1], pos), b = parcial(CH[2], pos), t = r + gg + b + bias;
-    out.set("Posición " + (pos + 1) + ": R <b>" + fmt(r) + "</b> + G <b>" + fmt(gg) + "</b> + B <b>" + fmt(b) + "</b> = " + fmt(r + gg + b) +
-      "; más el sesgo " + fmt(bias) + " = <b>" + fmt(t) + "</b>" + (relu ? " · ReLU → <b>" + Math.max(0, t) + "</b>" : "") +
-      "<br>Un filtro = 3·3·3 = <b>27 pesos</b> + 1 sesgo = 28 números, y da <b>un solo número</b> por posición." +
-      "<br>Con <b>" + nf + "</b> filtro" + (nf > 1 ? "s" : "") + ": salida 3×3×" + nf + " (" + nf + " mapa" + (nf > 1 ? "s" : "") + ") · parámetros (3·3·3 + 1)·" + nf + " = <b>" + (28 * nf).toLocaleString("es-ES") + "</b>");
+    var fin0 = relu ? Math.max(0, t) : t;
+    out.set("Posición <b>" + (pos + 1) + "</b> de 9. Cada canal aporta su propia suma: rojo <b>" + fmt(r) + "</b>, verde <b>" + fmt(gg) + "</b>, azul <b>" + fmt(b) + "</b>. " +
+      "Se juntan y se añade el sesgo: " + fmt(r) + " + " + fmt(gg) + " + " + fmt(b) + " + (" + fmt(bias) + ") = <b>" + fmt(t) + "</b>" +
+      (relu ? (t < 0 ? ", y ReLU lo convierte en <b>0</b>" : " (ReLU lo deja igual)") : "") +
+      ". Ese <b>único número</b> (" + fmt(fin0) + ") va a la casilla amarilla del mapa." +
+      "<br>Un filtro son 3 × 3 × 3 = <b>27 pesos</b> + 1 sesgo = 28 números. Tu capa tiene <b>" + nf + "</b> filtro" + (nf > 1 ? "s" : "") +
+      ": saca " + nf + " mapa" + (nf > 1 ? "s" : "") + " (salida 3×3×" + nf + ") y aprende 28 × " + nf + " = <b>" + (28 * nf).toLocaleString("es-ES") + "</b> parámetros.");
   }
   update();
   return { destroy: function () { loop.stop(); } };

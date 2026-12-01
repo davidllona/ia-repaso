@@ -216,16 +216,17 @@ function compute() {
   if (method === "dbscan") { var d = dbscan(P, EPS, MIN); res = { lab: d.lab, type: d.type, prob: null, k: d.k }; }
   else { var h = HD.h[String(MCS[mi])]; var kk = 0; h.lab.forEach(function (l) { if (l + 1 > kk) kk = l + 1; }); res = { lab: h.lab, type: h.lab.map(function (l) { return l < 0 ? "ruido" : "nucleo"; }), prob: h.prob, k: kk }; }
 }
+var ui = api.controls(root);
+ui.segmented({ label: "1 · Algoritmo", options: [["dbscan", "DBSCAN (calculado aquí)"], ["hdbscan", "HDBSCAN (precalculado)"]], value: method, onChange: function (v) { method = v; compute(); update(); } });
+var sE = ui.slider({ label: "2 · DBSCAN: eps (radio)", min: 0.1, max: 2.5, step: 0.05, value: EPS, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { EPS = v; method = "dbscan"; syncSeg(); compute(); update(); } });
+var sM = ui.slider({ label: "2 · DBSCAN: min_samples (vecinos mínimos)", min: 2, max: 12, step: 1, value: MIN, onInput: function (v) { MIN = v; method = "dbscan"; syncSeg(); compute(); update(); } });
+var sH = ui.slider({ label: "3 · HDBSCAN: min_cluster_size (tamaño mínimo de grupo)", min: 0, max: MCS.length - 1, step: 1, value: mi, fmt: function (v) { return MCS[v]; }, onInput: function (v) { mi = v; method = "hdbscan"; syncSeg(); compute(); update(); } });
+ui.toggle({ label: "Ver los 3 grupos reales", value: false, onChange: function (v) { showTruth = v; update(); } });
+var out = api.readout(root);
 var view = api.view(root, { aspect: 1.6, minH: 230, maxH: 600, label: "Usuarios de tres grupos con densidades distintas (dos clubes de fans muy parecidos entre sí y un público general disperso) más usuarios sueltos, coloreados por DBSCAN o por HDBSCAN" });
 var plot = api.plot(view, { xr: [0, 16], yr: [0, 10], pad: { l: 18, r: 8, t: 8, b: 22 } });
-var ui = api.controls(root);
-ui.segmented({ label: "Algoritmo", options: [["dbscan", "DBSCAN (calculado aquí)"], ["hdbscan", "HDBSCAN (precalculado)"]], value: method, onChange: function (v) { method = v; compute(); update(); } });
-var sE = ui.slider({ label: "DBSCAN: eps", min: 0.1, max: 2.5, step: 0.05, value: EPS, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { EPS = v; method = "dbscan"; compute(); update(); } });
-var sM = ui.slider({ label: "DBSCAN: min_samples", min: 2, max: 12, step: 1, value: MIN, onInput: function (v) { MIN = v; method = "dbscan"; compute(); update(); } });
-var sH = ui.slider({ label: "HDBSCAN: min_cluster_size", min: 0, max: MCS.length - 1, step: 1, value: mi, fmt: function (v) { return MCS[v]; }, onInput: function (v) { mi = v; method = "hdbscan"; compute(); update(); } });
-ui.toggle({ label: "Ver los 3 grupos reales (clubes de fans y público general)", value: false, onChange: function (v) { showTruth = v; update(); } });
-var out = api.readout(root);
-var lg = api.el("div", { class: "lab-legend" }); lg.appendChild(api.el("span", { text: "forma y color = grupo" })); lg.appendChild(api.el("span", { text: "✕ usuario suelto (ruido)" })); lg.appendChild(api.el("span", { text: "en HDBSCAN, un punto más transparente = menos confianza (probabilities_)" })); root.appendChild(lg);
+/* que el botón pulsado de «1 · Algoritmo» siga al deslizador que se toca */
+function syncSeg() { var seg = root.querySelector(".seg"); if (seg) Array.prototype.forEach.call(seg.children, function (bt, k) { bt.setAttribute("aria-pressed", String((k === 0) === (method === "dbscan"))); }); }
 
 function fit() { var b = plot.box; plot.xr = [0, 10 * b.w / b.h]; }
 function draw(ctx, w, h, C) {
@@ -242,12 +243,13 @@ function draw(ctx, w, h, C) {
 function update() {
   view.redraw();
   var nn = res.lab.filter(function (l) { return l < 0; }).length, rec = recovered(res.lab);
-  var name = method === "dbscan" ? "DBSCAN (eps = " + EPS.toFixed(2) + ", min_samples = " + MIN + ")" : "HDBSCAN (min_cluster_size = " + MCS[mi] + ", sin eps)";
-  out.set((showTruth ? "<b>Mostrando los grupos reales</b> (✕ = usuario suelto sembrado)<br>" : "") + name + " → <b>" + res.k + " grupos</b> + <b>" + nn + " usuarios sueltos (ruido)</b><br>" +
-    "Grupos reales recuperados limpiamente (ni fundidos ni perdidos): <b>" + rec + " de 3</b>" +
-    (rec === 3 ? "<br><span class='good'>Los tres: el club de fans de la izquierda, el club vecino pegado a él y el público general disperso de la derecha.</span>" :
-      method === "dbscan" ? "<br><span class='bad'>" + (EPS < 0.9 ? "Con eps pequeño los dos clubes de fans se separan, pero el público general (disperso) se deshace en ruido." : "Con eps grande aparece el público general, pero los dos clubes de fans se funden en uno.") + "</span>" :
-        "<br><span class='bad'>min_cluster_size demasiado grande para el tamaño de estos grupos (55 usuarios cada uno).</span>"));
+  var name = method === "dbscan" ? "<b>DBSCAN</b> con radio " + EPS.toFixed(2).replace(".", ",") + " y " + MIN + " vecinos mínimos" : "<b>HDBSCAN</b> con grupos de al menos " + MCS[mi] + " usuarios (sin radio que elegir)";
+  out.set((showTruth ? "<b>Ahora ves los grupos reales</b> (✕ = usuarios sueltos). Desactiva el botón para volver al resultado del algoritmo.<br>" : "") +
+    name + ": encuentra <b>" + res.k + " grupo" + (res.k === 1 ? "" : "s") + "</b> y deja <b>" + nn + "</b> usuarios como ruido.<br>" +
+    "Grupos reales recuperados bien (ni fundidos con otro ni deshechos): <b>" + rec + " de 3</b>." +
+    (rec === 3 ? "<br><span class='good'>✓ Los tres: los dos clubes de fans (pegados, a la izquierda) y el público general disperso (a la derecha).</span>" :
+      method === "dbscan" ? "<br><span class='bad'>⚠ " + (EPS < 0.9 ? "Con un radio pequeño los dos clubes se separan, pero el público general, disperso, se deshace en ruido." : "Con un radio grande aparece el público general, pero los dos clubes de fans se funden en uno.") + "</span>" :
+        "<br><span class='bad'>⚠ Tamaño mínimo demasiado grande para estos grupos (55 usuarios cada club): HDBSCAN se vuelve tan prudente que funde los dos clubes.</span>"));
 }
 compute(); view.draw(draw); update();
 

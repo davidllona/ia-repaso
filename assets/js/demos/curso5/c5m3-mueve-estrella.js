@@ -15,7 +15,6 @@
 
   Lab.register("curso5/c5m3-mueve-estrella", function (root, api) {
     var D = api.d, S = { r: START[0], c: START[1] };
-    var view = api.view(root, { aspect: 1.75, minH: 200, maxH: 300, label: "Fotograma 6×6 con una estrella, las ventanas 2×2 del pooling y la salida 3×3" });
     var ui = api.controls(root), out = api.readout(root);
     function mover(dr, dc) { S.r = Math.max(0, Math.min(N - 1, S.r + dr)); S.c = Math.max(0, Math.min(N - 1, S.c + dc)); update(); }
     ui.button("← izquierda", function () { mover(0, -1); });
@@ -23,6 +22,7 @@
     ui.button("↑ arriba", function () { mover(-1, 0); });
     ui.button("↓ abajo", function () { mover(1, 0); });
     ui.button("Volver a (2, 2)", function () { S.r = START[0]; S.c = START[1]; update(); }, "primary");
+    var view = api.view(root, { aspect: 1.75, minH: 200, maxH: 300, label: "Fotograma 6×6 con una estrella, las ventanas 2×2 del pooling y la salida 3×3" });
 
     function grid(ctx, x0, y0, cs, n, val, hi, C, ventanas) {
       var i, j;
@@ -47,14 +47,15 @@
       grid(ctx, x0, top, cs, N, function (i, j) { return i === S.r && j === S.c ? 9 : 0; }, [Math.floor(S.r / 2) * 2, Math.floor(S.c / 2) * 2, 2], C, true);
       var y1 = top + (N * cs - 3 * cs) / 2;
       grid(ctx, x1, y1, cs, 3, function (i, j) { return now[i][j]; }, [Math.floor(S.r / 2), Math.floor(S.c / 2), 1], C, false);
-      D.text(ctx, same(now, base) ? "igual que al principio" : "distinta", x1 + 1.5 * cs, y1 + 3 * cs + 16, { size: 12, align: "center", weight: 700, color: same(now, base) ? C.olivaInk : C.terracotaInk });
+      D.text(ctx, same(now, base) ? "= igual que al principio" : "≠ distinta", x1 + 1.5 * cs, y1 + 3 * cs + 16, { size: 12, align: "center", weight: 700, color: same(now, base) ? C.olivaInk : C.terracotaInk });
     }
     view.draw(draw);
     function update() {
       var igual = same(pool(S.r, S.c), pool(START[0], START[1]));
-      out.set("estrella en (" + S.r + ", " + S.c + ") · ventana del pooling: filas " + Math.floor(S.r / 2) * 2 + "–" + (Math.floor(S.r / 2) * 2 + 1) + ", columnas " + Math.floor(S.c / 2) * 2 + "–" + (Math.floor(S.c / 2) * 2 + 1) + "<br>" +
-        "el mapa se ha movido con la estrella: <b>siempre</b> (equivariante)<br>" +
-        "salida del pooling: " + (igual ? "<span class='good'>igual que con la estrella en (2, 2)</span>" : "<span class='bad'>distinta: la estrella cambió de ventana</span>"));
+      var r0 = Math.floor(S.r / 2) * 2, c0 = Math.floor(S.c / 2) * 2;
+      out.set("La estrella está en la fila " + S.r + ", columna " + S.c + ". En el mapa de la lupa, el 9 está justo donde la estrella: si la mueves, <b>siempre</b> se mueve con ella." +
+        "<br>Cae en la ventana del pooling de filas " + r0 + "–" + (r0 + 1) + " y columnas " + c0 + "–" + (c0 + 1) + " (marco amarillo)." +
+        "<br>" + (igual ? "<span class='good'>✓ La salida del pooling es <b>igual</b> que con la estrella en (2, 2): sigue en la misma ventana.</span>" : "<span class='bad'>⚠ La salida del pooling es <b>distinta</b>: la estrella ha cambiado de ventana.</span>"));
       view.redraw();
     }
     update();

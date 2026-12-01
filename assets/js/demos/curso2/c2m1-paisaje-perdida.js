@@ -18,9 +18,8 @@ Lab.register("curso2/c2m1-paisaje-perdida", function (root, api) {
   var p2 = api.plot(v2, { xr: [0, 3], yr: [0, 8], xticks: 3, yticks: 4, xlabel: "x · nota de la crítica", ylabel: "y · tu nota", pad: { l: 40, r: 12, t: 14, b: 36 } });
 
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  var slEta = ui.slider({ label: "Learning rate η", min: 0.02, max: 0.5, step: 0.01, value: S.eta, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.eta = v; update(); } });
-  var slW = ui.slider({ label: "Punto de partida w₀", min: -2, max: 6, step: 0.5, value: 0, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w0 = v; restart(); } });
+  var slEta = ui.slider({ label: "1 · Tamaño del paso η (learning rate)", min: 0.02, max: 0.5, step: 0.01, value: S.eta, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.eta = v; update(); } });
+  var slW = ui.slider({ label: "2 · Peso inicial w₀", min: -2, max: 6, step: 0.5, value: 0, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.w0 = v; restart(); } });
   var running = false, loop = null;
   function step() {
     var w = cur(); if (!isFinite(w) || Math.abs(w) > 1e6) { S.busted = true; return false; }
@@ -83,18 +82,23 @@ Lab.register("curso2/c2m1-paisaje-perdida", function (root, api) {
   }
 
   function update() {
-    var w = cur(), n = S.hist.length - 1, f = 1 - 5 * S.eta, ok = isFinite(w) && Math.abs(w) < 1e6;
-    var msg;
-    if (Math.abs(f) < 1e-9 && S.eta > 0.1) msg = "|1 − 5η| = 1: salta de un lado a otro sin acercarse nunca.";
-    else if (Math.abs(f) < 1e-9) msg = "factor 0: llega al mínimo exacto en un solo paso.";
-    else if (Math.abs(f) > 1) msg = "<span class='bad'>|1 − 5η| = " + Math.abs(f).toFixed(2) + " &gt; 1: cada paso se aleja más del mínimo. DIVERGE.</span>";
-    else if (f < 0) msg = "<span class='good'>1 − 5η = " + f.toFixed(2) + " &lt; 0: salta de un lado a otro, pero cada salto es más corto: converge.</span>";
-    else msg = "<span class='good'>1 − 5η = " + f.toFixed(2) + ": baja suave, el error se multiplica por " + f.toFixed(2) + " en cada paso.</span>";
-    if (!ok) { out.set("Iteración " + n + ": el peso se ha disparado (|w| &gt; 10⁶).<br><span class='bad'>El learning rate era demasiado grande: la pérdida crece en vez de bajar.</span><br>" + msg); }
-    else out.set(
-      "Iteración <b>" + n + "</b> · w = <b>" + w.toFixed(4) + "</b> · L(w) = <b>" + (L(w) > 1e5 ? L(w).toExponential(2) : L(w).toFixed(4)) + "</b><br>" +
-      "Gradiente g = dL/dw = 5·(w − 2) = <b>" + G(w).toFixed(4) + "</b><br>" +
-      "Paso: w ← w − η·g = " + w.toFixed(4) + " − " + S.eta.toFixed(2) + "·(" + G(w).toFixed(4) + ") = <b>" + (w - S.eta * G(w)).toFixed(4) + "</b><br>" + msg);
+    var w = cur(), n = S.hist.length - 1, f = 1 - 5 * S.eta, ok = isFinite(w) && Math.abs(w) < 1e6, af = Math.abs(f);
+    var msg = "Con η = <b>" + S.eta.toFixed(2) + "</b>, en cada paso la distancia al mínimo se multiplica por 1 − 5η = <b>" + f.toFixed(2) + "</b>: ";
+    if (af < 1e-6) msg += "<span class='good'>✓ llega al mínimo exacto en un solo paso.</span>";
+    else if (Math.abs(af - 1) < 1e-6) msg += "<span class='bad'>⚠ la distancia no se encoge nunca: rebota de un lado a otro para siempre.</span>";
+    else if (af > 1) msg += "<span class='bad'>⚠ la distancia crece en cada paso: el entrenamiento DIVERGE (se aleja cada vez más).</span>";
+    else if (f < 0) msg += "<span class='good'>✓ salta de un lado a otro del mínimo, pero cada salto es más corto: llega.</span>";
+    else msg += "<span class='good'>✓ baja sin pasarse" + (f > 0.6 ? ", aunque despacio" : "") + ".</span>";
+    if (!ok) { out.set("Paso " + n + ": el peso se ha disparado (más de un millón).<br><span class='bad'>⚠ El paso era demasiado grande: la pérdida crece en vez de bajar.</span><br>" + msg); }
+    else {
+      var g = G(w), wn = w - S.eta * g;
+      out.set(
+        (n === 0 ? "Aún no has dado ningún paso. " : "Llevas <b>" + n + "</b> " + (n === 1 ? "paso" : "pasos") + ". ") +
+        "El peso vale <b>w = " + +w.toFixed(4) + "</b> y la pérdida <b>" + (L(w) > 1e5 ? L(w).toExponential(2) : +L(w).toFixed(4)) + "</b> (el mínimo es w = 2, pérdida 0).<br>" +
+        "La pendiente aquí es 5·(w − 2) = <b>" + +g.toFixed(4) + "</b>" +
+        (Math.abs(g) < 1e-9 ? ": suelo plano, ya estás en el fondo." : g < 0 ? " (negativa: subir w baja la pérdida)." : " (positiva: bajar w baja la pérdida).") +
+        " Siguiente paso: w − η·pendiente = " + +w.toFixed(4) + " − " + S.eta.toFixed(2) + "·(" + +g.toFixed(4) + ") = <b>" + +wn.toFixed(4) + "</b>.<br>" + msg);
+    }
     v1.redraw(); v2.redraw();
   }
   v1.draw(drawL); v2.draw(drawD); update();

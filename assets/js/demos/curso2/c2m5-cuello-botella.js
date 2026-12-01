@@ -151,9 +151,8 @@ Lab.register("curso2/c2m5-cuello-botella", function (root, api) {
     var io = new IntersectionObserver(function (es) { if (es[0].isIntersecting) { io.disconnect(); fn(); } });
     io.observe(root);
   }
-  var view = api.view(root, { aspect: 1.15, minH: 330, maxH: 470, label: "Pósters de juguete originales y reconstruidos por el autoencoder, y curva del error" });
-  api.legend(root, [[api.colors().cobalto, "Autoencoder (error en pósters de test)"], [api.colors().terracota, "PCA con k componentes"], [api.colors().muted, "imagen media (no usa información)"]]);
   var ui = api.controls(root), out = api.readout(root), btn;
+  var view = api.view(root, { aspect: 1.15, minH: 330, maxH: 470, label: "Pósters de juguete originales y reconstruidos por el autoencoder, y curva del error" });
   ui.segmented({ label: "Tamaño del cuello de botella (k)", options: [[1, "1"], [2, "2"], [4, "4"], [8, "8"], [16, "16"]], value: k,
     onChange: function (v) { k = v; init(); train(CHUNK); update(); } });
   btn = ui.button("Entrenar " + CHUNK + " épocas más", function () { train(CHUNK); }, "primary");
@@ -188,14 +187,15 @@ Lab.register("curso2/c2m5-cuello-botella", function (root, api) {
     api.d.line(ctx, cx0, Y(pca[k]), cx1, Y(pca[k]), C.terracota, 2, [6, 4]);
     var pts = hist.map(function (v, e) { return [E(e), Y(v)]; });
     api.d.path(ctx, pts, C.cobalto, 2.5);
-    api.d.text(ctx, "error (MSE, escala log)", 4, cy - 6, { size: 11, color: C.muted });
+    api.d.text(ctx, "error al reconstruir (cada raya, ×10)", 4, cy - 6, { size: 11, color: C.muted });
   });
   function f4(v) { return v.toFixed(4).replace(".", ","); }
   function update() {
     var m = hist[hist.length - 1], np = net.nParams, comp = (S * S) / k;
-    var cls = m < pca[k] ? "good" : "bad";
-    out.set("Cuello k = <b>" + k + "</b> → compresión " + (S * S) + "/" + k + " = <b>" + (comp % 1 ? comp.toFixed(1).replace(".", ",") : comp) + "×</b> · parámetros: <b>" + np + "</b> · épocas entrenadas: <b>" + epochs + "</b><br>" +
-      "Error en test: autoencoder <span class='" + cls + "'><b>" + f4(m) + "</b></span> · PCA con " + k + " componentes <b>" + f4(pca[k]) + "</b> · imagen media <b>" + f4(baseMse) + "</b>");
+    var compTxt = comp % 1 ? comp.toFixed(1).replace(".", ",") : comp;
+    out.set("Cuello de <b>" + k + "</b> número" + (k > 1 ? "s" : "") + ": cada póster de 64 números se comprime <b>" + compTxt + " veces</b>. Épocas entrenadas: <b>" + epochs + "</b>" + (loop && epochs < target ? " (entrenando…)" : "") + "." +
+      "<br>Error al reconstruir pósters que no vio: autoencoder <b>" + f4(m) + "</b> · PCA con " + k + " número" + (k > 1 ? "s" : "") + " <b>" + f4(pca[k]) + "</b> · dibujar siempre el póster medio <b>" + f4(baseMse) + "</b>." +
+      "<br>" + (m < pca[k] ? "<span class='good'>✓ Con el mismo espacio, el autoencoder reconstruye mejor que PCA.</span>" : "<span class='bad'>⚠ Aquí PCA gana: con un cuello tan ancho, la red ya no está obligada a aprender la estructura.</span>"));
     view.redraw();
   }
   update();

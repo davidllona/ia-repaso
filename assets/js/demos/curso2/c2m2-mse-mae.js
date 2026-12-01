@@ -7,7 +7,7 @@ Lab.register("curso2/c2m2-mse-mae", function (root, api) {
   ];
   var view = api.view(root, { aspect: 1.25, minH: 300, maxH: 420, label: "Arriba, la nota real y la predicha de tres películas; abajo, cuánto aporta cada película al MSE y al MAE" });
   var ui = api.controls(root), out = api.readout(root);
-  var sl = ui.slider({ label: "Nota que predice para Shrek (la real es 2)", min: 0, max: 10, step: 0.5, value: 4, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { pelis[2].pred = v; update(); } });
+  var sl = ui.slider({ label: "Nota que la red predice para Shrek (la real es 2)", min: 0, max: 10, step: 0.5, value: 4, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { pelis[2].pred = v; update(); } });
   ui.button("Volver al ejemplo (4)", function () { pelis[2].pred = 4; sl.set(4, true); update(); });
 
   function cols(C) { return [C.cobalto, C.oliva, C.terracota]; }
@@ -55,10 +55,13 @@ Lab.register("curso2/c2m2-mse-mae", function (root, api) {
     var sq = errs.map(function (e) { return e * e; }), ab = errs.map(function (e) { return Math.abs(e); });
     var mse = (sq[0] + sq[1] + sq[2]) / 3, mae = (ab[0] + ab[1] + ab[2]) / 3;
     var sS = sq[0] + sq[1] + sq[2], sA = ab[0] + ab[1] + ab[2];
-    out.set("Errores: " + errs.map(function (e) { return n(e, 1); }).join(" · ") +
-      "<br>MSE = (" + sq.map(function (v) { return n(v); }).join(" + ") + ") / 3 = <b>" + n(mse) + "</b> · RMSE = <b>" + n(Math.sqrt(mse)) + "</b>" +
-      "<br>MAE = (" + ab.map(function (v) { return n(v, 1); }).join(" + ") + ") / 3 = <b>" + n(mae) + "</b>" +
-      "<br>Shrek pesa el <b>" + (sS ? Math.round(100 * sq[2] / sS) : 0) + " %</b> del MSE y el <b>" + (sA ? Math.round(100 * ab[2] / sA) : 0) + " %</b> del MAE.");
+    var pS = sS ? Math.round(100 * sq[2] / sS) : 0, pA = sA ? Math.round(100 * ab[2] / sA) : 0;
+    function sg(e) { return (e > 0 ? "+" : "") + n(e, 1); }
+    out.set("Fallos (predicha − real): " + pelis.map(function (p, i) { return p.n + " <b>" + sg(errs[i]) + "</b>"; }).join(" · ") + "." +
+      "<br><b>MSE</b> (media de los fallos al cuadrado) = (" + sq.map(function (v) { return n(v); }).join(" + ") + ") / 3 = <b>" + n(mse) + "</b>." +
+      "<br><b>MAE</b> (media de los fallos sin signo) = (" + ab.map(function (v) { return n(v, 1); }).join(" + ") + ") / 3 = <b>" + n(mae) + "</b>." +
+      "<br>El fallo de Shrek es el <b>" + pS + " %</b> del MSE y el <b>" + pA + " %</b> del MAE." +
+      (pS >= 80 && pS > pA + 5 ? " <span class='bad'>⚠ Al elevar al cuadrado, un fallo grande se come casi todo el MSE.</span>" : pS === 0 ? " <span class='good'>✓ Shrek acierta: no aporta nada.</span>" : ""));
   }
   update();
 });

@@ -5,18 +5,19 @@ Lab.register("curso3/c3m6-explorar", function (root, api) {
   var NC = 9, START = 2, GAMMA = 0.95, ALPHA = 0.5, EPIS = 300, SEEDS = 30, CAP = 100;
   var S = { decay: 0.99, seed0: 100, res: null };
   var v0 = api.view(root, { aspect: 7, minH: 56, maxH: 78, label: "Pasillo de cine con 9 puertas: la película de siempre (+1) en el extremo izquierdo, el estreno genial (+10) en el derecho, el agente empieza en la tercera" });
-  var v1 = api.view(root, { aspect: 1.75, minH: 230, maxH: 360, label: "Recompensa final media por episodio con cuatro estrategias de exploración" });
-  var p = api.plot(v1, { xr: [0, EPIS], yr: [0, 10], xticks: 6, yticks: 5, xlabel: "episodio de entrenamiento", ylabel: "recompensa final", pad: { l: 46, r: 16, t: 10, b: 36 } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Decaimiento de ε (ε ← ε·d cada episodio)", min: 0.9, max: 0.999, step: 0.001, value: S.decay, fmt: function (v) { return v.toFixed(3).replace(".", ","); }, onInput: function (v) { S.decay = v; run(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Cuánto baja ε cada episodio (ε ← ε × este número)", min: 0.9, max: 0.999, step: 0.001, value: S.decay, fmt: function (v) { return v.toFixed(3).replace(".", ","); }, onInput: function (v) { S.decay = v; run(); } });
   ui.button("Otras 30 semillas", function () { S.seed0 += 1000; run(); }, "primary");
+  var out = api.readout(root);
+  var v1 = api.view(root, { aspect: 1.75, minH: 240, maxH: 360, label: "Premio medio por episodio con cuatro estrategias de exploración" });
+  var p = api.plot(v1, { xr: [0, EPIS], yr: [0, 10], xticks: 6, yticks: 5, xlabel: "episodio de entrenamiento", ylabel: "premio del episodio", pad: { l: 46, r: 16, t: 10, b: 36 } });
 
   function schedules() {
     return [
-      { n: "ε = 0", e: function () { return 0; }, key: "ink" },
+      { n: "ε = 0 (nunca explora)", e: function () { return 0; }, key: "ink" },
       { n: "ε = 0,1", e: function () { return 0.1; }, key: "cobalto" },
       { n: "ε = 1 (azar)", e: function () { return 1; }, key: "muted", dash: [5, 4] },
-      { n: "ε decreciente", e: function (ep) { return Math.max(0.02, Math.pow(S.decay, ep)); }, key: "terracota" }
+      { n: "ε que va bajando", e: function (ep) { return Math.max(0.02, Math.pow(S.decay, ep)); }, key: "terracota" }
     ];
   }
   function train(sch, seed) {
@@ -63,7 +64,7 @@ Lab.register("curso3/c3m6-explorar", function (root, api) {
       D.rect(ctx, x + 1, m, cw - 2, ch, fill, C.ink, 1.2);
       if (lab) D.text(ctx, lab, x + cw / 2, m + ch / 2 + 4, { align: "center", size: Math.max(11, Math.min(12, cw / 3.2)), weight: 700, color: C.ink });
     }
-    D.text(ctx, "pasillo: la peli de siempre a 2 pasos, el estreno a 6", w / 2, h - 3, { align: "center", size: 11, color: C.muted });
+    D.text(ctx, "la peli de siempre (+1) a 2 pasos; el estreno (+10) a 6", w / 2, h - 3, { align: "center", size: 11, color: C.muted });
   }
   function drawCurve(ctx, w, h, C) {
     p.axes(ctx);
@@ -78,12 +79,16 @@ Lab.register("curso3/c3m6-explorar", function (root, api) {
   function f(v, k) { return v.toFixed(k === undefined ? 2 : k).replace(".", ","); }
   function update() {
     if (!S.res) return;
-    var C = api.colors(), TD = "padding:4px 6px;", s = "<table style='border-collapse:collapse;width:100%;font-size:13px'><tr><th style='text-align:left;" + TD + "'>Estrategia</th><th style='" + TD + "'>Recompensa media</th><th style='" + TD + "'>Llega al +10</th></tr>";
+    var C = api.colors(), TD = "padding:4px 6px;", s = "<table style='border-collapse:collapse;width:100%;font-size:13px'><tr><th style='text-align:left;" + TD + "'>Estrategia</th><th style='" + TD + "'>Premio medio al final</th><th style='" + TD + "'>Aprenden a ir al +10</th></tr>";
+    var dec = S.res[3], m3 = M.mean(dec.avg.slice(EPIS - 50));
     S.res.forEach(function (r) {
-      var last = r.avg.slice(EPIS - 50), m = M.mean(last);
-      s += "<tr><td style='" + TD + "'><i style='display:inline-block;width:10px;height:10px;background:" + C[r.sch.key] + ";margin-right:6px'></i>" + r.sch.n + "</td><td style='text-align:center;" + TD + "'><b>" + f(m) + "</b></td><td style='text-align:center;" + TD + "'><b>" + r.right + "</b>/" + SEEDS + "</td></tr>";
+      var m = M.mean(r.avg.slice(EPIS - 50));
+      s += "<tr><td style='" + TD + "'><i style='display:inline-block;width:10px;height:10px;background:" + C[r.sch.key] + ";margin-right:6px'></i>" + r.sch.n + "</td><td style='text-align:center;" + TD + "'><b>" + f(m) + "</b></td><td style='text-align:center;" + TD + "'><b>" + r.right + "</b> de " + SEEDS + "</td></tr>";
     });
-    out.set(s + "</table><div style='font-size:12px;margin-top:4px'>Recompensa media: últimos 50 episodios, promedio de 30 semillas. Llega al +10: semillas (de 30) cuya política final, sin explorar, termina en el estreno (+10).</div>");
+    var verd = m3 >= 8.5 ? "<span class='good'>✓ Con este ritmo, ε que va bajando explora al principio, encuentra el estreno y luego lo aprovecha.</span>"
+      : (dec.right <= 10 ? "<span class='bad'>⚠ ε baja tan deprisa que deja de explorar antes de encontrar el estreno.</span>"
+        : "<span class='bad'>⚠ Encuentra el estreno, pero ε baja tan despacio que sigue haciendo tonterías al azar y cobra menos.</span>");
+    out.set(s + "</table><div style='font-size:13px;margin-top:4px'>Premio medio: últimos 50 episodios, media de 30 semillas (30 agentes con distinta suerte). «Aprenden a ir al +10»: cuántos acaban, sin explorar, yendo al estreno.</div>" + verd);
     v1.redraw();
   }
   v0.draw(drawCorr); v1.draw(drawCurve); run();

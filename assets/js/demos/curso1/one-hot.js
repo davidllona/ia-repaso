@@ -2,11 +2,11 @@
 Lab.register("curso1/one-hot", function (root, api) {
   var plans = ["Basic", "Standard", "Premium"], A = 0, B = 2;
   var narrow = (root.clientWidth || 600) < 520;   // en móvil, los dos paneles uno encima del otro
-  var view = api.view(root, { aspect: narrow ? 0.82 : 2.3, minH: 220, label: "Comparación de dos codificaciones de la categoría plan" });
   var ui = api.controls(root), out = api.readout(root);
+  var view = api.view(root, { aspect: narrow ? 0.82 : 2.3, minH: 220, label: "Comparación de dos codificaciones de la categoría plan" });
   ui.select({ label: "Plan A", options: plans.map(function (p, i) { return [i, p]; }), value: A, onChange: function (v) { A = +v; update(); } });
   ui.select({ label: "Plan B", options: plans.map(function (p, i) { return [i, p]; }), value: B, onChange: function (v) { B = +v; update(); } });
-  var tbl = api.table(root, ["Codificación", "Plan A", "Plan B", "Distancia A–B"]);
+  var tbl = api.table(root, ["Cómo se codifica", "Plan A", "Plan B", "Distancia"]);
 
   function numeros(ctx, D, C, px, py, pw, ph, n) {
     D.text(ctx, n ? "Con números: 1, 2, 3" : "Con números: Basic=1, Standard=2, Premium=3", px + pw / 2, py + 20, { size: 12, align: "center", weight: 600, color: C.ink });
@@ -54,10 +54,12 @@ Lab.register("curso1/one-hot", function (root, api) {
   function update() {
     view.redraw();
     var dn = Math.abs(A - B);
-    tbl.set([["Números (1, 2, 3)", A + 1, B + 1, dn.toFixed(2)], ["One-Hot", vecs(A), vecs(B), (A === B ? 0 : Math.SQRT2).toFixed(2)]]);
-    out.set(A === B ? "Mismo plan: la distancia es 0 en las dos codificaciones." :
-      (dn === 2 ? "<span class='bad'>Con números, Basic y Premium parecen estar «el doble de lejos» que Basic y Standard. Es una relación que nosotros hemos inventado.</span>" :
-        "Con números, estos dos planes parecen estar a distancia 1.") + "<br><span class='good'>Con One-Hot, todas las parejas de planes distintos están a la misma distancia (1,41): ninguna se considera más parecida.</span>");
+    tbl.set([["Números (1, 2, 3)", A + 1, B + 1, dn.toFixed(2).replace(".", ",")], ["One-Hot", vecs(A), vecs(B), (A === B ? 0 : Math.SQRT2).toFixed(2).replace(".", ",")]]);
+    out.set(A === B ? "Has elegido el mismo plan dos veces: la distancia es 0 con las dos codificaciones. Elige dos planes distintos." :
+      "Comparas <b>" + plans[A] + "</b> con <b>" + plans[B] + "</b>.<br>" +
+      (dn === 2 ? "<span class='bad'>⚠ Con números (1, 2, 3) están a distancia <b>2</b>: el doble que cualquier otra pareja. Para el modelo, Basic y Premium son «muy distintos» y Standard queda «en medio». Esa relación la hemos inventado al poner los números.</span>"
+                : "Con números (1, 2, 3) están a distancia <b>1</b>. Pero Basic y Premium estarían a 2: el orden de los números crea distancias distintas según la pareja.") +
+      "<br><span class='good'>✓ Con One-Hot están a <b>1,41</b>, igual que cualquier otra pareja de planes distintos: ninguna se considera más parecida que otra.</span>");
   }
   view.draw(draw); update();
 });

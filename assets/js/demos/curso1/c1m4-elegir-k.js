@@ -214,22 +214,21 @@ function compute() {
 }
 function bestBy(f, dir) { var b = null; for (var k = 2; k <= KMAX; k++) if (!b || dir * f(res[k - 1]) > dir * f(b)) b = res[k - 1]; return b; }
 
-var row = api.el("div", { class: "lab-row" }), left = api.el("div"), right = api.el("div", { style: { display: "flex", flexDirection: "column", gap: "0.6rem" } });
-row.appendChild(left); row.appendChild(right); root.appendChild(row);
-var view = api.view(left, { aspect: 1.6, minH: 190, maxH: 420, label: "Usuarios coloreados según el tipo de espectador que encuentra K-Means con el K elegido" });
-var plot = api.plot(view, { xr: [0, 16], yr: [0, 10], pad: { l: 16, r: 6, t: 6, b: 20 } });
-var v1 = api.view(right, { aspect: 2.5, minH: 125, maxH: 200, label: "Curva del codo: inercia según K" });
-var p1 = api.plot(v1, { xr: [1, KMAX], yr: [0, 1], xticks: KMAX - 1, yticks: 2, pad: { l: 40, r: 10, t: 22, b: 22 }, xfmt: function (t) { return Math.round(t); } });
-var v2 = api.view(right, { aspect: 2.5, minH: 125, maxH: 200, label: "Silhouette medio según K" });
-var p2 = api.plot(v2, { xr: [1, KMAX], yr: [0, 1], xticks: KMAX - 1, yticks: 2, pad: { l: 40, r: 10, t: 22, b: 22 }, xfmt: function (t) { return Math.round(t); } });
-api.legend(root, [[api.colors().ink, "línea continua: el K que pruebas"], [api.colors().oliva, "línea discontinua: tipos de espectador reales"]]);
 var ui = api.controls(root);
+var ks = ui.slider({ label: "1 · K que pruebas (grupos que pides a K-Means)", min: 2, max: KMAX, step: 1, value: K, onInput: function (v) { K = v; update(); } });
+ui.slider({ label: "2 · Dispersión de cada grupo (gustos más variados)", min: 0.5, max: 2.2, step: 0.1, value: SD, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { SD = v; compute(); update(); } });
 ui.slider({ label: "Tipos de espectador que hay de verdad", min: 2, max: 6, step: 1, value: G, onInput: function (v) { G = v; compute(); K = Math.min(Math.max(2, K), KMAX); update(); } });
-ui.slider({ label: "Dispersión de cada grupo (gustos más variados)", min: 0.5, max: 2.2, step: 0.1, value: SD, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { SD = v; compute(); update(); } });
-var ks = ui.slider({ label: "K que pruebas", min: 2, max: KMAX, step: 1, value: K, onInput: function (v) { K = v; update(); } });
 ui.toggle({ label: "Marcar los tipos reales en las curvas", value: true, onChange: function (v) { showTrue = v; update(); } });
 ui.button("Datos nuevos", function () { seed += 5; compute(); update(); });
 var out = api.readout(root);
+var row = api.el("div", { class: "lab-row" }), left = api.el("div"), right = api.el("div", { style: { display: "flex", flexDirection: "column", gap: "0.6rem" } });
+row.appendChild(left); row.appendChild(right); root.appendChild(row);
+var view = api.view(left, { aspect: 1.6, minH: 190, maxH: 420, label: "Usuarios coloreados según el grupo que encuentra K-Means con el K elegido" });
+var plot = api.plot(view, { xr: [0, 16], yr: [0, 10], pad: { l: 16, r: 6, t: 6, b: 20 } });
+var v1 = api.view(right, { aspect: 2.5, minH: 135, maxH: 200, label: "Curva del codo: inercia según K" });
+var p1 = api.plot(v1, { xr: [1, KMAX], yr: [0, 1], xticks: KMAX - 1, yticks: 2, pad: { l: 40, r: 10, t: 22, b: 22 }, xfmt: function (t) { return Math.round(t); }, yfmt: function (v) { return v.toFixed(1).replace(".", ","); } });
+var v2 = api.view(right, { aspect: 2.5, minH: 135, maxH: 200, label: "Silhouette medio según K" });
+var p2 = api.plot(v2, { xr: [1, KMAX], yr: [0, 1], xticks: KMAX - 1, yticks: 2, pad: { l: 40, r: 10, t: 22, b: 22 }, xfmt: function (t) { return Math.round(t); }, yfmt: function (v) { return v.toFixed(1).replace(".", ","); } });
 var tbl = api.table(root, ["K", "Inercia", "Silhouette", "D-B"]);
 
 function fit() { var b = plot.box; plot.xr = [0, 10 * b.w / b.h]; }
@@ -253,22 +252,25 @@ function curve(ctx, plt, C, vals, label, col, bestK, yfmt, ymin) {
 }
 function draw1(ctx, w, h, C) {
   var vals = [[1, 1]]; for (var k = 2; k <= KMAX; k++) vals.push([k, res[k - 1].inertia / inertia1]);
-  curve(ctx, p1, C, vals, "Inercia (relativa a K = 1)", C.cobalto, null);
+  curve(ctx, p1, C, vals, "Inercia: el codo (1 = sin agrupar)", C.cobalto, null);
 }
 function draw2(ctx, w, h, C) {
   var vals = [], lo = 0; for (var k = 2; k <= KMAX; k++) { vals.push([k, res[k - 1].sil]); lo = Math.min(lo, res[k - 1].sil); }
   p2.yr = [Math.min(0, Math.floor(lo * 10) / 10), 1];
-  curve(ctx, p2, C, vals, "Silhouette medio (círculo = máximo)", C.terracota, bestBy(function (r) { return r.sil; }, 1).k);
+  curve(ctx, p2, C, vals, "Silhouette medio (aro = el más alto)", C.terracota, bestBy(function (r) { return r.sil; }, 1).k);
 }
 function update() {
   view.redraw(); v1.redraw(); v2.redraw();
+  var c = function (v, d) { return v.toFixed(d).replace(".", ","); };
   var r = res[K - 1], bs = bestBy(function (x) { return x.sil; }, 1), bd = bestBy(function (x) { return x.db; }, -1);
-  out.set("K = <b>" + K + "</b> → inercia = <b>" + r.inertia.toFixed(1) + "</b> · silhouette = <b>" + r.sil.toFixed(3) + "</b> · Davies–Bouldin (D-B) = <b>" + r.db.toFixed(3) + "</b><br>" +
-    "Mejor K según silhouette: <b>" + bs.k + "</b> · según Davies–Bouldin (menor es mejor): <b>" + bd.k + "</b> · tipos reales: <b>" + G + "</b><br>" +
-    (bs.k === G ? "<span class='good'>El silhouette acierta el número real de tipos de espectador.</span>" : "<span class='bad'>El silhouette ya no coincide con los " + G + " tipos reales: cuando los gustos se mezclan (más dispersión o más tipos en el mismo espacio) no hay un K «correcto» claro.</span>"));
+  out.set("Pidiendo <b>K = " + K + "</b> grupos: inercia <b>" + c(r.inertia, 1) + "</b> (" + Math.round(100 * r.inertia / inertia1) + " % de la de no agrupar), silhouette <b>" + c(r.sil, 3) + "</b> (más alto, mejor) y Davies–Bouldin <b>" + c(r.db, 3) + "</b> (más bajo, mejor).<br>" +
+    "El mejor K según el silhouette es <b>" + bs.k + "</b>; según Davies–Bouldin, <b>" + bd.k + "</b>. Tipos de espectador que hay de verdad: <b>" + G + "</b>.<br>" +
+    (bs.k === G && bd.k === G ? "<span class='good'>✓ Las dos métricas aciertan: los grupos están bien separados y el codo se ve claro.</span>"
+      : (bs.k === G || bd.k === G) ? "<span class='bad'>⚠ Las métricas discrepan entre sí: con los gustos más mezclados cada una ve un K distinto y el codo se borra.</span>"
+      : "<span class='bad'>⚠ Ninguna métrica coincide con los " + G + " tipos reales: cuando los gustos se mezclan no hay un K «correcto» claro y hay que decidir con criterio (¿qué grupos te sirven?).</span>"));
   tbl.set(res.slice(1).map(function (x) {
     var cur = x.k === K, f = function (t) { return cur ? "<b>" + t + "</b>" : t; };
-    return [f(x.k + (x.k === bs.k ? " ★" : "")), f(x.inertia.toFixed(1)), f(x.sil.toFixed(3)), f(x.db.toFixed(3))];
+    return [f(x.k + (x.k === bs.k ? " ★" : "")), f(x.inertia.toFixed(1).replace(".", ",")), f(x.sil.toFixed(3).replace(".", ",")), f(x.db.toFixed(3).replace(".", ","))];
   }));
 }
 compute(); view.draw(drawScatter); v1.draw(draw1); v2.draw(draw2); update();

@@ -3,9 +3,9 @@
    y añadir ruido al gradiente (como el ruido del mini-batch). Las reglas son las de Keras: SGD, SGD+momentum 0,9,
    Nesterov, RMSprop (rho 0,9) y Adam (β1 0,9; β2 0,999). */
 Lab.register("curso3/c3m5-optimizadores", function (root, api) {
-  var D = api.d, C0 = api.colors(), coarse = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
+  var D = api.d, coarse = !!(window.matchMedia && matchMedia("(pointer:coarse)").matches);
   var A = 3, MAXSTEPS = 400;
-  var KINDS = [["sgd", "SGD", "ink"], ["mom", "SGD + momentum", "terracota"], ["nes", "Nesterov", "marker"], ["rms", "RMSprop", "oliva"], ["adam", "Adam", "cobalto"]];
+  var KINDS = [["sgd", "SGD", "muted", "gris"], ["mom", "Momentum", "terracota", "naranja"], ["nes", "Nesterov", "marker", "amarillo"], ["rms", "RMSprop", "oliva", "verde"], ["adam", "Adam", "cobalto", "azul"]];
   var S = { lrExp: -2, noise: 0, start: [-1.5, 2.4], on: { sgd: true, mom: true, nes: false, rms: false, adam: true }, t: 0, run: null };
   function f(x, y) { return (1 - x) * (1 - x) + A * (y - x * x) * (y - x * x); }
   function grad(x, y) { return [-2 * (1 - x) - 4 * A * x * (y - x * x), 2 * A * (y - x * x)]; }
@@ -34,13 +34,9 @@ Lab.register("curso3/c3m5-optimizadores", function (root, api) {
   }
   function stepAll() { S.run.forEach(function (o) { if (S.on[o.id]) stepOne(o); }); S.t++; }
 
-  var view = api.view(root, { aspect: 1.9, minH: 250, maxH: 400, drag: !coarse, label: "Curvas de nivel de un valle curvo con los recorridos de los optimizadores elegidos" });
-  var plot = api.plot(view, { xr: [-2, 2], yr: [-1, 3], xticks: 4, yticks: 4, xlabel: "peso w₁", ylabel: "w₂", pad: { l: 40, r: 12, t: 12, b: 36 } });
   var ui = api.controls(root);
-  ui.slider({ label: "Learning rate η (el mismo para todos)", min: -3, max: -0.7, step: 0.05, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toFixed(3); }, onInput: function (v) { S.lrExp = v; restart(); } });
-  ui.slider({ label: "Ruido del gradiente (como un mini-batch pequeño)", min: 0, max: 3, step: 0.25, value: S.noise, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.noise = v; restart(); } });
   KINDS.forEach(function (k) {
-    ui.toggle({ label: k[1], value: S.on[k[0]], onChange: function (v) { S.on[k[0]] = v; restart(); } });
+    ui.toggle({ label: k[1] + " (" + k[3] + ")", value: S.on[k[0]], onChange: function (v) { S.on[k[0]] = v; restart(); } });
   });
   var running = false, loop = null;
   var btn = ui.button("▶ Correr", function () {
@@ -50,10 +46,13 @@ Lab.register("curso3/c3m5-optimizadores", function (root, api) {
     running = true; btn.textContent = "❚❚ Pausa"; loop.start();
   }, "primary");
   ui.button("Dar 1 paso", function () { halt(); if (S.t < MAXSTEPS) stepAll(); update(); });
-  ui.button("Reiniciar", function () { restart(); });
-  api.legend(root, KINDS.map(function (k) { return [k[2] === "ink" ? C0.ink : C0[k[2]], k[1]]; }));
-  var table = api.table(root, ["Optimizador", "f(w)", "dist.", "estado"]);
+  ui.button("Volver al inicio", function () { restart(); });
+  ui.slider({ label: "Learning rate η (el mismo para todos)", min: -3, max: -0.7, step: 0.05, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toFixed(3).replace(".", ","); }, onInput: function (v) { S.lrExp = v; restart(); } });
+  ui.slider({ label: "Ruido del gradiente (como un lote pequeño)", min: 0, max: 3, step: 0.25, value: S.noise, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.noise = v; restart(); } });
   var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.9, minH: 260, maxH: 400, drag: !coarse, label: "Mapa de un valle curvo (más azul = más pérdida) con los recorridos de los optimizadores elegidos" });
+  var plot = api.plot(view, { xr: [-2, 2], yr: [-1, 3], xticks: 4, yticks: 4, xlabel: "peso w₁", ylabel: "peso w₂", pad: { l: 40, r: 12, t: 12, b: 36 } });
+  var table = api.table(root, ["Optimizador", "Pérdida ahora", "Distancia al mínimo", "Estado"]);
   function halt() { running = false; if (loop) loop.stop(); btn.textContent = "▶ Correr"; }
   function restart() { halt(); init(); update(); }
   loop = api.loop(function () { stepAll(); stepAll(); stepAll(); update(); if (S.t >= MAXSTEPS) { halt(); return false; } }, { fps: 24 });
@@ -100,15 +99,24 @@ Lab.register("curso3/c3m5-optimizadores", function (root, api) {
   view.draw(draw);
 
   function update() {
-    var rows = [];
+    var rows = [], lleg = [], cam = [], fue = [];
     S.run.forEach(function (o, idx) {
       if (!S.on[o.id]) return;
       var p = o.p, fv = f(p[0], p[1]), d = Math.sqrt((p[0] - 1) * (p[0] - 1) + (p[1] - 1) * (p[1] - 1));
-      var st = o.dead ? "<span class='bad'>diverge</span>" : (d < 0.05 ? "<span class='good'>llegó</span>" : "en camino");
-      rows.push(["<b>" + KINDS[idx][1] + "</b>", o.dead ? "—" : fv.toFixed(4), o.dead ? "—" : d.toFixed(3), st]);
+      var nom = KINDS[idx][1];
+      var st = o.dead ? "<span class='bad'>se ha salido</span>" : (d < 0.05 ? "<span class='good'>llegó</span>" : "en camino");
+      (o.dead ? fue : (d < 0.05 ? lleg : cam)).push(nom);
+      rows.push(["<b>" + nom + "</b>", o.dead ? "—" : fv.toFixed(4).replace(".", ","), o.dead ? "—" : d.toFixed(3).replace(".", ","), st]);
     });
     table.set(rows);
-    out.set("Paso <b>" + S.t + "</b> de " + MAXSTEPS + " · η = <b>" + lr().toFixed(3) + "</b> · ruido = <b>" + S.noise.toFixed(2) + "</b> · inicio = (" + S.start[0].toFixed(2) + ", " + S.start[1].toFixed(2) + ")");
+    var L = lr().toFixed(3).replace(".", ",");
+    var txt = S.t === 0
+      ? "Todos salen del mismo punto con η = <b>" + L + "</b>. Pulsa <b>▶ Correr</b>: cada uno dará hasta " + MAXSTEPS + " pasos hacia el mínimo."
+      : "Paso <b>" + S.t + " de " + MAXSTEPS + "</b> con η = <b>" + L + "</b>." +
+        (lleg.length ? "<br><span class='good'>✓ Han llegado al mínimo: <b>" + lleg.join(", ") + "</b>.</span>" : "") +
+        (cam.length ? "<br>Siguen en camino: <b>" + cam.join(", ") + "</b>." : "") +
+        (fue.length ? "<br><span class='bad'>⚠ Se han salido del mapa (el paso era demasiado grande para ellos): <b>" + fue.join(", ") + "</b>.</span>" : "");
+    out.set(txt);
     view.redraw();
   }
   update();

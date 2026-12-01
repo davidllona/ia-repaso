@@ -4,14 +4,15 @@ Lab.register("curso4/c4m1-rangos", function (root, api) {
   var D = api.d;
   var DT = { float32: [4, true], float64: [8, true], int64: [8, false], int32: [4, false], int8: [1, false] };
   var st = { rank: 2, dims: [2, 3, 4], dtype: "float32", sel: null };
-  var view = api.view(root, { aspect: 2.1, minH: 210, maxH: 300, label: "Tensor dibujado como notas en celdas (usuarios por películas); pulsa una celda para ver su índice" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Rango (número de ejes)", value: 2, options: [[0, "0 · escalar"], [1, "1 · vector"], [2, "2 · matriz"], [3, "3 · cubo"]], onChange: function (v) { st.rank = v; st.sel = null; update(); } });
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · Número de ejes (rango)", value: 2, options: [[0, "0 · escalar"], [1, "1 · vector"], [2, "2 · matriz"], [3, "3 · cubo"]], onChange: function (v) { st.rank = v; st.sel = null; update(); } });
   var OPT = [[1, "1"], [2, "2"], [3, "3"], [4, "4"]];
   var s0 = ui.select({ label: "Tamaño del eje 0", value: 2, options: OPT, onChange: function (v) { st.dims[0] = +v; st.sel = null; update(); } });
   var s1 = ui.select({ label: "Tamaño del eje 1", value: 3, options: OPT, onChange: function (v) { st.dims[1] = +v; st.sel = null; update(); } });
   var s2 = ui.select({ label: "Tamaño del eje 2", value: 4, options: OPT, onChange: function (v) { st.dims[2] = +v; st.sel = null; update(); } });
-  ui.select({ label: "dtype", value: "float32", options: [["float32", "torch.float32 (4 bytes)"], ["float64", "torch.float64 (8 bytes)"], ["int64", "torch.int64 (8 bytes)"], ["int32", "torch.int32 (4 bytes)"], ["int8", "torch.int8 (1 byte)"]], onChange: function (v) { st.dtype = v; update(); } });
+  ui.select({ label: "3 · Tipo de número (dtype)", value: "float32", options: [["float32", "torch.float32 (4 bytes)"], ["float64", "torch.float64 (8 bytes)"], ["int64", "torch.int64 (8 bytes)"], ["int32", "torch.int32 (4 bytes)"], ["int8", "torch.int8 (1 byte)"]], onChange: function (v) { st.dtype = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.1, minH: 220, maxH: 300, label: "Tensor dibujado como notas en celdas (usuarios por películas); pulsa una celda para ver su índice" });
 
   function shape() { return st.dims.slice(0, st.rank); }
   function numel() { return shape().reduce(function (a, b) { return a * b; }, 1); }
@@ -57,13 +58,17 @@ Lab.register("curso4/c4m1-rangos", function (root, api) {
     var s = shape(), n = numel(), bytes = n * DT[st.dtype][0], r = st.rank;
     s0.el.disabled = r < 1; s1.el.disabled = r < 2; s2.el.disabled = r < 3;
     [s0, s1, s2].forEach(function (c, k) { c.el.parentNode.style.opacity = k < r ? 1 : 0.35; });
-    var h = "<b>t.shape</b> = torch.Size(" + (s.length === 1 ? "[" + s[0] + "]" : "[" + s.join(", ") + "]") + ") · <b>t.ndim</b> = " + r + " · <b>t.numel()</b> = " + (s.length ? s.join(" × ") + " = " : "") + n +
-      "<br><b>t.dtype</b> = torch." + st.dtype + " · memoria = " + n + " × " + DT[st.dtype][0] + " bytes = <b>" + bytes + " bytes</b>";
+    var que = r === 0 ? "una sola nota" : r === 1 ? "las notas de un usuario a " + s[0] + " películas" : r === 2 ? s[0] + " usuarios × " + s[1] + " películas" : s[0] + " meses × " + s[1] + " usuarios × " + s[2] + " películas";
+    var h = "Es un tensor de <b>" + r + (r === 1 ? " eje" : " ejes") + "</b> (<code>t.ndim</code> = " + r + ") con forma <b>" + fmtShape(s) + "</b>: " + que + "." +
+      "<br>Elementos (<code>t.numel()</code>): " + (s.length ? s.join(" × ") + " = " : "") + "<b>" + n + "</b>. Cada <code>" + st.dtype + "</code> ocupa " + DT[st.dtype][0] + (DT[st.dtype][0] === 1 ? " byte" : " bytes") +
+      ", así que en memoria son " + n + " × " + DT[st.dtype][0] + " = <b>" + bytes + " bytes</b>.";
     if (st.sel) {
       var k = st.sel, idx = r === 0 ? "t" : r === 1 ? "t[" + k[2] + "]" : r === 2 ? "t[" + k[1] + ", " + k[2] + "]" : "t[" + k[0] + ", " + k[1] + ", " + k[2] + "]";
-      var que = r === 0 ? "la nota" : r === 1 ? "película " + k[2] : r === 2 ? "usuario " + k[1] + ", película " + k[2] : "mes " + k[0] + ", usuario " + k[1] + ", película " + k[2];
-      h += "<br>Celda elegida: <b>" + idx + "</b> = " + val(flat(k[0], k[1], k[2]) + 1) + " (" + que + "; posición " + flat(k[0], k[1], k[2]) + " en memoria)";
-    } else h += "<br>Pulsa una celda para ver su índice.";
+      var donde = r === 0 ? "la única nota" : r === 1 ? "película " + k[2] : r === 2 ? "usuario " + k[1] + ", película " + k[2] : "mes " + k[0] + ", usuario " + k[1] + ", película " + k[2];
+      h += "<br>Celda pulsada: <b>" + idx + " = " + val(flat(k[0], k[1], k[2]) + 1) + "</b> (" + donde + "). " +
+        (r === 0 ? "Un escalar no tiene ejes: se nombra sin corchetes." : "Para señalarla hacen falta <b>" + r + (r === 1 ? " número" : " números") + "</b>, uno por eje.") +
+        " En memoria está en la posición " + flat(k[0], k[1], k[2]) + ".";
+    } else h += "<br>Pulsa una celda del dibujo para ver cómo se señala.";
     out.set(h); view.redraw();
   }
   update();

@@ -216,20 +216,19 @@ function placeInit(kind) {
   resetRun(); bestInertia = kmeansBest(P, K, 3, 10).inertia;
 }
 
-var view = api.view(root, { aspect: 1.6, minH: 230, maxH: 600, drag: true, label: "Usuarios de la plataforma situados según su gusto por la acción y por la comedia, con los centroides de K-Means, que se pueden arrastrar" });
-var plot = api.plot(view, { xr: [0, 16], yr: [0, 10], pad: { l: 18, r: 8, t: 8, b: 22 } });
-var ui = api.controls(root), out = api.readout(root);
-api.legend(root, [[api.colors().muted, "usuario sin grupo"], [api.colors().cobalto, "tipo 1"], [api.colors().terracota, "tipo 2"], [api.colors().oliva, "tipo 3"], [api.colors().marker, "tipo 4"]]);
-
-var kslider = ui.slider({ label: "K (cuántos tipos de espectador buscas)", min: 2, max: 6, step: 1, value: K, onInput: function (v) { K = v; placeInit("pp"); update(); } });
+var ui = api.controls(root);
+var kslider = ui.slider({ label: "K: cuántos grupos de espectadores buscas", min: 2, max: 6, step: 1, value: K, onInput: function (v) { K = v; placeInit("pp"); update(); } });
 ui.button("1 · Asignar usuarios", function () { doAssign(); update(); });
 ui.button("2 · Mover centroides", function () { doMove(); update(); });
 ui.button("Ejecutar hasta converger", function () { run(); }, "primary");
-ui.button("Centroides al azar", function () { placeInit("rand"); update(); });
-ui.button("Centroides k-means++", function () { placeInit("pp"); update(); });
 ui.button("Mala inicialización (ejemplo)", function () { K = 4; kslider.set(4, true); placeInit("bad"); update(); }, "warm");
+ui.button("Centroides k-means++", function () { placeInit("pp"); update(); });
+ui.button("Centroides al azar", function () { placeInit("rand"); update(); });
 ui.button("Datos nuevos", function () { seed += 3; genData(); placeInit(lastInit === "bad" ? "pp" : lastInit); update(); });
 ui.toggle({ label: "Zonas de influencia", value: true, onChange: function (v) { zones = v; view.redraw(); } });
+var out = api.readout(root);
+var view = api.view(root, { aspect: 1.6, minH: 230, maxH: 600, drag: true, label: "Usuarios de la plataforma situados según su gusto por la acción y por la comedia, con los centroides de K-Means, que se pueden arrastrar" });
+var plot = api.plot(view, { xr: [0, 16], yr: [0, 10], pad: { l: 18, r: 8, t: 8, b: 22 } });
 
 function doAssign() {
   var nl = kAssign(P, C);
@@ -292,16 +291,19 @@ function draw(ctx, w, h, Cc) {
 }
 function update() {
   view.redraw();
-  var stepTxt = { init: "centroides colocados", assigned: "usuarios asignados al centroide más cercano", updated: "centroides movidos a la media de su grupo" }[phase];
+  var c1 = function (v) { return v.toFixed(1).replace(".", ","); };
+  var stepTxt = { init: "Los " + K + " centroides (círculos grandes numerados) están colocados; aún nadie tiene grupo. Pulsa <b>1 · Asignar usuarios</b>.",
+    assigned: "Cada usuario se ha unido a su centroide <b>más cercano</b> (las rayitas). Ahora pulsa <b>2 · Mover centroides</b>.",
+    updated: "Cada centroide se ha movido al <b>centro (la media)</b> de su grupo (las flechas). Vuelve a asignar." }[phase];
   var cur = lab ? kInertia(P, lab, C) : null, sizes = "";
-  if (lab) { var cnt = new Array(K).fill(0); lab.forEach(function (l) { cnt[l]++; }); sizes = "tamaños: <b>" + cnt.join(" · ") + "</b>"; }
-  var s = "Iteración <b>" + iter + "</b> · estado: <b>" + stepTxt + "</b><br>" +
-    "Inercia (suma de distancias² a su centroide): <b>" + (cur === null ? "—" : cur.toFixed(1)) + "</b>" + (sizes ? " · " + sizes : "") + "<br>" +
-    "Historial de la inercia: <b>" + (hist.length ? hist.map(function (v) { return v.toFixed(0); }).join(" → ") : "—") + "</b>";
+  if (lab) { var cnt = new Array(K).fill(0); lab.forEach(function (l) { cnt[l]++; }); sizes = " Usuarios por grupo: <b>" + cnt.join(" · ") + "</b>."; }
+  var s = "Vuelta <b>" + iter + "</b>. " + (converged ? "" : stepTxt) + "<br>" +
+    (cur === null ? "" : "<b>Inercia</b> (distancia de cada usuario a su centroide, al cuadrado, todo sumado): <b>" + c1(cur) + "</b>." + sizes + "<br>") +
+    (hist.length ? "Inercia en cada paso: <b>" + hist.map(function (v) { return v.toFixed(0); }).join(" → ") + "</b> (nunca sube)." : "");
   if (converged) {
     var ratio = cur / bestInertia;
-    s += ratio < 1.03 ? "<br><span class='good'>Convergido: ninguna asignación cambia. Es (casi) la mejor solución que se encuentra con 10 inicios k-means++ (inercia " + bestInertia.toFixed(1) + ").</span>"
-      : "<br><span class='bad'>Convergido, pero en un mínimo local peor: " + cur.toFixed(1) + " frente a " + bestInertia.toFixed(1) + " con buenos inicios. K-Means no se da cuenta: solo baja desde donde empezó.</span>";
+    s += ratio < 1.03 ? "<br><span class='good'>✓ Terminado: al asignar otra vez nadie cambia de grupo. Es (casi) el mejor reparto posible (inercia " + c1(bestInertia) + ").</span>"
+      : "<br><span class='bad'>⚠ Terminado, pero en un reparto peor: inercia " + c1(cur) + " frente a " + c1(bestInertia) + " con un buen inicio. K-Means no se da cuenta: solo mejora a partir de donde empezó.</span>";
   } else if (running) s += "<br>Ejecutando…";
   out.set(s);
 }

@@ -23,14 +23,16 @@ Lab.register("curso3/c3m2-congelar-capas", function (root, api) {
     return { tr: tr, fr: fr, set: set };
   }
 
-  var view = api.view(root, { aspect: 1.3, minH: 420, maxH: 470, label: "Lista de capas del cuerpo VGG16 con las congeladas y las entrenables" });
-  var ui = api.controls(root), out = api.readout(root);
-  var sl = ui.slider({ label: "Capas convolucionales descongeladas (las últimas)", min: 0, max: 13, step: 1, value: 0, onInput: function (v) { st.N = v; update(); } });
-  ui.select({ label: "Datos propios", options: [["few", "pocos (cientos de pósters)"], ["many", "muchos (decenas de miles de pósters)"]], value: "few", onChange: function (v) { st.data = v; update(); } });
-  ui.select({ label: "Parecido con ImageNet", options: [["high", "alto (animales, objetos, escenas…)"], ["low", "bajo (rayos X, satélite, microscopio)"]], value: "high", onChange: function (v) { st.sim = v; update(); } });
+  var ui = api.controls(root);
+  ui.select({ label: "1 · Datos propios (tus pósters)", options: [["few", "pocos (cientos de pósters)"], ["many", "muchos (decenas de miles de pósters)"]], value: "few", onChange: function (v) { st.data = v; update(); } });
+  ui.select({ label: "2 · Parecido con ImageNet (las fotos con que se preentrenó)", options: [["high", "alto (animales, objetos, escenas…)"], ["low", "bajo (rayos X, satélite, microscopio)"]], value: "high", onChange: function (v) { st.sim = v; update(); } });
   ui.button("Aplicar la recomendación", function () { var r = reco(); st.N = r.N; sl.set(r.N, true); update(); }, "primary");
-  ui.button("Congelar todo el cuerpo", function () { st.N = 0; sl.set(0, true); update(); });
-  ui.button("Descongelarlo todo", function () { st.N = 13; sl.set(13, true); update(); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.3, minH: 430, maxH: 470, label: "Lista de capas del cuerpo VGG16 con las congeladas y las entrenables" });
+  var ui2 = api.controls(root);
+  var sl = ui2.slider({ label: "Capas convolucionales descongeladas (empezando por el final)", min: 0, max: 13, step: 1, value: 0, onInput: function (v) { st.N = v; update(); } });
+  ui2.button("Congelar todo el cuerpo", function () { st.N = 0; sl.set(0, true); update(); });
+  ui2.button("Descongelarlo todo", function () { st.N = 13; sl.set(13, true); update(); });
 
   function reco() {
     if (st.data === "few" && st.sim === "high") return { N: 0, lr: "1e-3 (solo la cabeza)", why: "Extracción de características: el cuerpo ya sabe ver y tú tienes pocas imágenes; descongelar solo invita al sobreajuste." };
@@ -44,7 +46,7 @@ Lab.register("curso3/c3m2-congelar-capas", function (root, api) {
     var D = api.d, T = totals(), n = layers.length + 1, top = 52, rh = Math.min(20, (h - top - 8) / n), fs = Math.min(10.5, rh * 0.62), i;
     var total = T.tr + T.fr;
     /* barra resumen */
-    D.text(ctx, "Parámetros: ", 6, 14, { size: Math.max(11, 11), weight: 600, color: C.ink2 });
+    D.text(ctx, "Todos los parámetros del modelo:", 6, 14, { size: Math.max(11, 11), weight: 600, color: C.ink2 });
     var bx = 6, bw = w - 12;
     D.rect(ctx, bx, 20, bw, 14, C.surface, C.ink, 1);
     D.rect(ctx, bx, 20, bw * T.fr / total, 14, C.cobalto);
@@ -85,9 +87,12 @@ Lab.register("curso3/c3m2-congelar-capas", function (root, api) {
     view.redraw();
     var T = totals(), total = T.tr + T.fr, r = reco();
     var mem = (T.fr * 4 + T.tr * 16) / 1048576;
-    var html = "Entrenables: <b>" + fmt(T.tr) + "</b> (" + (100 * T.tr / total).toFixed(1) + " %) · congelados: <b>" + fmt(T.fr) + "</b> · total: <b>" + fmt(total) + "</b><br>" +
-      "Memoria aproximada de pesos + gradientes + estados de Adam: congelado 4 B/parámetro, entrenable 16 B → <b>" + mem.toFixed(0) + " MB</b> (todo congelado: " + ((total - headParams) * 4 / 1048576 + headParams * 16 / 1048576).toFixed(0) + " MB; todo entrenable: " + (total * 16 / 1048576).toFixed(0) + " MB)<br>" +
-      "Recomendación para <b>" + (st.data === "few" ? "pocos" : "muchos") + " datos</b> y dominio <b>" + (st.sim === "high" ? "parecido" : "distinto") + "</b>: descongelar <b>" + r.N + "</b> capas · learning rate " + r.lr + ".<br>" + r.why;
+    var pct = (100 * T.tr / total);
+    var html = "Ahora entrenan <b>" + fmt(T.tr) + "</b> de " + fmt(total) + " parámetros (<b>" + (pct < 1 ? pct.toFixed(2) : pct.toFixed(1)).replace(".", ",") + " %</b>): " +
+      (st.N === 0 ? "solo la cabeza nueva; el cuerpo de VGG16 se usa tal cual." : st.N === 13 ? "todo el modelo." : "la cabeza y las <b>" + st.N + "</b> últimas convoluciones.") +
+      " Memoria para entrenar (pesos, gradientes y Adam): unos <b>" + mem.toFixed(0) + " MB</b>.<br>" +
+      "Para <b>" + (st.data === "few" ? "pocos" : "muchos") + " datos</b> y un dominio <b>" + (st.sim === "high" ? "parecido" : "distinto") + "</b> a ImageNet, la recomendación es descongelar <b>" + r.N + "</b> capas (learning rate " + r.lr + "). " + r.why +
+      (st.N === r.N ? " <span class='good'>✓ Es lo que tienes puesto.</span>" : "");
     out.set(html);
   }
   update();

@@ -73,9 +73,22 @@
 <p>PyTorch da lo mismo: <code>w.grad</code> = −18 y <code>b.grad</code> = −6.</p>
 </section>
 
-<figure class="demo" data-demo="curso4/c4m1-grafo" data-titulo="El grafo de L = (w·x + b − t)²: requires_grad, detach y no_grad">
-  <div class="haz">Pulsa «L.backward()». Después activa <code>m = (w * x).detach()</code> y repite.</div>
-  <div class="observa"><code>w</code> y <code>b</code> reciben −18 y −6. Con <code>detach()</code> el camino de <code>w</code> se corta (<code>None</code>), pero <code>b</code> sigue recibiendo −6.</div>
+<figure class="demo" data-demo="curso4/c4m1-grafo" data-titulo="¿Por dónde viaja el gradiente y quién lo recibe?">
+  <div class="para">Al calcular el error L = (w·x + b − t)², PyTorch apunta cada operación en un <strong>grafo</strong> (x son horas de acción vistas, t la afinidad real y L el error). Con <code>L.backward()</code> recorre ese grafo hacia atrás y deja en <code>.grad</code> cuánto cambia L con cada peso. La pregunta: ¿quién recibe gradiente, y qué lo corta?</div>
+  <div class="haz"><ol>
+    <li>Pulsa <strong>L.backward()</strong>. <em class="mira">Las flechas se vuelven naranjas desde L hasta w y b. Abajo: w.grad = −18, b.grad = −6 y x.grad = None.</em></li>
+    <li>Activa <strong>m = (w * x).detach()</strong> y vuelve a pulsar <strong>L.backward()</strong>. <em class="mira">La caja m pone «detach()», las flechas de w ya no se encienden y w.grad pasa a None; b sigue recibiendo −6.</em></li>
+    <li>Desactiva el detach, activa <strong>with torch.no_grad():</strong> y pulsa <strong>L.backward()</strong>. <em class="mira">Todas las cajas pasan a rg=False y sale el error en rojo: no hay nada que derivar.</em></li>
+  </ol></div>
+  <div class="leyenda">
+    <ul>
+      <li><span class="sw azul"></span>Hoja que pide gradiente (requires_grad = True)</li>
+      <li><span class="sw naranja"></span>Operación intermedia que PyTorch ha apuntado (tiene grad_fn)</li>
+      <li>Sin color: no participa en el gradiente</li>
+    </ul>
+    <p>En cada caja: «rg» es <code>requires_grad</code>, debajo el <code>grad_fn</code> (o «hoja») y, tras backward, «g» es su <code>.grad</code>. Las flechas naranjas marcan por dónde ha viajado el gradiente.</p>
+  </div>
+  <div class="observa">Un resultado pide gradiente si alguna de sus entradas lo pide, y entonces PyTorch apunta cómo se calculó (<code>grad_fn</code>). <code>backward()</code> recorre esas notas hacia atrás: w recibe 2·e·x = −18 y b, 2·e = −6. <code>detach()</code> corta un camino concreto (w se queda sin gradiente, b no), y <code>no_grad</code> no apunta nada, así que <code>backward()</code> falla. Los intermedios (m, z) solo guardan <code>.grad</code> si se lo pides con <code>retain_grad()</code>.</div>
 </figure>
 
 <section>
@@ -269,7 +282,7 @@
 
 <h3>Explora el grafo: quién tiene grad_fn y quién recibe gradiente</h3>
 <div class="callout recuerda">
-  <span class="lbl">Experimento de arriba: «El grafo de L = (w·x + b − t)²: requires_grad, detach y no_grad», con todo detalle</span>
+  <span class="lbl">Experimento de arriba: «¿Por dónde viaja el gradiente y quién lo recibe?», con todo detalle</span>
   <p><strong>Haz esto.</strong> Piensa en <code>x</code> como las horas de acción vistas, <code>t</code> como la afinidad real, <code>z</code> como la afinidad predicha y <code>L</code> como el error. Pulsa «L.backward()» con los valores iniciales: <code>w</code> y <code>b</code> reciben −18 y −6; <code>x</code> no. Activa <code>x.requires_grad</code> y repite. Activa <code>m = (w * x).detach()</code>, desactiva <code>w.requires_grad</code>, activa <code>with torch.no_grad()</code>. Activa <code>retain_grad</code> y mira m y z.</p>
   <p><strong>Fíjate en.</strong> Un nodo tiene <code>rg=True</code> si alguna de sus entradas lo tiene. Las hojas muestran <code>hoja</code> y los intermedios su <code>grad_fn</code> (<code>MulBwd</code>, <code>AddBwd</code>…). Con <code>detach()</code> el camino de <code>w</code> se corta (<code>w.grad = None</code>) pero <code>b</code> sigue recibiendo −6. Con <code>no_grad</code> ningún resultado tiene <code>grad_fn</code> y <code>backward()</code> da error. Los intermedios (m, z) solo guardan <code>.grad</code> con <code>retain_grad()</code>.</p>
 </div>

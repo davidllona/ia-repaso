@@ -5,14 +5,13 @@ Lab.register("curso1/c1m2-r2", function (root, api) {
   var noise = 22, slope = 34;
   var ys = [], fit, xm, ym, sst, sse;
 
+  var ui = api.controls(root), out = api.readout(root);
+  ui.slider({ label: "1 · Ruido de los datos (cuánto se desvían de la tendencia)", min: 0, max: 70, step: 1, value: noise, onInput: function (v) { noise = v; calc(); update(); } });
+  var sl = ui.slider({ label: "2 · Pendiente de tu recta (gira sobre el centro de los datos)", min: -20, max: 80, step: 0.5, value: slope, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { slope = v; calc(); update(); } });
+  ui.button("Poner la pendiente óptima (OLS)", function () { slope = Math.round(fit.m * 2) / 2; sl.set(slope, true); calc(); update(); }, "primary");
   var view = api.view(root, { aspect: 1.75, minH: 270, label: "Películas según su presupuesto y las horas vistas, con la media de horas vistas y una recta cuya pendiente puedes cambiar" });
   var plot = api.plot(view, { xr: [0, 6], yr: [0, 450], xticks: 6, yticks: 6, xlabel: "Presupuesto (decenas de millones de €)", ylabel: "Horas vistas (miles)", pad: { l: 52, r: 14, t: 12, b: 40 } });
   var bars = api.view(root, { aspect: 6.5, minH: 96, maxH: 120, label: "Barras: variación total de y y parte que la recta no explica" });
-  api.legend(root, [[api.colors().muted, "error del «modelo tonto» (siempre la media)"], [api.colors().terracota, "error de tu recta"]]);
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Ruido de los datos (desviación, miles de horas)", min: 0, max: 70, step: 1, value: noise, onInput: function (v) { noise = v; calc(); update(); } });
-  var sl = ui.slider({ label: "Pendiente de tu recta (pasa siempre por el centro de los datos)", min: -20, max: 80, step: 0.5, value: slope, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { slope = v; calc(); update(); } });
-  ui.button("Poner la pendiente óptima (OLS)", function () { slope = Math.round(fit.m * 2) / 2; sl.set(slope, true); calc(); update(); }, "primary");
 
   function calc() {
     ys = xs.map(function (x, k) { return 115 + 34 * x + noise * z[k]; });
@@ -38,7 +37,7 @@ Lab.register("curso1/c1m2-r2", function (root, api) {
   }
   function drawBars(ctx, w, h, C) {
     var D = api.d, L = 12, R = 12, bw = w - L - R, y1 = 16, bh = 26, y2 = y1 + bh + 22;
-    D.text(ctx, "Variación total (error de «siempre la media»)", L, y1 - 4, { size: 11, color: C.ink2 });
+    D.text(ctx, "Error de «decir siempre la media» (100 %)", L, y1 - 4, { size: 11, color: C.ink2 });
     D.rect(ctx, L, y1, bw, bh, C.muted, C.ink, 1.2);
     var frac = Math.max(0, sse / (sst || 1));
     D.text(ctx, "Error de tu recta", L, y2 - 4, { size: 11, color: C.ink2 });
@@ -50,11 +49,11 @@ Lab.register("curso1/c1m2-r2", function (root, api) {
   function update() {
     view.redraw(); bars.redraw();
     var r2 = 1 - sse / sst, best = 1 - (function () { var s = 0; for (var k = 0; k < N; k++) { var e = ys[k] - (fit.b + fit.m * xs[k]); s += e * e; } return s; })() / sst;
-    var verdict = r2 < 0 ? "<span class='bad'>R² negativo: tu recta es PEOR que decir siempre la media.</span>" :
-      (r2 > 0.9 ? "<span class='good'>Tu recta explica casi toda la variación.</span>" : (r2 > 0.7 ? "Explica la mayor parte de la variación; el resto es ruido o falta de variables." : (r2 > 0.4 ? "Explica solo una parte: queda mucha variación sin explicar." : "<span class='bad'>Explica muy poco: apenas mejora a «siempre la media».</span>")));
-    out.set("SST (error de la media) = <b>" + sst.toFixed(0) + "</b> · SSE (error de tu recta) = <b>" + sse.toFixed(0) + "</b><br>" +
-      "R² = 1 − SSE/SST = 1 − " + (sse / sst).toFixed(3) + " = <b>" + r2.toFixed(3) + "</b> → explica el <b>" + (100 * r2).toFixed(1) + " %</b> de la variación<br>" +
-      "Con la mejor recta posible (OLS) el R² sería <b>" + best.toFixed(3) + "</b><br>" + verdict);
+    var c = function (v, n) { return v.toFixed(n).replace(".", ","); };
+    var verdict = r2 < 0 ? "<span class='bad'>⚠ R² negativo: tu recta se equivoca MÁS que decir siempre la media. Es peor que no tener modelo.</span>" :
+      (r2 > 0.9 ? "<span class='good'>✓ Tu recta explica casi toda la variación.</span>" : (r2 > 0.7 ? "Explica la mayor parte; el resto es ruido o falta de variables." : (r2 > 0.4 ? "Explica solo una parte: queda mucha variación sin explicar." : "<span class='bad'>⚠ Explica muy poco: apenas mejora a «decir siempre la media».</span>")));
+    out.set("El modelo perezoso (decir siempre la media) acumula un error (suma de errores al cuadrado) de <b>" + c(sst, 0) + "</b>. Tu recta, <b>" + c(sse, 0) + "</b>: un " + c(100 * sse / sst, 0) + " % de aquel.<br>" +
+      "R² = 1 − " + c(sse / sst, 3) + " = <b>" + c(r2, 3) + "</b>: tu recta se ahorra el <b>" + c(100 * r2, 1) + " %</b> del error del modelo perezoso. Con la mejor recta posible (OLS), R² = " + c(best, 3) + ".<br>" + verdict);
   }
   calc(); view.draw(draw); bars.draw(drawBars); update();
 });

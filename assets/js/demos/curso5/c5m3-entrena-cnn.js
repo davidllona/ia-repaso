@@ -155,19 +155,18 @@
     function fmt2(x) { return x.toFixed(2); }
     function pct(x) { return Math.round(100 * x) + " %"; }
 
-    var vLoss = api.view(root, { aspect: 2.3, minH: 190, maxH: 270, label: "Pérdida de entrenamiento de la CNN y de la red densa según las épocas" });
-    api.legend(root, [[C0.cobalto, "CNN (55 parámetros)"], [C0.terracota, "red densa (851 parámetros)"]]);
-    var vBars = api.view(root, { aspect: 2.3, minH: 190, maxH: 250, label: "Acierto de cada modelo con el logo centrado y con el logo desplazado" });
-    var vFil = api.view(root, { aspect: 2.1, minH: 200, maxH: 280, label: "Filtros aprendidos por la CNN y ejemplos de fotogramas de prueba" });
     var ui = api.controls(root), out = api.readout(root);
-    ui.segmented({ label: "Entrenar con el logo…", value: S.where, options: [["center", "siempre en el centro"], ["any", "en cualquier sitio"]], onChange: function (v) { S.where = v; stop(); init(); pretrain(); update(); } });
-    ui.segmented({ label: "learning rate", value: S.lr, options: [[0.03, "0,03"], [0.1, "0,1"], [0.3, "0,3"]], onChange: function (v) { S.lr = +v; } });
+    ui.segmented({ label: "1 · Entrenar con el logo…", value: S.where, options: [["center", "siempre en el centro"], ["any", "en cualquier sitio"]], onChange: function (v) { S.where = v; stop(); init(); pretrain(); update(); } });
+    ui.segmented({ label: "Tamaño del paso (learning rate)", value: S.lr, options: [[0.03, "0,03"], [0.1, "0,1"], [0.3, "0,3"]], onChange: function (v) { S.lr = +v; } });
     var loop = api.loop(function () { if (S.remaining <= 0) return false; epoch(); S.remaining--; update(); return S.remaining > 0; }, { fps: 14 });
     function stop() { loop.stop(); S.remaining = 0; }
     ui.button("Entrenar 20 épocas ▶", function () { if (api.reduceMotion) { for (var i = 0; i < 20; i++) epoch(); update(); } else { S.remaining += 20; loop.start(); } }, "primary");
     ui.button("Reiniciar pesos (época 0)", function () { stop(); init(); update(); });
     ui.button("Otra semilla", function () { stop(); S.seed += 11; init(); pretrain(); update(); });
     function pretrain() { for (var i = 0; i < 30; i++) epoch(); }
+    var vBars = api.view(root, { aspect: 2.3, minH: 190, maxH: 250, label: "Acierto de cada modelo con el logo centrado y con el logo desplazado" });
+    var vFil = api.view(root, { aspect: 2.1, minH: 200, maxH: 280, label: "Filtros aprendidos por la CNN y ejemplos de fotogramas de prueba" });
+    var vLoss = api.view(root, { aspect: 2.3, minH: 190, maxH: 270, label: "Pérdida de entrenamiento de la CNN y de la red densa según las épocas" });
 
     function drawLoss(ctx, w, h, C) {
       var mx = Math.max(20, S.epoch), p = api.plot(vLoss, { xr: [0, mx], yr: [0, 1.2], xticks: 5, yticks: 4, xlabel: "época", ylabel: "pérdida", yfmt: function (t) { return t.toFixed(1); }, pad: { l: 46, r: 12, t: 10, b: 36 } });
@@ -180,9 +179,9 @@
     }
     function drawBars(ctx, w, h, C) {
       var A = hist.acc, top = 40, bot = h - 40, bh = bot - top, groups = [["CNN", [A.cc, A.cs], C.cobalto], ["Densa", [A.dc, A.ds], C.terracota]], gw = (w - 40) / 2, i, j;
-      D.text(ctx, "acierto con 450 fotogramas de prueba que el modelo no ha visto", w / 2, 13, { size: 11, align: "center", weight: 600, color: C.ink2 });
+      D.text(ctx, w < 480 ? "acierto con fotogramas nuevos" : "acierto con 450 fotogramas de prueba que el modelo no ha visto", w / 2, 13, { size: 11, align: "center", weight: 600, color: C.ink2 });
       D.line(ctx, 20, bot - bh / 3, w - 20, bot - bh / 3, C.line, 1, [4, 4]);
-      D.text(ctx, "azar 33 %", w / 2, bot - bh / 3 - 4, { size: 9.5, align: "center", color: C.muted });
+      D.text(ctx, "azar 33 %", w / 2, bot - bh / 3 - 4, { size: 11, align: "center", color: C.muted });
       groups.forEach(function (g, gi) {
         var x0 = 20 + gi * gw, bw = Math.min(46, gw / 3.2);
         for (j = 0; j < 2; j++) {
@@ -190,9 +189,9 @@
           D.rect(ctx, x, bot - hh, bw, hh, g[2], null);
           if (j === 1) { ctx.save(); ctx.globalAlpha = 0.45; D.rect(ctx, x, bot - hh, bw, hh, C.paper, null); ctx.restore(); }
           D.text(ctx, pct(v), x + bw / 2, bot - hh - 4, { size: 11, mono: true, weight: 700, align: "center", color: C.ink });
-          D.text(ctx, j === 0 ? "centrado" : "desplazado", x + bw / 2, bot + 14, { size: 10, align: "center", color: C.ink2 });
+          D.text(ctx, j === 0 ? "centrado" : "movido", x + bw / 2, bot + 14, { size: 11, align: "center", color: C.ink2 });
         }
-        D.text(ctx, g[0], x0 + gw / 2, bot + 30, { size: 11.5, align: "center", weight: 700, color: C.ink });
+        D.text(ctx, g[0] === "CNN" ? "CNN (55 parám.)" : "Densa (851 parám.)", x0 + gw / 2, bot + 30, { size: 11.5, align: "center", weight: 700, color: C.ink });
       });
     }
     function heat(ctx, x, y, s, vals, n, scale, C) {
@@ -206,10 +205,10 @@
     function drawFil(ctx, w, h, C) {
       var f, cs = Math.min(16, (w - 40) / (F * 3 + (F - 1) * 1.2 + 0.1)), gapF = cs * 1.2, tot = F * 3 * cs + (F - 1) * gapF, x0 = (w - tot) / 2, mx = 0.01;
       cm.W.forEach(function (wf) { wf.forEach(function (v) { mx = Math.max(mx, Math.abs(v)); }); });
-      D.text(ctx, "filtros 3×3 de la CNN (azul +, naranja −)", w / 2, 13, { size: 11, align: "center", weight: 600, color: C.ink2 });
-      for (f = 0; f < F; f++) { heat(ctx, x0 + f * (3 * cs + gapF), 22, cs, cm.W[f], 3, mx, C); D.text(ctx, "f" + f, x0 + f * (3 * cs + gapF) + 1.5 * cs, 22 + 3 * cs + 12, { size: 10, align: "center", mono: true, color: C.muted }); }
+      D.text(ctx, w < 480 ? "filtros de la CNN (azul +, naranja −)" : "los 4 filtros 3×3 que ha aprendido la CNN (azul +, naranja −)", w / 2, 13, { size: 11, align: "center", weight: 600, color: C.ink2 });
+      for (f = 0; f < F; f++) { heat(ctx, x0 + f * (3 * cs + gapF), 22, cs, cm.W[f], 3, mx, C); D.text(ctx, "f" + f, x0 + f * (3 * cs + gapF) + 1.5 * cs, 22 + 3 * cs + 12, { size: 11, align: "center", mono: true, color: C.muted }); }
       var es = Math.min(12, (w - 40) / (6 * 7 + 5 * 1.3)), eg = es * 1.3, et = 6 * 7 * es + 5 * eg, ex = (w - et) / 2, ey = 22 + 3 * cs + 52, k;
-      D.text(ctx, "fotogramas de prueba: 3 centrados y 3 desplazados", w / 2, ey - 8, { size: 11, align: "center", weight: 600, color: C.ink2 });
+      D.text(ctx, w < 480 ? "prueba: 3 centrados y 3 movidos" : "fotogramas de prueba: 3 centrados y 3 desplazados", w / 2, ey - 8, { size: 11, align: "center", weight: 600, color: C.ink2 });
       for (k = 0; k < 6; k++) heat(ctx, ex + k * (7 * es + eg), ey, es, examples[k].map(function (v) { return Math.max(0, Math.min(1, v)); }), 7, 1, C);
     }
     init(); pretrain();
@@ -218,9 +217,11 @@
     function update() {
       var A = hist.acc, nc = hist.c.length;
       vLoss.redraw(); vBars.redraw(); vFil.redraw();
-      out.set("Época <b>" + S.epoch + "</b> · entrenando con el logo " + (S.where === "center" ? "<b>siempre en el centro</b>" : "<b>en cualquier sitio</b>") + " (150 fotogramas, minilotes de 10, SGD con lr = " + S.lr + ")<br>" +
-        "pérdida: CNN <b>" + (nc ? fmt2(hist.c[nc - 1]) : "—") + "</b> · densa <b>" + (nc ? fmt2(hist.d[nc - 1]) : "—") + "</b><br>" +
-        "acierto con el logo centrado: CNN <b>" + pct(A.cc) + "</b>, densa <b>" + pct(A.dc) + "</b> · con el logo desplazado: CNN <b>" + pct(A.cs) + "</b>, densa <b>" + pct(A.ds) + "</b>");
+      var t = "Época <b>" + S.epoch + "</b>. Las dos redes han entrenado con el logo " + (S.where === "center" ? "<b>siempre en el centro</b>" : "<b>en cualquier sitio</b>") + " (150 fotogramas)." +
+        "<br>Con el logo <b>centrado</b>: CNN <b>" + pct(A.cc) + "</b>, densa <b>" + pct(A.dc) + "</b>. Con el logo <b>movido</b>: CNN <b>" + pct(A.cs) + "</b>, densa <b>" + pct(A.ds) + "</b> (al azar se acertaría un 33 %).";
+      if (A.ds < 0.55 && A.cs - A.ds > 0.15) t += "<br><span class='bad'>⚠ La densa apenas reconoce el logo fuera de donde lo vio: aprendió <b>posiciones</b>, no la forma. La CNN busca la forma en todas partes y aguanta mucho mejor.</span>";
+      else if (A.cs > 0.9) t += "<br><span class='good'>✓ La CNN reconoce el logo esté donde esté.</span>";
+      out.set(t);
     }
     update();
     return { destroy: function () { loop.stop(); } };

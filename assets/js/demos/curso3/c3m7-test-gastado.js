@@ -5,7 +5,7 @@
    la media del engaño se calcula de verdad con 300 sorteos. */
 Lab.register("curso3/c3m7-test-gastado", function (root, api) {
   var D = api.d, N = 24, REP = 300, RUIDO = 0.5;
-  var S = { k: 12, modo: "val", seed: 1 };
+  var S = { k: 12, modo: "val", seed: 9 };
   var cand = null;
 
   function genera(seed) {
@@ -28,18 +28,17 @@ Lab.register("curso3/c3m7-test-gastado", function (root, api) {
   }
   function f(v) { return v.toFixed(2).replace(".", ","); }
 
-  var view = api.view(root, { aspect: 1.8, minH: 250, maxH: 340, label: "Error medido de cada ajuste probado y el ajuste elegido, con la cifra que darías y la que tendrá con pisos nuevos" });
-  var plot = api.plot(view, { xr: [0, S.k + 1], yr: [8.5, 12.5], xticks: 6, yticks: 4, grid: true, pad: { l: 44, r: 12, t: 12, b: 40 },
-    xlabel: "ajuste probado", xfmt: function (v) { return Math.round(v) >= 1 && Math.round(v) <= S.k ? String(Math.round(v)) : ""; },
-    yfmt: function (v) { return v.toFixed(1).replace(".", ","); } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Elijo el mejor ajuste mirando", options: [["val", "la validación"], ["test", "el test"]], value: S.modo,
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · Elijo el mejor ajuste mirando…", options: [["val", "la validación"], ["test", "el test"]], value: S.modo,
     onChange: function (v) { S.modo = v; update(); } });
-  ui.slider({ label: "Ajustes probados (k)", min: 1, max: N, step: 1, value: S.k, onInput: function (v) { S.k = v; update(); } });
+  ui.slider({ label: "2 · Ajustes probados", min: 1, max: N, step: 1, value: S.k, onInput: function (v) { S.k = v; update(); } });
   ui.button("Otro sorteo", function () { S.seed = S.seed % 9 + 1; cand = genera(S.seed); update(); });
-  api.legend(root, [[api.colors().muted, "error real de cada ajuste (raya)"], [api.colors().cobalto, "error medido con lo que miras para elegir"], [api.colors().terracota, "cifra de test que darías"], [api.colors().oliva, "error real con pisos nuevos"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.8, minH: 260, maxH: 340, label: "Error medido de cada ajuste probado y el ajuste elegido, con la cifra que anunciarías y la que tendrá con pisos nuevos" });
+  var plot = null;
 
   view.draw(function (ctx, w, h, C) {
+    if (!plot) return;
     plot.axes(ctx);
     if (!cand) return;
     var b = plot.box, best = elige(cand, S.k, S.modo), i;
@@ -54,22 +53,27 @@ Lab.register("curso3/c3m7-test-gastado", function (root, api) {
     D.line(ctx, b.x, yo, b.x + b.w, yo, C.oliva, 2);
     ctx.restore();
     var arriba = yr < yo;
-    D.text(ctx, "darías " + f(cand[best].test), b.x + b.w - 4, yr + (arriba ? -6 : 14), { align: "right", size: 11, weight: 600, color: C.terracotaInk });
+    D.text(ctx, "anuncias " + f(cand[best].test), b.x + b.w - 4, yr + (arriba ? -6 : 14), { align: "right", size: 11, weight: 600, color: C.terracotaInk });
     D.text(ctx, "real " + f(cand[best].real), b.x + 6, yo + (arriba ? 14 : -6), { size: 11, weight: 600, color: C.olivaInk });
   });
 
   function update() {
     if (!cand) cand = genera(S.seed);
     var paso = S.k > 12 ? 4 : (S.k > 6 ? 2 : 1);
-    plot = api.plot(view, { xr: [0, S.k + 1], yr: [8.5, 12.5], xticks: S.k + 1, yticks: 4, grid: true, pad: { l: 44, r: 12, t: 12, b: 40 },
-      xlabel: "ajuste probado", xfmt: function (v) { var r = Math.round(v); return r >= 1 && r <= S.k && r % paso === 0 || r === 1 ? String(r) : ""; },
+    plot = api.plot(view, { xr: [0, S.k + 1], yr: [8.5, 12.5], xticks: S.k + 1, yticks: 4, grid: true, pad: { l: 54, r: 12, t: 12, b: 40 },
+      xlabel: "nº de ajuste probado", ylabel: "error (miles de €)", xfmt: function (v) { var r = Math.round(v); return r >= 1 && r <= S.k && r % paso === 0 || r === 1 ? String(r) : ""; },
       yfmt: function (v) { return v.toFixed(1).replace(".", ","); } });
     var best = elige(cand, S.k, S.modo), c = cand[best], e = c.test - c.real, em = enganoMedio(S.k, S.modo);
-    var miradas = S.modo === "test" ? S.k : 1;
-    out.set("Eliges el mejor de <b>" + S.k + "</b> ajustes mirando <b>" + (S.modo === "test" ? "el test" : "la validación") + "</b>. Veces que miras el test: <b>" + miradas + "</b>" +
-      "<br>Cifra de test que darías: <b>" + f(c.test) + "</b> mil € de MAE · con pisos nuevos: <b>" + f(c.real) + "</b>" +
-      "<br>Engaño en este sorteo: <b>" + (e >= 0 ? "+" : "") + f(e) + "</b> · de media en " + REP + " sorteos: " +
-      (Math.abs(em) < 0.1 ? "<span class='good'><b>" + f(em) + "</b> (cifra honesta)</span>" : "<span class='bad'><b>" + f(em) + "</b> (prometes menos error del que habrá)</span>"));
+    var mira = S.modo === "test" ? "el test" : "la validación";
+    var txt = (S.k === 1 ? "Solo pruebas <b>1 ajuste</b>: no hay nada que elegir, así que la suerte no puede colarse. "
+                          : "Pruebas <b>" + S.k + " ajustes</b> y te quedas con el que menos falla en <b>" + mira + "</b> (punto azul grande). ") +
+      (S.modo === "test" ? "Has mirado el test <b>" + S.k + (S.k === 1 ? " vez" : " veces") + "</b>." : "El test solo lo miras <b>1 vez</b>, al final, para anunciar la cifra.") +
+      "<br>Anuncias un error de <b>" + f(c.test) + " mil €</b> (línea naranja); con pisos nuevos tendrá <b>" + f(c.real) + " mil €</b> (línea verde)." +
+      " En este sorteo la diferencia es <b>" + (e >= 0 ? "+" : "−") + f(Math.abs(e)) + "</b>, pero un sorteo suelto depende de la suerte." +
+      "<br>Repitiendo el experimento " + REP + " veces, de media la diferencia es <b>" + (em >= 0 ? "+" : "−") + f(Math.abs(em)) + " mil €</b>: " +
+      (Math.abs(em) < 0.1 ? "<span class='good'>✓ cifra honesta: lo que anuncias es lo que habrá.</span>"
+                          : "<span class='bad'>⚠ prometes de media " + f(Math.abs(em)) + " mil € menos de error del que tendrá de verdad.</span>");
+    out.set(txt);
     view.redraw();
   }
   update();

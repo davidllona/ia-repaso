@@ -29,18 +29,18 @@ Lab.register("curso3/c3m5-callbacks-orden", function (root, api) {
     S.ev = ev; S.pos = -1;
   }
   var ui = api.controls(root);
-  ui.slider({ label: "Épocas (epochs)", min: 1, max: 3, step: 1, value: S.E, onInput: function (v) { S.E = v; build(); update(); } });
+  ui.slider({ label: "Épocas (vueltas a los datos)", min: 1, max: 3, step: 1, value: S.E, onInput: function (v) { S.E = v; build(); update(); } });
   ui.slider({ label: "Lotes de entrenamiento por época", min: 1, max: 4, step: 1, value: S.B, onInput: function (v) { S.B = v; build(); update(); } });
-  ui.toggle({ label: "con validation_data", value: S.val, onChange: function (v) { S.val = v; build(); update(); } });
+  ui.toggle({ label: "Con datos de validación (validation_data)", value: S.val, onChange: function (v) { S.val = v; build(); update(); } });
   ui.button("Paso ▶", function () { if (S.pos < S.ev.length - 1) S.pos++; update(); }, "primary");
   ui.button("Hasta el final de la época", function () {
     if (S.pos >= S.ev.length - 1) return;
     do { S.pos++; } while (S.pos < S.ev.length - 1 && S.ev[S.pos].n !== "on_epoch_end"); update();
   });
   ui.button("Reiniciar", function () { S.pos = -1; update(); });
+  var out = api.readout(root);
   var box = api.el("div", { class: "lab-readout", style: { maxHeight: "250px", overflowY: "auto", fontFamily: "'IBM Plex Mono',monospace", fontSize: "clamp(.7rem, 2.9vw, .82rem)", lineHeight: "1.55", padding: ".5rem .7rem" } });
   root.appendChild(box);
-  var out = api.readout(root);
 
   function update() {
     var html = "", i, cur = null;
@@ -54,7 +54,12 @@ Lab.register("curso3/c3m5-callbacks-orden", function (root, api) {
     else box.scrollTop = 0;
     if (S.pos >= 0) cur = S.ev[S.pos];
     var nTrain = S.ev.filter(function (e) { return e.n === "on_train_batch_end"; }).length;
-    out.set(cur ? "<b>" + cur.n + "</b> — " + INFO[cur.n] : "Pulsa <b>Paso ▶</b> para ver la primera llamada. En total, para " + S.E + " épocas × " + S.B + " lotes" + (S.val ? " con validación" : "") + " Keras hará <b>" + S.ev.length + "</b> llamadas a ganchos (" + nTrain + " fines de lote de entrenamiento).");
+    var fase = !cur ? "" : (/test/.test(cur.n) ? " <span class='good'>(validación: el modelo mira datos que no ha visto)</span>" : "");
+    out.set(cur
+      ? "Llamada <b>" + (S.pos + 1) + " de " + S.ev.length + "</b>: Keras avisa a tu callback con <b>" + cur.n + "</b>" + fase + ".<br>" + INFO[cur.n] +
+        (cur.n === "on_epoch_end" && S.val ? "<br><span class='good'>✓ La validación de esta época ya ha terminado justo antes: por eso aquí ya existe <b>val_loss</b>.</span>" : "") +
+        (cur.n === "on_epoch_end" && !S.val ? "<br><span class='bad'>⚠ Sin datos de validación no hay <b>val_loss</b>: un EarlyStopping que la vigile no podría decidir nada.</span>" : "")
+      : "Pulsa <b>Paso ▶</b> para ver la primera llamada. Con " + S.E + " época" + (S.E === 1 ? "" : "s") + " de " + S.B + " lote" + (S.B === 1 ? "" : "s") + (S.val ? " y validación" : " sin validación") + ", Keras avisará a tu callback <b>" + S.ev.length + " veces</b> (" + nTrain + " de ellas, al acabar un lote de entrenamiento).");
   }
   build(); update();
 });

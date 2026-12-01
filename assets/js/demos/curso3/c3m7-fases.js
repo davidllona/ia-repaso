@@ -26,15 +26,15 @@ Lab.register("curso3/c3m7-fases", function (root, api) {
     return { tr: tr, fr: fr, st: st };
   }
 
-  var v1 = api.view(root, { aspect: 1.9, minH: 230, maxH: 300, label: "Esquema de la red con los bloques congelados y los entrenables según la fase" });
-  var ui = api.controls(root), out = api.readout(root);
-  var seg = ui.segmented({ label: "Fase", options: [[1, "1 · solo la cabeza"], [2, "2 · descongelar bloques"]], value: S.phase, onChange: function (v) { S.phase = v; update(); } });
-  var sl = ui.slider({ label: "Bloques descongelados (desde el último)", min: 1, max: 3, step: 1, value: S.n, onInput: function (v) { S.n = v; update(); } });
-  ui.segmented({ label: "Learning rate de la fase 2", options: [["1e-5", "1e-5"], ["1e-4", "1e-4"], ["1e-3", "1e-3"]], value: S.lr, onChange: function (v) { S.lr = v; update(); } });
-  var v2 = api.view(root, { aspect: 1.45, minH: 270, maxH: 360, label: "Exactitud en el test medida para cada configuración" });
-  var v3 = api.view(root, { aspect: 2.3, minH: 170, maxH: 250, label: "Curva de exactitud de validación durante las dos fases" });
-  var p3 = api.plot(v3, { xr: [0, 90], yr: [0, 1], xticks: 6, yticks: 4, grid: true, pad: { l: 40, r: 12, t: 14, b: 32 }, xlabel: "época (60 de fase 1 + 30 de fase 2)", yfmt: function (v) { return Math.round(v * 100) + "%"; } });
-  api.legend(root, [[api.colors().cobalto, "congelado"], [api.colors().terracota, "entrenable"], [api.colors().oliva, "configuración elegida"]]);
+  var ui = api.controls(root);
+  var seg = ui.segmented({ label: "1 · Fase", options: [[1, "Fase 1 · solo la cabeza"], [2, "Fase 2 · descongelar bloques"]], value: S.phase, onChange: function (v) { S.phase = v; update(); } });
+  var sl = ui.slider({ label: "2 · Bloques descongelados, desde el último (solo en la fase 2)", min: 1, max: 3, step: 1, value: S.n, onInput: function (v) { S.n = v; update(); } });
+  ui.segmented({ label: "3 · Learning rate de la fase 2", options: [["1e-5", "1e-5"], ["1e-4", "1e-4"], ["1e-3", "1e-3"]], value: S.lr, onChange: function (v) { S.lr = v; update(); } });
+  var out = api.readout(root);
+  var v1 = api.view(root, { aspect: 1.9, minH: 240, maxH: 300, label: "Esquema de la red con los bloques congelados y los entrenables según la fase" });
+  var v2 = api.view(root, { aspect: 1.45, minH: 280, maxH: 360, label: "Exactitud en el test medida para cada configuración" });
+  var v3 = api.view(root, { aspect: 2.3, minH: 180, maxH: 250, label: "Curva de exactitud de validación durante las dos fases" });
+  var p3 = api.plot(v3, { xr: [0, 90], yr: [0, 1], xticks: 6, yticks: 4, grid: true, pad: { l: 54, r: 12, t: 14, b: 34 }, xlabel: "época (60 de fase 1 + 30 de fase 2)", ylabel: "acierto", yfmt: function (v) { return Math.round(v * 100) + "%"; } });
 
   function rows() {
     var r = [{ k: "scratch", label: "desde cero", v: DATA.scratch }, { k: "p1", label: "solo fase 1", v: DATA.phase1 }];
@@ -44,17 +44,17 @@ Lab.register("curso3/c3m7-fases", function (root, api) {
   function sel() { return S.phase === 1 ? "p1" : S.n + "|" + S.lr; }
 
   v1.draw(function (ctx, w, h, C) {
-    var c = counts(), x0 = 10, bw = Math.min(w - 20 - 78, 330), bh = (h - 20) / 5 - 8, y = 8, items = [
-      { name: "carátula 32×32×3", sub: "→ aumento (solo al entrenar) → Rescaling", st: null, p: 0 }
+    var c = counts(), x0 = 10, bw = Math.min(w - 20 - 88, 330), bh = (h - 20) / 5 - 8, y = 8, items = [
+      { name: "imagen 32×32×3", sub: "→ aumento (solo al entrenar) → Rescaling", st: null, p: 0 }
     ].concat(BLOCKS.map(function (b, i) { return { name: b.name, sub: b.sub, st: c.st[i], p: b.conv + b.bnT + b.bnN }; })).concat([{ name: "cabeza nueva", sub: "Flatten + Dropout + Dense(5)", st: true, p: HEAD }]);
     items.forEach(function (it, i) {
       var col = it.st === null ? C.muted : it.st ? C.terracota : C.cobalto;
       var fill = it.st === null ? C.surface : it.st ? C.terracotaWash : C.cobaltoWash;
       D.rect(ctx, x0, y, bw, bh, fill, col, 2);
       D.text(ctx, it.name, x0 + 8, y + bh * 0.42, { size: 12.5, weight: 700, color: C.ink });
-      D.text(ctx, it.sub, x0 + 8, y + bh * 0.8, { size: w < 420 ? 9.5 : 10.5, color: C.ink2 });
-      D.text(ctx, it.st === null ? "" : it.st ? "ENTRENABLE" : "CONGELADO", x0 + bw + 8, y + bh * 0.42, { size: 10, weight: 700, color: it.st ? C.terracotaInk : C.cobaltoInk });
-      if (it.p) D.text(ctx, fmt(it.p), x0 + bw + 8, y + bh * 0.82, { size: 10, color: C.muted, mono: true });
+      D.text(ctx, it.sub, x0 + 8, y + bh * 0.8, { size: 11, color: C.ink2 });
+      D.text(ctx, it.st === null ? "" : it.st ? "ENTRENABLE" : "CONGELADO", x0 + bw + 8, y + bh * 0.42, { size: 11, weight: 700, color: it.st ? C.terracotaInk : C.cobaltoInk });
+      if (it.p) D.text(ctx, fmt(it.p), x0 + bw + 8, y + bh * 0.82, { size: 11, color: C.muted, mono: true });
       y += bh + 8;
     });
   });
@@ -62,9 +62,9 @@ Lab.register("curso3/c3m7-fases", function (root, api) {
     var r = rows(), lw = Math.min(118, w * 0.34), x0 = lw + 6, bw = w - x0 - 52, rh = (h - 12) / r.length, s = sel();
     r.forEach(function (it, i) {
       var y = 6 + i * rh, on = it.k === s;
-      D.text(ctx, it.label, lw, y + rh * 0.68, { align: "right", size: w < 420 ? 10 : 11, weight: on ? 700 : 400, color: on ? C.ink : C.ink2 });
-      D.rect(ctx, x0, y + 2, Math.max(1, bw * it.v), rh - 5, on ? C.oliva : C.cobalto, on ? C.ink : null, 1.5);
-      D.text(ctx, (it.v * 100).toFixed(1).replace(".", ",") + " %", x0 + bw * it.v + 5, y + rh * 0.68, { size: 10.5, weight: on ? 700 : 400, color: C.ink2, mono: true });
+      D.text(ctx, it.label, lw, y + rh * 0.68, { align: "right", size: 11, weight: on ? 700 : 400, color: on ? C.ink : C.ink2 });
+      D.rect(ctx, x0, y + 2, Math.max(1, bw * it.v), rh - 5, on ? C.oliva : C.line, on ? C.ink : C.muted, on ? 1.5 : 1);
+      D.text(ctx, (it.v * 100).toFixed(1).replace(".", ",") + " %", x0 + bw * it.v + 5, y + rh * 0.68, { size: 11, weight: on ? 700 : 400, color: C.ink2, mono: true });
     });
   });
   v3.draw(function (ctx, w, h, C) {
@@ -82,11 +82,18 @@ Lab.register("curso3/c3m7-fases", function (root, api) {
   function update() {
     var c = counts(), tot = c.tr + c.fr, r = rows(), s = sel(), cur = r.filter(function (x) { return x.k === s; })[0];
     sl.input.disabled = S.phase === 1;
-    out.set("<b>Parámetros entrenables:</b> " + fmt(c.tr) + " de " + fmt(tot) + " (" + (100 * c.tr / tot).toFixed(1).replace(".", ",") + " %) · <b>congelados:</b> " + fmt(c.fr) +
-      "<br><b>Exactitud en el test</b> de esta configuración: <b>" + (cur.v * 100).toFixed(1).replace(".", ",") + " %</b>" + (S.phase === 2 ? " (media de 3 semillas, lr " + S.lr + ")" : " (media de 3 semillas)") +
-      "<br>" + (S.phase === 1 ? "Solo se entrena la cabeza nueva: es rápido y seguro, pero la base solo sabe lo que aprendió con los dígitos 0-4." :
-        (S.lr === "1e-3" ? "<span class='bad'>learning rate demasiado alto para afinar</span>: cada paso reescribe pesos que estaban bien." : "Learning rate bajo: los pesos preentrenados se ajustan con suavidad.")) +
-      "<br>Referencia: entrenar la misma red desde cero da <b>" + (DATA.scratch * 100).toFixed(1).replace(".", ",") + " %</b>.");
+    var pc = function (v) { return (v * 100).toFixed(1).replace(".", ","); };
+    var parte = "<br>Parámetros que aprenden: <b>" + fmt(c.tr) + "</b> de " + fmt(tot) + " (" + pc(c.tr / tot) + " %); congelados: " + fmt(c.fr) + ".";
+    var txt;
+    if (S.phase === 1) txt = "<b>Fase 1</b>: la base (bloques 1, 2 y 3) se congela y solo aprende la cabeza nueva." + parte +
+      "<br>Acierto en el test: <b>" + pc(cur.v) + " %</b> (barra verde). Es rápido y seguro, pero la base solo sabe lo que aprendió con las cifras 0-4.";
+    else txt = "<b>Fase 2</b>: descongelas " + (S.n === 1 ? "<b>el último bloque</b>" : S.n === 2 ? "<b>los dos últimos bloques</b>" : "<b>los tres bloques</b>") + (S.n === 1 ? " y lo afinas" : " y los afinas") + " con learning rate <b>" + S.lr + "</b>." + parte +
+      "<br>Acierto en el test: <b>" + pc(cur.v) + " %</b> (barra verde), frente al " + pc(DATA.phase1) + " % de la fase 1 sola. " +
+      (S.lr === "1e-5" ? "Con un paso tan pequeño, los pesos casi no se mueven: es como no haber hecho la fase 2."
+        : S.lr === "1e-4" ? "<span class='good'>✓ Paso pequeño: los pesos preentrenados se ajustan con suavidad y mejora un par de puntos.</span>"
+        : "<span class='bad'>⚠ Paso demasiado grande para afinar: puede estropear pesos que estaban bien, y el resultado es una lotería.</span>");
+    txt += "<br>Referencia: la misma red entrenada <b>desde cero</b> llega al <b>" + pc(DATA.scratch) + " %</b>.";
+    out.set(txt);
     v1.redraw(); v2.redraw(); v3.redraw();
   }
   update();

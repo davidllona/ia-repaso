@@ -12,14 +12,15 @@ Lab.register("curso4/c4m1-memoria", function (root, api) {
     t43: { name: "x.view(3, 4).T", shape: [4, 3], strides: [1, 4] },
     cont: { name: "x.view(3, 4).T.contiguous()", shape: [4, 3], strides: [3, 1], copy: true }
   };
-  var view = api.view(root, { aspect: 1.55, minH: 300, maxH: 420, label: "La memoria de 12 carátulas seguidas y el tensor (parrilla) que las mira con una forma y unos strides" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "Vista sobre la misma memoria", value: "v34", options: [["v12", "x  (forma (12,))"], ["v34", "x.view(3, 4)"], ["v43", "x.view(4, 3)"], ["t43", "x.view(3, 4).T  (transpuesta)"], ["cont", "…T.contiguous()  (copia)"]], onChange: function (v) { st.op = v; st.copy = v === "cont" ? makeCopy() : null; st.msg = ""; update(); } });
-  ui.button("Probar .view(12) sobre esta vista", function () {
+  var ui = api.controls(root);
+  ui.select({ label: "1 · Cómo mira el tensor la misma memoria", value: "v34", options: [["v12", "x  (forma (12,))"], ["v34", "x.view(3, 4)"], ["v43", "x.view(4, 3)"], ["t43", "x.view(3, 4).T  (transpuesta)"], ["cont", "…T.contiguous()  (copia)"]], onChange: function (v) { st.op = v; st.copy = v === "cont" ? makeCopy() : null; st.msg = ""; update(); } });
+  ui.button("2 · Probar .view(12) sobre esta vista", function () {
     var o = OPS[st.op];
-    st.msg = isContig(o) ? "<span class='good'>.view(12) funciona: la vista es contigua.</span>" : "<span class='bad'>RuntimeError: view size is not compatible with input tensor's size and stride… Use .reshape(...) instead.</span>";
+    st.msg = isContig(o) ? "<span class='good'>✓ <code>.view(12)</code> funciona: la vista lee la memoria en orden, así que basta con mirarla con otra forma.</span>" : "<span class='bad'>⚠ <code>.view(12)</code> falla: «RuntimeError: view size is not compatible with input tensor's size and stride… Use .reshape(...) instead». La vista salta por la memoria y no se puede leer como una tira seguida.</span>";
     update();
   }, "primary");
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.55, minH: 320, maxH: 420, label: "La memoria de 12 números seguidos y el tensor (parrilla) que los mira con una forma y unos strides" });
   function makeCopy() {
     var o = OPS.t43, arr = [], r, c;
     for (r = 0; r < o.shape[0]; r++) for (c = 0; c < o.shape[1]; c++) arr.push(base0()[r * o.strides[0] + c * o.strides[1]]);
@@ -35,7 +36,7 @@ Lab.register("curso4/c4m1-memoria", function (root, api) {
     var o = OPS[st.op], rows = o.shape.length === 1 ? 1 : o.shape[0], cols = o.shape.length === 1 ? o.shape[0] : o.shape[1];
     var sr = o.shape.length === 1 ? 0 : o.strides[0], sc = o.strides[o.strides.length - 1], r, c;
     var pad = 10, ms = Math.min(34, (w - 2 * pad) / 12);
-    D.text(ctx, "Memoria de x: 12 carátulas seguidas", w / 2, 16, { align: "center", size: 12, weight: 700, color: C.ink });
+    D.text(ctx, "MEMORIA: 12 números seguidos (abajo, su posición)", w / 2, 16, { align: "center", size: 12, weight: 700, color: C.ink });
     var mx = (w - ms * 12) / 2, my = 24;
     for (i = 0; i < 12; i++) {
       var shade = st.op === "cont" ? C.surface : (i % 2 ? C.cobaltoWash : C.paper2);
@@ -46,7 +47,7 @@ Lab.register("curso4/c4m1-memoria", function (root, api) {
     var cs = Math.min(44, (w - 2 * pad - 20) / Math.max(cols, 4), (h - my - ms - 130) / Math.max(rows, 3));
     cs = Math.max(20, cs);
     var gx = (w - cols * cs) / 2, gy = my + ms + 62;
-    D.text(ctx, o.name + "   shape " + (o.shape.length === 1 ? "(12,)" : "(" + o.shape.join(", ") + ")") + "   stride " + (o.shape.length === 1 ? "(1,)" : "(" + o.strides.join(", ") + ")"), w / 2, my + ms + 32, { align: "center", size: w < 480 ? 11 : 12, mono: true, color: C.ink2, weight: 600 });
+    D.text(ctx, "TENSOR " + o.name + " · strides " + (o.shape.length === 1 ? "(1,)" : "(" + o.strides.join(", ") + ")"), w / 2, my + ms + 34, { align: "center", size: w < 480 ? 11 : 12, mono: true, color: C.ink2, weight: 600 });
     G = { gx: gx, gy: gy, cs: cs, rows: rows, cols: cols, sr: sr, sc: sc };
     var src = st.op === "cont" ? st.copy : st.store;
     for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) {
@@ -61,7 +62,7 @@ Lab.register("curso4/c4m1-memoria", function (root, api) {
       }
     }
     if (st.op === "cont") {
-      D.text(ctx, "copia nueva: memoria propia (no comparte con x)", w / 2, gy + rows * cs + 16, { align: "center", size: 11, color: C.oliva, weight: 600 });
+      D.text(ctx, "copia nueva: memoria propia (ya no comparte con x)", w / 2, gy + rows * cs + 16, { align: "center", size: 11, color: C.oliva, weight: 600 });
     }
   }
   view.draw(draw);
@@ -71,17 +72,19 @@ Lab.register("curso4/c4m1-memoria", function (root, api) {
     if (c < 0 || c >= g.cols || r < 0 || r >= g.rows) return;
     if (st.op === "cont") st.copy[r * g.cols + c] += 100;
     else st.store[r * g.sr + c * g.sc] += 100;
-    st.msg = "Sumaste 100 a una celda: " + (st.op === "cont" ? "la copia cambió, <b>x no</b>." : "todas las vistas sobre esa memoria lo ven.");
+    st.msg = st.op === "cont" ? "Has sumado 100 a una casilla: cambia la copia, pero <b>la memoria de x (arriba) no</b>." : "Has sumado 100 a una casilla: el cambio aparece también <b>en la memoria de arriba</b>, y lo verá cualquier otra vista de x.";
     update();
   } });
 
   function update() {
-    var o = OPS[st.op], contig = isContig(o);
-    var memOk = st.op === "cont" ? "no (memoria propia)" : "sí";
-    out.set("<b>" + o.name + "</b> · forma " + (o.shape.length === 1 ? "(12,)" : "(" + o.shape.join(", ") + ")") + " · strides " + (o.shape.length === 1 ? "(1,)" : "(" + o.strides.join(", ") + ")") +
-      "<br>is_contiguous() = <b>" + contig + "</b> · comparte memoria con x: <b>" + memOk + "</b>" +
-      (o.shape.length === 1 ? "<br>Elemento [j] está en la celda de memoria <b>j·1</b>" : "<br>Elemento [i, j] está en la celda de memoria <b>i·" + o.strides[0] + " + j·" + o.strides[1] + "</b>") +
-      (st.msg ? "<br>" + st.msg : "<br>Pulsa una celda del tensor (abajo) para sumarle 100 y mira quién más cambia."));
+    var o = OPS[st.op], contig = isContig(o), sh = o.shape.length === 1 ? "(12,)" : "(" + o.shape.join(", ") + ")";
+    var h = "<b>" + o.name + "</b>: forma <b>" + sh + "</b>, strides <b>" + (o.shape.length === 1 ? "(1,)" : "(" + o.strides.join(", ") + ")") + "</b>. ";
+    if (o.shape.length === 1) h += "Cada casilla lee la posición siguiente de la memoria.";
+    else h += "Bajar una fila salta <b>" + o.strides[0] + (o.strides[0] === 1 ? " posición" : " posiciones") + "</b> de memoria y pasar a la columna siguiente, <b>" + o.strides[1] + "</b>: la casilla [i, j] lee la posición i·" + o.strides[0] + " + j·" + o.strides[1] + ".";
+    h += "<br>" + (contig ? "Lee la memoria <b>en orden</b> (es contigua)." : "<b>No</b> lee la memoria en orden (no es contigua): va saltando.") +
+      " " + (st.op === "cont" ? "Es una <b>copia</b>: tiene su propia memoria y ya no comparte nada con x." : "<b>Comparte</b> la memoria con x: no hay copia.");
+    h += "<br>" + (st.msg || "Pulsa una casilla del tensor (la parrilla de abajo) para sumarle 100 y mira dónde más cambia.");
+    out.set(h);
     view.redraw();
   }
   update();

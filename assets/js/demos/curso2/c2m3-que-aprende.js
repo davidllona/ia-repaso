@@ -79,7 +79,7 @@ Lab.register("curso2/c2m3-que-aprende", function (root, api) {
   cur = zeros(); res = forward(cur);
   v1.draw(function (ctx, w, h, C) {
     var D = api.d, g = g1(), i, j;
-    D.text(ctx, "Icono 16×16 · dibuja", 8, 13, { size: 11, weight: 600, color: C.ink2 });
+    D.text(ctx, "Icono 16×16 (puedes dibujar)", 8, 13, { size: 11, weight: 600, color: C.ink2 });
     for (i = 0; i < S; i++) for (j = 0; j < S; j++) { ctx.fillStyle = mixc(C.paper, C.ink, cur[i][j]); ctx.fillRect(g.x0 + j * g.s, g.y0 + i * g.s, Math.ceil(g.s), Math.ceil(g.s)); }
     D.rect(ctx, g.x0, g.y0, g.size, g.size, null, C.ink, 1.5);
     var px = g.x0 + g.size + 22, pw = w - px - 10;
@@ -89,7 +89,7 @@ Lab.register("curso2/c2m3-que-aprende", function (root, api) {
     for (i = 0; i < 3; i++) {
       var y0 = 24 + i * rowH, p = res.probs[i];
       D.text(ctx, CL[i], px, y0 + 11, { size: 12, weight: i === best ? 600 : 400, color: i === best ? C.terracotaInk : C.ink2 });
-      D.text(ctx, (p * 100).toFixed(1) + " %", px + pw, y0 + 11, { size: 11, mono: true, align: "right", color: C.ink });
+      D.text(ctx, (p * 100).toFixed(1).replace(".", ",") + " %", px + pw, y0 + 11, { size: 11, mono: true, align: "right", color: C.ink });
       D.rect(ctx, px, y0 + 17, pw, 10, C.surface, C.line, 1);
       D.rect(ctx, px, y0 + 17, pw * p, 10, i === best ? C.terracota : C.cobalto);
     }
@@ -102,7 +102,7 @@ Lab.register("curso2/c2m3-que-aprende", function (root, api) {
     return { mw: mw, gap: gap, x0: (v.w - tot) / 2, hdr: hdr };
   }
   v2.draw(function (ctx, w, h, C) {
-    var D = api.d, L = layout(v2, 1, 6 + 33 + 14 + 4), mx = maxOf(res.c1), f, kmax = 1e-6, a, b;
+    var D = api.d, L = layout(v2, 1, 6 + 33 + 17 + 4), mx = maxOf(res.c1), f, kmax = 1e-6, a, b;
     D.text(ctx, "Capa 1: 4 filtros 3×3 → 4 mapas de 16×16", 8, 14, { size: 11, weight: 600, color: C.ink2 });
     W.conv1.k.forEach(function (r) { r.forEach(function (c) { c[0].forEach(function (v) { kmax = Math.max(kmax, Math.abs(v)); }); }); });
     for (f = 0; f < 4; f++) {
@@ -115,7 +115,7 @@ Lab.register("curso2/c2m3-que-aprende", function (root, api) {
         ctx.fillRect(kx + b * ks, ky + a * ks, ks, ks);
       }
       D.rect(ctx, kx, ky, 3 * ks, 3 * ks, null, C.ink, 1);
-      D.text(ctx, "filtro " + (f + 1), x + L.mw / 2, ky + 3 * ks + 12, { size: 11, align: "center", color: C.muted });
+      D.text(ctx, "filtro " + (f + 1), x + L.mw / 2, ky + 3 * ks + 15, { size: 11, align: "center", color: C.muted });
     }
   });
   v3.draw(function (ctx, w, h, C) {
@@ -140,8 +140,13 @@ Lab.register("curso2/c2m3-que-aprende", function (root, api) {
     res = forward(cur);
     v1.redraw(); v2.redraw(); v3.redraw();
     var p = res.probs, best = p.indexOf(Math.max.apply(null, p));
-    out.set("La red dice: <b>" + CL[best] + "</b> (" + (p[best] * 100).toFixed(1) + " %) · cuadrado " + (p[0] * 100).toFixed(1) + " % · círculo " + (p[1] * 100).toFixed(1) + " % · cruz " + (p[2] * 100).toFixed(1) + " %<br>" +
-      "Mapa más intenso en la capa 1: <b>" + maxOf(res.c1).toFixed(2) + "</b> · en la capa 2: <b>" + maxOf(res.c2).toFixed(2) + "</b> · red de 723 parámetros, precisión en test del entrenamiento: " + (W.acc_test * 100).toFixed(1) + " %");
+    function pc(x) { return (x * 100).toFixed(1).replace(".", ",") + " %"; }
+    var vacio = !cur.some(function (r) { return r.some(function (v) { return v > 0; }); });
+    out.set((vacio ? "El icono está vacío: dibuja algo arrastrando sobre él." :
+      "La red cree que es " + ["un", "un", "una"][best] + " <b>" + CL[best] + "</b> (" + pc(p[best]) + "). Cuadrado " + pc(p[0]) + ", círculo " + pc(p[1]) + ", cruz " + pc(p[2]) + ". " +
+      (p[best] < 0.7 ? "<span class='bad'>⚠ No lo tiene claro: tu dibujo no se parece del todo a ninguno.</span>" : "<span class='good'>✓ Lo tiene claro.</span>")) +
+      "<br>Esta red solo tiene <b>723</b> parámetros, y con iconos que no vio al entrenar acertó el <b>" + pc(W.acc_test) + "</b>.");
   }
+  root.insertBefore(out.el, root.firstChild); root.insertBefore(ui.el, out.el);
   load(0);
 });

@@ -27,11 +27,10 @@ Lab.register("curso3/c3m6-cartpole", function (root, api) {
     else if (S.t >= 500) { S.done = true; S.why = "llegó a 500 pasos (truncado: se acaba el tiempo, no se ha caído)"; }
   }
 
-  var view = api.view(root, { aspect: 2.3, minH: 170, maxH: 250, label: "CartPole: un carro sobre una pista que sostiene un palo en equilibrio" });
-  var ui = api.controls(root), out = api.readout(root);
-  var sel = ui.select({ label: "Política (quién decide la acción)", options: [["manual", "Manual: tú con los botones"], ["azar", "Al azar"], ["derecha", "Siempre empujar a la derecha"], ["regla", "Mi regla: derecha si w₁·θ + w₂·θ̇ > 0"]], value: "manual", onChange: function (v) { S.pol = v; S.meas = null; update(); } });
-  ui.slider({ label: "w₁ (peso del ángulo θ)", min: -2, max: 2, step: 0.1, value: S.w1, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.w1 = v; S.meas = null; update(); } });
-  ui.slider({ label: "w₂ (peso de la velocidad angular θ̇)", min: -2, max: 2, step: 0.1, value: S.w2, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.w2 = v; S.meas = null; update(); } });
+  var ui = api.controls(root);
+  var sel = ui.select({ label: "1 · Política (quién decide la acción)", options: [["manual", "Manual: tú con los botones"], ["azar", "Al azar"], ["derecha", "Siempre empujar a la derecha"], ["regla", "Mi regla: derecha si w₁·θ + w₂·θ̇ > 0"]], value: "manual", onChange: function (v) { S.pol = v; S.meas = null; update(); } });
+  ui.slider({ label: "w₁: cuánto mira la inclinación θ", min: -2, max: 2, step: 0.1, value: S.w1, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.w1 = v; S.meas = null; update(); } });
+  ui.slider({ label: "w₂: cuánto mira lo rápido que cae θ̇", min: -2, max: 2, step: 0.1, value: S.w2, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.w2 = v; S.meas = null; update(); } });
   ui.button("← empujar izquierda", function () { advance(0); update(); }, "primary");
   ui.button("empujar derecha →", function () { advance(1); update(); }, "primary");
   var bRun = ui.button("▶ Ejecutar la política", function () {
@@ -51,6 +50,8 @@ Lab.register("curso3/c3m6-cartpole", function (root, api) {
     }
     S.meas = { mean: tot / 100, mn: mn, mx: mx }; update();
   }, "warm");
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.3, minH: 170, maxH: 250, label: "CartPole: un carro sobre una pista que sostiene un palo en equilibrio" });
   var loop = api.loop(function () {
     if (!S.running) return false;
     for (var i = 0; i < 2 && !S.done; i++) advance(policy(S.pol, S.s, S.rng));
@@ -79,11 +80,13 @@ Lab.register("curso3/c3m6-cartpole", function (root, api) {
   }
   function f(v, k) { return (v < 0 ? "−" : "") + Math.abs(v).toFixed(k).replace(".", ","); }
   function update() {
-    var s = S.s, a = S.pol === "manual" ? "tú decides" : (S.pol === "regla" ? "w₁·θ + w₂·θ̇ = " + f(S.w1 * s[2] + S.w2 * s[3], 3) + " → " + ((S.w1 * s[2] + S.w2 * s[3]) > 0 ? "derecha (1)" : "izquierda (0)") : "");
-    var txt = "Paso <b>" + S.t + "</b> · retorno = <b>" + S.ret + "</b> (+1 por cada paso que el palo sigue en pie)<br>" +
-      "Estado (lo que ve el agente): x = <b>" + f(s[0], 3) + "</b> m · ẋ = <b>" + f(s[1], 3) + "</b> m/s · θ = <b>" + f(s[2] * 180 / Math.PI, 2) + "°</b> · θ̇ = <b>" + f(s[3], 3) + "</b> rad/s" + (a ? "<br>" + a : "");
-    if (S.done) txt += "<br><span class='" + (S.t >= 500 ? "good" : "bad") + "'>Fin: " + S.why + ".</span>";
-    if (S.meas) txt += "<br>Con esta política, 100 episodios: media <b>" + f(S.meas.mean, 1) + "</b> pasos (mínimo " + S.meas.mn + ", máximo " + S.meas.mx + ").";
+    var s = S.s, z = S.w1 * s[2] + S.w2 * s[3];
+    var txt = (S.t === 0 ? "El palo está de pie. " : "Paso <b>" + S.t + "</b>: el palo lleva <b>" + S.t + "</b> pasos sin caer, así que el retorno es <b>" + S.ret + "</b> (+1 por paso). ") +
+      "<br>Lo que ve el agente (el estado, 4 números): posición <b>" + f(s[0], 2) + "</b> m, velocidad <b>" + f(s[1], 2) + "</b> m/s, inclinación θ = <b>" + f(s[2] * 180 / Math.PI, 1) + "°</b> y velocidad de caída θ̇ = <b>" + f(s[3], 2) + "</b>.";
+    if (S.pol === "regla") txt += "<br>Tu regla calcula w₁·θ + w₂·θ̇ = " + f(z, 3) + ": " + (z > 0 ? "positivo, así que empuja a la <b>derecha</b>." : "negativo o cero, así que empuja a la <b>izquierda</b>.");
+    else if (S.pol === "manual") txt += "<br>Tú decides: pulsa los botones de empujar.";
+    if (S.done) txt += "<br><span class='" + (S.t >= 500 ? "good" : "bad") + "'>" + (S.t >= 500 ? "✓ " : "⚠ ") + "Fin: " + S.why + ".</span>";
+    if (S.meas) txt += "<br>Medida con 100 episodios: aguanta de media <b>" + f(S.meas.mean, 1) + " pasos</b> (mínimo " + S.meas.mn + ", máximo " + S.meas.mx + ")." + (S.meas.mn >= 500 ? " <span class='good'>✓ Llega siempre al tope de 500.</span>" : "");
     out.set(txt); view.redraw();
   }
   view.draw(draw); update();

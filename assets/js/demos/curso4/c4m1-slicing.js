@@ -7,17 +7,23 @@ Lab.register("curso4/c4m1-slicing", function (root, api) {
   var A = [], i, j;
   for (i = 0; i < R; i++) { A.push([]); for (j = 0; j < Cn; j++) A[i].push(i * Cn + j + 1); }
   var st = { mode: [0, 0], a: [0, 0], b: [R, Cn], s: [1, 1] };
-  var view = api.view(root, { aspect: 2.0, minH: 230, maxH: 320, label: "Tabla de 5 usuarios por 6 películas con las celdas elegidas por el slicing resaltadas" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root);
   var sl = [];
   function axisControls(ax, name, n) {
-    ui.segmented({ label: name + ": ¿trozo o entero?", value: 0, options: [[0, "trozo i:f:p"], [1, "entero"]], onChange: function (v) { st.mode[ax] = v; sync(); update(); } });
+    ui.segmented({ label: name + ": ¿trozo (inicio:fin:paso) o un entero?", value: 0, options: [[0, "trozo"], [1, "entero"]], onChange: function (v) { st.mode[ax] = v; sync(); update(); } });
     sl[ax] = {
       a: ui.slider({ label: name + ": inicio (o el entero)", min: -n, max: n - 1, step: 1, value: 0, onInput: function (v) { st.a[ax] = v; update(); } }),
       b: ui.slider({ label: name + ": fin (excluido)", min: -n, max: n, step: 1, value: n, onInput: function (v) { st.b[ax] = v; update(); } }),
       s: ui.slider({ label: name + ": paso", min: 1, max: 3, step: 1, value: 1, onInput: function (v) { st.s[ax] = v; update(); } })
     };
   }
+  ui.button("a[1]", function () { preset(1, 1, R, 1, 0, 0, Cn, 1); });
+  ui.button("a[:, 1]", function () { preset(0, 0, R, 1, 1, 1, Cn, 1); }, "primary");
+  ui.button("a[:, 1:2]", function () { preset(0, 0, R, 1, 0, 1, 2, 1); });
+  ui.button("a[1:4, 2:]", function () { preset(0, 1, 4, 1, 0, 2, Cn, 1); });
+  ui.button("a[::2, ::2]", function () { preset(0, 0, R, 2, 0, 0, Cn, 2); });
+  ui.button("a[-1, -3:]", function () { preset(1, -1, R, 1, 0, -3, Cn, 1); });
+
   axisControls(0, "Usuarios (eje 0, filas)", R);
   axisControls(1, "Películas (eje 1, columnas)", Cn);
   function sync() { [0, 1].forEach(function (ax) { var dis = st.mode[ax] === 1; [sl[ax].b, sl[ax].s].forEach(function (c) { c.input.disabled = dis; c.input.parentNode.style.opacity = dis ? 0.35 : 1; }); }); }
@@ -28,12 +34,8 @@ Lab.register("curso4/c4m1-slicing", function (root, api) {
     segs.forEach(function (sg, k) { sg.querySelectorAll("button").forEach(function (b, q) { b.setAttribute("aria-pressed", String(q === st.mode[k])); }); });
     sync(); update();
   }
-  ui.button("a[1]", function () { preset(1, 1, R, 1, 0, 0, Cn, 1); });
-  ui.button("a[:, 1]", function () { preset(0, 0, R, 1, 1, 1, Cn, 1); }, "primary");
-  ui.button("a[:, 1:2]", function () { preset(0, 0, R, 1, 0, 1, 2, 1); });
-  ui.button("a[1:4, 2:]", function () { preset(0, 1, 4, 1, 0, 2, Cn, 1); });
-  ui.button("a[::2, ::2]", function () { preset(0, 0, R, 2, 0, 0, Cn, 2); });
-  ui.button("a[-1, -3:]", function () { preset(1, -1, R, 1, 0, -3, Cn, 1); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.0, minH: 240, maxH: 320, label: "Tabla de 5 usuarios por 6 películas con las celdas elegidas por el slicing resaltadas" });
 
   /* Reglas de Python para un trozo a:b:s sobre n elementos (s > 0) */
   function pick(ax, n) {
@@ -74,9 +76,10 @@ Lab.register("curso4/c4m1-slicing", function (root, api) {
     else if (!pc.keep) show = "tensor([" + vals.map(function (r2) { return r2[0]; }).join(", ") + "])";
     else show = "tensor([" + vals.map(function (r2) { return "[" + r2.join(", ") + "]"; }).join(",<br>        ") + "])";
     var shp = shape.length === 0 ? "()" : shape.length === 1 ? "(" + shape[0] + ",)" : "(" + shape.join(", ") + ")";
-    out.set("<b>" + expr + "</b> → forma <b>" + shp + "</b> · " + (pr.idx.length * pc.idx.length) + " elementos<br>" + show +
-      "<br>Usuarios (filas) elegidos: [" + pr.idx.join(", ") + "] · películas (columnas) elegidas: [" + pc.idx.join(", ") + "]" +
-      (!pr.keep || !pc.keep ? "<br>Un <b>entero</b> en un eje hace desaparecer ese eje; un trozo lo mantiene." : ""));
+    function eje(p, nombre) { return p.keep ? "en " + nombre + " pusiste un <b>trozo</b> (" + (p.txt === ":" ? ":" : p.txt) + "), así que ese eje <b>se mantiene</b>" : "en " + nombre + " pusiste un <b>entero</b> (" + p.txt + "), así que ese eje <b>desaparece</b>"; }
+    out.set("<b>" + expr + "</b> elige " + (pr.idx.length === 1 ? "la fila " : "las filas ") + "[" + pr.idx.join(", ") + "] y " + (pc.idx.length === 1 ? "la columna " : "las columnas ") + "[" + pc.idx.join(", ") + "]: <b>" + (pr.idx.length * pc.idx.length) + "</b> casillas, en naranja." +
+      "<br>Forma del resultado: <b>" + shp + "</b>. E" + eje(pr, "las filas").slice(1) + "; " + eje(pc, "las columnas") + "." +
+      "<br>" + show);
     view.redraw();
   }
   view.draw(draw); sync(); update();

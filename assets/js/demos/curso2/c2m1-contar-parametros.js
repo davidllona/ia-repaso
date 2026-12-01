@@ -5,9 +5,9 @@ Lab.register("curso2/c2m1-contar-parametros", function (root, api) {
   var D = api.d, M = api.math;
   var S = { ent: 2, oc: 2, capas: 1, sal: 1 };
 
-  var view = api.view(root, { aspect: 1.7, minH: 230, maxH: 360, label: "Dibujo de una red neuronal densa: columnas de neuronas conectadas todas con todas, con el número de parámetros de cada capa" });
   var ui = api.controls(root), out = api.readout(root);
-  var sE = ui.slider({ label: "Entradas (datos de cada película)", min: 1, max: 8, step: 1, value: S.ent, fmt: function (v) { return v; }, onInput: function (v) { S.ent = v; update(); } });
+  var view = api.view(root, { aspect: 1.7, minH: 230, maxH: 360, label: "Dibujo de una red neuronal densa: columnas de neuronas conectadas todas con todas, con el número de parámetros de cada capa" });
+  var sE = ui.slider({ label: "Entradas · datos de cada película", min: 1, max: 8, step: 1, value: S.ent, fmt: function (v) { return v; }, onInput: function (v) { S.ent = v; update(); } });
   var sC = ui.slider({ label: "Capas ocultas", min: 1, max: 3, step: 1, value: S.capas, fmt: function (v) { return v; }, onInput: function (v) { S.capas = v; update(); } });
   var sO = ui.slider({ label: "Neuronas por capa oculta", min: 1, max: 8, step: 1, value: S.oc, fmt: function (v) { return v; }, onInput: function (v) { S.oc = v; update(); } });
   var sS = ui.slider({ label: "Neuronas de salida", min: 1, max: 4, step: 1, value: S.sal, fmt: function (v) { return v; }, onInput: function (v) { S.sal = v; update(); } });
@@ -46,7 +46,7 @@ Lab.register("curso2/c2m1-contar-parametros", function (root, api) {
     var cs = capas();
     for (k = 0; k < cs.length; k++) {
       var xm = (colX(k) + colX(k + 1)) / 2;
-      D.text(ctx, String(cs[k].pesos + cs[k].bias), xm, h - 9, { size: 12, mono: true, align: "center", weight: 700, color: C.ink });
+      D.text(ctx, (cs[k].pesos + cs[k].bias) + " parám.", xm, h - 9, { size: 12, mono: true, align: "center", weight: 700, color: C.ink });
     }
   }
 
@@ -54,11 +54,12 @@ Lab.register("curso2/c2m1-contar-parametros", function (root, api) {
     var cs = capas(), tot = 0, lin = [];
     cs.forEach(function (c, k) {
       var p = c.pesos + c.bias; tot += p;
-      lin.push((k === cs.length - 1 ? "Salida" : "Oculta " + (k + 1)) + ": " + c.nin + " × " + c.nout + " pesos + " + c.bias + " bias = <b>" + p + "</b>");
+      var nom = k === cs.length - 1 ? "Capa de salida" : (cs.length > 2 ? "Capa oculta " + (k + 1) : "Capa oculta");
+      lin.push(nom + ": " + c.nout + (c.nout === 1 ? " neurona" : " neuronas") + " × " + c.nin + " conexiones que le llegan = " + c.pesos + " pesos, más " + c.bias + " bias (uno por neurona) → <b>" + p + "</b>");
     });
-    out.set(lin.join("<br>") + "<br>Total de parámetros: <b>" + tot + "</b>" +
-      (S.ent === 2 && S.capas === 1 && S.oc === 2 && S.sal === 1 ? "<br><span class='good'>La red 2-2-1 del módulo: 6 + 3 = 9.</span>" : "") +
-      "<br>Los números de abajo del dibujo son los parámetros de cada capa.");
+    out.set(lin.join("<br>") + "<br>En total, la red tiene que aprender <b>" + tot + " números</b> (parámetros)." +
+      (S.ent === 2 && S.capas === 1 && S.oc === 2 && S.sal === 1 ? "<br><span class='good'>✓ Es la red 2-2-1 del módulo: 6 + 3 = 9.</span>" : "") +
+      (S.ent === 8 && S.capas === 1 && S.oc === 5 ? "<br><span class='good'>✓ La capa oculta es la de la chuleta: 8 · 5 + 5 = 45.</span>" : ""));
     view.redraw();
   }
   view.draw(draw); update();

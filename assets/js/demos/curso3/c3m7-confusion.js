@@ -29,17 +29,17 @@ Lab.register("curso3/c3m7-confusion", function (root, api) {
   }
 
   gen();
-  var vH = api.view(root, { aspect: 2.2, minH: 190, maxH: 270, drag: true, label: "Histograma de probabilidades de las películas que no le gustan y las que sí le gustan, con el umbral de decisión" });
-  var pH = api.plot(vH, { xr: [0, 1], yr: [0, 1], xticks: 5, yticks: 4, grid: true, pad: { l: 38, r: 10, t: 10, b: 40 }, xlabel: "probabilidad de que le guste (modelo)",
-    xfmt: function (v) { return String(v).replace(".", ","); } });
-  var vM = api.view(root, { aspect: 2.5, minH: 170, maxH: 230, label: "Matriz de confusión con los cuatro casos" });
-  var ui = api.controls(root), out = api.readout(root);
-  var thr = ui.slider({ label: "Umbral de decisión", min: 0.02, max: 0.98, step: 0.01, value: S.thr, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.thr = v; update(); } });
-  ui.slider({ label: "Separación de las dos clases", min: 0.5, max: 4, step: 0.1, value: S.sep, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.sep = v; gen(); update(); } });
-  ui.slider({ label: "Películas que le gustan (prevalencia)", min: 0.03, max: 0.5, step: 0.01, value: S.prev, fmt: function (v) { return Math.round(v * 100) + " %"; }, onInput: function (v) { S.prev = v; gen(); update(); } });
+  var ui = api.controls(root);
+  var thr = ui.slider({ label: "1 · Umbral de decisión: avisa si la probabilidad pasa de…", min: 0.02, max: 0.98, step: 0.01, value: S.thr, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.thr = v; update(); } });
+  ui.slider({ label: "2 · Películas que le gustan (de las 600)", min: 0.03, max: 0.5, step: 0.01, value: S.prev, fmt: function (v) { return Math.round(v * 100) + " %"; }, onInput: function (v) { S.prev = v; gen(); update(); } });
+  ui.slider({ label: "Separación de las dos clases (lo bueno que es el modelo)", min: 0.5, max: 4, step: 0.1, value: S.sep, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.sep = v; gen(); update(); } });
   ui.button("Otro lote de películas", function () { S.seed = S.seed % 9 + 1; gen(); update(); });
   ui.button("Poner el umbral que maximiza F1", function () { S.thr = bestF1(); thr.set(S.thr, true); update(); }, "primary");
-  api.legend(root, [[api.colors().cobalto, "película que no le gusta"], [api.colors().terracota, "película que le gusta"]]);
+  var out = api.readout(root);
+  var vH = api.view(root, { aspect: 2.2, minH: 200, maxH: 270, drag: true, label: "Histograma de probabilidades de las películas que no le gustan y las que sí le gustan, con el umbral de decisión" });
+  var pH = api.plot(vH, { xr: [0, 1], yr: [0, 1], xticks: 5, yticks: 4, grid: true, pad: { l: 50, r: 10, t: 10, b: 40 }, xlabel: "probabilidad de que le guste (según el modelo)", ylabel: "películas",
+    xfmt: function (v) { return String(v).replace(".", ","); } });
+  var vM = api.view(root, { aspect: 2.5, minH: 180, maxH: 230, label: "Matriz de confusión con los cuatro casos" });
 
   function bestF1() { var bt = 0.5, bf = -1; for (var t = 0.02; t <= 0.98; t += 0.01) { var f = metrics(counts(t)).f1; if (f > bf) { bf = f; bt = Math.round(t * 100) / 100; } } return bt; }
 
@@ -56,8 +56,8 @@ Lab.register("curso3/c3m7-confusion", function (root, api) {
     var tx = pH.x(S.thr);
     D.line(ctx, tx, b.y, tx, b.y + b.h, C.ink, 2.4);
     D.circle(ctx, tx, b.y + 8, 6, C.ink, C.paper, 1.5);
-    D.text(ctx, "no avisa", tx - 6, b.y + 24, { align: "right", size: 10.5, color: C.ink2 });
-    D.text(ctx, "avisa", tx + 6, b.y + 24, { size: 10.5, color: C.ink2 });
+    D.text(ctx, "← no avisa", tx - 6, b.y + 24, { align: "right", size: 11, weight: 600, color: C.ink2 });
+    D.text(ctx, "avisa →", tx + 6, b.y + 24, { size: 11, weight: 600, color: C.ink2 });
   });
   vH.pointer({
     down: function (px) { S.thr = api.math.clamp(Math.round(pH.ix(px) * 100) / 100, 0.02, 0.98); thr.set(S.thr, true); update(); },
@@ -65,27 +65,30 @@ Lab.register("curso3/c3m7-confusion", function (root, api) {
   });
 
   vM.draw(function (ctx, w, h, C) {
-    var c = counts(S.thr), L = Math.min(100, Math.max(w * 0.2, 92)), T = 26, cw = (w - L - 8) / 2, ch = (h - T - 6) / 2;
+    var c = counts(S.thr), L = Math.min(100, Math.max(w * 0.2, 92)), T = 26, cw = (w - L - 8) / 2, ch = (h - T - 6) / 2, ROJO = "#E5484D";
     D.text(ctx, "no avisa", L + cw / 2, 16, { align: "center", size: 11.5, weight: 600, color: C.ink2 });
     D.text(ctx, "avisa", L + cw * 1.5, 16, { align: "center", size: 11.5, weight: 600, color: C.ink2 });
     D.text(ctx, "no le gusta", L - 8, T + ch / 2 + 4, { align: "right", size: 11.5, weight: 600, color: C.ink2 });
     D.text(ctx, "le gusta", L - 8, T + ch * 1.5 + 4, { align: "right", size: 11.5, weight: 600, color: C.ink2 });
-    var cells = [[0, 0, c.tn, "TN", true], [1, 0, c.fp, "FP", false], [0, 1, c.fn, "FN", false], [1, 1, c.tp, "TP", true]];
+    var cells = [[0, 0, c.tn, "TN · bien callado", true], [1, 0, c.fp, "FP · falsa alarma", false], [0, 1, c.fn, "FN · se escapa", false], [1, 1, c.tp, "TP · buen aviso", true]];
     cells.forEach(function (q) {
       var x = L + q[0] * cw, y = T + q[1] * ch;
-      D.rect(ctx, x + 2, y + 2, cw - 4, ch - 4, q[4] ? C.olivaWash : C.terracotaWash, q[4] ? C.oliva : C.terracota, 2);
-      D.text(ctx, String(q[2]), x + cw / 2, y + ch / 2 + 6, { align: "center", size: Math.min(26, ch * 0.42), weight: 700, color: q[4] ? C.olivaInk : C.terracotaInk });
-      D.text(ctx, q[3], x + 8, y + 16, { size: 10.5, weight: 700, color: C.ink2 });
+      D.rect(ctx, x + 2, y + 2, cw - 4, ch - 4, q[4] ? C.olivaWash : C.surface, q[4] ? C.oliva : ROJO, 2);
+      D.text(ctx, String(q[2]), x + cw / 2, y + ch / 2 + 10, { align: "center", size: Math.min(26, ch * 0.38), weight: 700, color: q[4] ? C.olivaInk : ROJO });
+      D.text(ctx, q[3], x + 8, y + 17, { size: 11, weight: 700, color: C.ink2 });
     });
   });
 
   function update() {
     var c = counts(S.thr), m = metrics(c), base = 1 - S.prev, bt = bestF1();
     function pc(v) { return (v * 100).toFixed(1).replace(".", ",") + " %"; }
-    out.set("<b>Exactitud</b> = (TP+TN)/" + N + " = " + pc(m.acc) + " &nbsp; (no avisar nunca ya da " + pc(base) + ")" +
-      "<br><b>Precisión</b> = TP/(TP+FP) = " + c.tp + "/" + (c.tp + c.fp) + " = " + pc(m.prec) + " &nbsp; <b>Exhaustividad</b> (recall) = TP/(TP+FN) = " + c.tp + "/" + (c.tp + c.fn) + " = " + pc(m.rec) +
-      "<br><b>F1</b> = " + m.f1.toFixed(3).replace(".", ",") + " &nbsp; (el umbral que lo maximiza es " + bt.toFixed(2).replace(".", ",") + ")" +
-      (m.acc <= base + 0.005 ? "<br><span class='bad'>Con este umbral la exactitud no supera a la de \"no avisar nunca\": no te fíes de ella.</span>" : ""));
+    var avisos = c.tp + c.fp, gustan = c.tp + c.fn, t2 = S.thr.toFixed(2).replace(".", ",");
+    out.set("Con el umbral en <b>" + t2 + "</b>, Netflix avisa de <b>" + avisos + (avisos === 1 ? " película" : " películas") + "</b> y a la persona le gustan <b>" + c.tp + "</b>: <b>precisión " + pc(m.prec) + "</b> (de los avisos, cuántos aciertan)." +
+      "<br>De las <b>" + gustan + "</b> que le gustan de verdad, avisa de " + c.tp + " y se le escapan <b>" + c.fn + "</b>: <b>exhaustividad " + pc(m.rec) + "</b> (cuántas encuentra)." +
+      "<br>F1 (resume las dos): <b>" + m.f1.toFixed(3).replace(".", ",") + "</b>. El umbral con mejor F1 sería <b>" + bt.toFixed(2).replace(".", ",") + "</b>." +
+      "<br>Exactitud (aciertos totales): <b>" + pc(m.acc) + "</b>. " + (m.acc <= base + 0.01
+        ? "<span class='bad'>⚠ Pero no avisar nunca ya acertaría el " + pc(base) + ": aquí la exactitud no dice nada.</span>"
+        : "No avisar nunca acertaría el " + pc(base) + "."));
     vH.redraw(); vM.redraw();
   }
   gen(); update();

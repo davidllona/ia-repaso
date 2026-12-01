@@ -40,6 +40,13 @@ Lab.register("curso4/c4m3-superficie", function (root, api) {
 
   function mse(w, b) { var s = 0, i; for (i = 0; i < n; i++) { var e = w * X[i] + b - Y[i]; s += e * e; } return s / n; }
   function grad(w, b) { var gw = 0, gb = 0, i; for (i = 0; i < n; i++) { var e = w * X[i] + b - Y[i]; gw += 2 * e * X[i] / n; gb += 2 * e / n; } return [gw, gb]; }
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · ¿Cuántos parámetros se mueven?", options: [["uno", "Solo w (b = −1 fijo)"], ["dos", "w y b"]], value: mode, onChange: function (v) { setMode(v); } });
+  var sw = ui.slider({ label: "2 · w (pendiente de la recta)", min: -1, max: 7, step: 0.05, value: w, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { w = v; update(); } });
+  var sb = ui.slider({ label: "3 · b (sesgo)", min: -5, max: 3, step: 0.05, value: b, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { b = v; update(); } });
+  var out = api.readout(root);
+
   var row = api.el("div", { class: "lab-row" }); root.appendChild(row);
   var p1 = api.el("div", { style: { minWidth: 0 } }), p2 = api.el("div", { style: { minWidth: 0 } }); row.appendChild(p1); row.appendChild(p2);
   var vA = api.view(p1, { aspect: 1.05, minH: 250, label: "Las tres películas (presupuesto y horas vistas) y la recta con los parámetros elegidos" });
@@ -49,12 +56,6 @@ Lab.register("curso4/c4m3-superficie", function (root, api) {
   var po = { xr: [-1, 7], yr: [-5, 3], xticks: 4, yticks: 4, xlabel: "w", ylabel: "b", pad: { l: 40, r: 12, t: 12, b: 36 } };
   var pB = api.plot(vB, po);
   var heat = makeHeat(vB);
-  var ui = api.controls(root);
-  ui.segmented({ label: "¿Cuántos parámetros se mueven?", options: [["uno", "Solo w (b = −1 fijo)"], ["dos", "w y b"]], value: mode, onChange: function (v) { setMode(v); } });
-  var sw = ui.slider({ label: "w (pendiente)", min: -1, max: 7, step: 0.05, value: w, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { w = v; update(); } });
-  var sb = ui.slider({ label: "b (sesgo)", min: -5, max: 3, step: 0.05, value: b, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { b = v; update(); } });
-  var out = api.readout(root);
-
   function setMode(m) {
     mode = m;
     if (m === "uno") { b = -1; sb.set(-1, true); po.yr = [0, 80]; pB.yr = [0, 80]; po.ylabel = "MSE"; po.yticks = 4; sb.input.parentNode.style.display = "none"; }
@@ -80,8 +81,8 @@ Lab.register("curso4/c4m3-superficie", function (root, api) {
       if (L > 1e-6) D.arrow(ctx, px, py, px + vx / L * len, py + vy / L * len, C.oliva, 3);
       D.circle(ctx, px, py, 7, C.cobalto, C.paper, 2);
       ctx.restore();
-      D.text(ctx, "punto amarillo = mínimo (3, −1)", bx.x + 8, bx.y + 16, { size: 11, color: C.ink, weight: 600 });
-      D.text(ctx, "flecha verde = hacia dónde baja el coste", bx.x + 8, bx.y + bx.h - 8, { size: 10.5, color: C.olivaInk, weight: 600 });
+      D.text(ctx, "amarillo = fondo (3, −1)", bx.x + 8, bx.y + 16, { size: 11, color: C.ink, weight: 600 });
+      D.text(ctx, "flecha verde = cuesta abajo", bx.x + 8, bx.y + bx.h - 8, { size: 11, color: C.olivaInk, weight: 600 });
     } else {
       ctx.save(); pB.clip(ctx);
       var pts = [], k;
@@ -89,22 +90,23 @@ Lab.register("curso4/c4m3-superficie", function (root, api) {
       D.path(ctx, pts, C.ink, 3);
       D.line(ctx, pB.x(3), bx.y, pB.x(3), bx.y + bx.h, C.oliva, 1.5, [4, 4]);
       var m = grad(w, -1)[0], y0 = mse(w, -1), dx = 1.2;
-      D.line(ctx, pB.x(w - dx), pB.y(y0 - m * dx), pB.x(w + dx), pB.y(y0 + m * dx), C.terracota, 2.5);
+      D.line(ctx, pB.x(w - dx), pB.y(y0 - m * dx), pB.x(w + dx), pB.y(y0 + m * dx), "#E5484D", 2.5);
       D.circle(ctx, pB.x(w), pB.y(y0), 7, C.cobalto, C.paper, 2);
       ctx.restore();
       D.text(ctx, "MSE(w) = 4,67·(w − 3)²", bx.x + 8, bx.y + 16, { size: 11, color: C.ink, weight: 600 });
-      D.text(ctx, "mínimo en w = 3", pB.x(3) + 6, bx.y + bx.h - 8, { size: 10.5, color: C.olivaInk, weight: 600 });
-      D.text(ctx, "recta roja = pendiente", bx.x + 8, bx.y + 31, { size: 10.5, color: C.terracotaInk, weight: 600 });
+      D.text(ctx, "fondo: w = 3", pB.x(3) + 6, bx.y + bx.h - 8, { size: 11, color: C.olivaInk, weight: 600 });
+      D.text(ctx, "recta roja = pendiente", bx.x + 8, bx.y + 31, { size: 11, color: "#E5484D", weight: 600 });
     }
   }
   function update() {
     var es = [], i, s = 0, g = grad(w, b);
     for (i = 0; i < n; i++) { var e = w * X[i] + b - Y[i]; es.push(e * e); s += e * e; }
     vA.redraw(); vB.redraw();
-    out.set("w = <b>" + w.toFixed(2) + "</b>" + (mode === "dos" ? ", b = <b>" + b.toFixed(2) + "</b>" : " (b = −1)") + "<br>" +
-      "MSE = (" + es.map(function (v) { return v.toFixed(2); }).join(" + ") + ") / 3 = <b>" + (s / n).toFixed(3) + "</b><br>" +
-      (mode === "dos" ? "pendiente del paisaje: ∂MSE/∂w = <b>" + g[0].toFixed(2) + "</b> · ∂MSE/∂b = <b>" + g[1].toFixed(2) + "</b>" : "pendiente de la parábola: dMSE/dw = <b>" + g[0].toFixed(2) + "</b>") +
-      (s / n < 0.01 ? "<br><span class='good'>estás en el fondo: coste casi 0</span>" : ""));
+    var t = "Tu recta: w = <b>" + fc(w, 2) + "</b>, b = <b>" + fc(b, 2) + "</b>" + (mode === "uno" ? " (fijo)" : "") + ". Sus tres errores al cuadrado son " + es.map(function (v) { return fc(v, 2); }).join(", ") + " → <b>MSE = " + fc(s / n, 2) + "</b> (la altura del paisaje en tu punto).<br>";
+    function dir(g, nom) { return Math.abs(g) < 0.05 ? "plana en " + nom : "<b>" + fc(g, 2) + "</b> en " + nom + " (si subes " + nom + ", el error " + (g < 0 ? "baja" : "sube") + ")"; }
+    t += "Pendiente del paisaje aquí: " + dir(g[0], "w") + (mode === "dos" ? " y " + dir(g[1], "b") : "") + ".";
+    if (s / n < 0.01) t += "<br><span class='good'>✓ Estás en el fondo: el error es casi 0 y el paisaje es plano.</span>";
+    out.set(t);
   }
   function pick(px, py) {
     if (!pB.inside(px, py)) return;

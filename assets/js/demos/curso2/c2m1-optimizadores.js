@@ -33,15 +33,14 @@ Lab.register("curso2/c2m1-optimizadores", function (root, api) {
   function stepAll() { S.run.forEach(stepOne); S.t++; }
 
   var view = api.view(root, { aspect: 2.5, minH: 240, maxH: 380, label: "Curvas de nivel del coste de ajustar dos perillas del recomendador, con los recorridos de cuatro optimizadores" });
-  var po = { xr: [-5, 5], yr: [-1.6, 1.6], xticks: 10, yticks: 4, xlabel: "perilla w₁ · popularidad (valle largo)", ylabel: "w₂ · género", pad: { l: 40, r: 12, t: 12, b: 36 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return +v.toFixed(1); } };
+  var po = { xr: [-5, 5], yr: [-1.6, 1.6], xticks: 10, yticks: 4, xlabel: "peso w₁ · popularidad (dirección larga del valle)", ylabel: "w₂ · género", pad: { l: 40, r: 12, t: 12, b: 36 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return +v.toFixed(1); } };
   var plot = api.plot(view, po);
   var ui = api.controls(root);
-  var table = api.table(root, ["Optimizador", "coste f", "dist. al mínimo"]);
+  var table = api.table(root, ["Optimizador", "Pérdida", "Distancia al fondo"]);
   (function () { var tt = table.el.querySelector("table"); if (tt) tt.style.fontSize = "clamp(.72rem, 3.2vw, .9rem)"; })();   // que quepa en móvil
   var out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.slider({ label: "Learning rate η (el mismo para los cuatro)", min: 0.005, max: 0.1, step: 0.005, value: S.lr, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { S.lr = v; restart(); } });
-  ui.slider({ label: "β del momentum", min: 0.5, max: 0.99, step: 0.01, value: S.beta, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.beta = v; restart(); } });
+  ui.slider({ label: "1 · Tamaño del paso η (el mismo para los cuatro)", min: 0.005, max: 0.1, step: 0.005, value: S.lr, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { S.lr = v; restart(); } });
+  ui.slider({ label: "Inercia de Momentum β (cuánta velocidad conserva)", min: 0.5, max: 0.99, step: 0.01, value: S.beta, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.beta = v; restart(); } });
   ui.segmented({ label: "Forma del valle", value: 0, options: [[0, "Alineado con los ejes"], [30, "Inclinado 30°"]], onChange: function (v) { S.theta = v; restart(); } });
   var running = false, loop = null;
   var btn = ui.button("▶ Correr la carrera", function () {
@@ -52,7 +51,6 @@ Lab.register("curso2/c2m1-optimizadores", function (root, api) {
   }, "primary");
   ui.button("Dar 1 paso", function () { halt(); if (S.t < MAXSTEPS) stepAll(); update(); });
   ui.button("Reiniciar carrera", function () { restart(); });
-  var lg = api.legend(root, KINDS.map(function (k) { return [k[2] === "ink" ? C0.ink : C0[k[2]], k[1]]; }));
 
   function halt() { running = false; if (loop) loop.stop(); btn.textContent = "▶ Correr la carrera"; }
   function restart() { halt(); init(); update(); }
@@ -78,7 +76,7 @@ Lab.register("curso2/c2m1-optimizadores", function (root, api) {
     });
     ctx.restore();
     D.circle(ctx, plot.x(0), plot.y(0), 5, null, C.olivaInk, 2);
-    D.text(ctx, "ajuste ideal", plot.x(0) + 8, plot.y(0) + 18, { size: 11, color: C.olivaInk, weight: 600 });
+    D.text(ctx, "fondo (pérdida 0)", plot.x(0) + 8, plot.y(0) + 18, { size: 11, color: C.olivaInk, weight: 600 });
     D.text(ctx, "inicio", plot.x(START[0]) + 6, plot.y(START[1]) - 10, { size: 11, color: C.ink2, weight: 600 });
     S.run.forEach(function (o, ki) {
       if (o.dead) return;
@@ -94,10 +92,11 @@ Lab.register("curso2/c2m1-optimizadores", function (root, api) {
         o.dead ? "<span class='bad'>diverge</span>" : (isBest ? "<b>" + v.toPrecision(3) + "</b>" : v.toPrecision(3)),
         o.dead ? "—" : Math.hypot(o.p[0], o.p[1]).toFixed(2)];
     }));
-    out.set("Paso <b>" + S.t + "</b> de " + MAXSTEPS + " · coste inicial f = " + f(START).toFixed(2) + " (el mínimo vale 0).<br>" +
-      (S.t === 0 ? "Pulsa «Correr la carrera». Todos salen del mismo punto con el mismo learning rate." :
-        "Va ganando: <b>" + KINDS[fs.indexOf(best)][1] + "</b>. SGD zigzaguea en la dirección estrecha y avanza despacio por la larga; Momentum acumula velocidad; RMSprop y Adam dan pasos de tamaño ≈ η en cada coordenada.") +
-      (S.run.some(function (o) { return o.dead; }) ? "<br><span class='bad'>Algún optimizador ha divergido: con este η el paso es demasiado grande para la dirección estrecha.</span>" : ""));
+    var dead = S.run.filter(function (o) { return o.dead; }).map(function (o) { return KINDS[S.run.indexOf(o)][1]; });
+    out.set((S.t === 0 ? "Los cuatro salen del mismo punto («inicio») con el mismo tamaño de paso η = <b>" + S.lr.toFixed(3) + "</b>. Pulsa «▶ Correr la carrera» o «Dar 1 paso»." :
+        "Paso <b>" + S.t + "</b> de " + MAXSTEPS + ". Va ganando <b>" + KINDS[fs.indexOf(best)][1] + "</b>, con la pérdida más baja (" + best.toPrecision(3) + "; al empezar era " + f(START).toFixed(2) + " y el fondo vale 0).") +
+      "<br>El valle es muy empinado de arriba abajo y casi plano a lo largo: SGD rebota de pared a pared; Momentum acumula velocidad a lo largo; RMSprop y Adam ajustan el paso de cada peso por separado." +
+      (dead.length ? "<br><span class='bad'>⚠ " + dead.join(" y ") + (dead.length > 1 ? " se salen" : " se sale") + " del valle (diverge): con este η, su paso es demasiado grande para la dirección empinada.</span>" : ""));
     view.redraw();
   }
   init(); view.draw(draw); update();

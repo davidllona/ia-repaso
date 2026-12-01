@@ -26,18 +26,18 @@ Lab.register("curso1/c1m1-confusion", function (root, api) {
   preset("ejemplo");
 
   var ui = api.controls(root);
-  ui.segmented({ label: "Dónde lo aplicamos", options: [["spam", "Filtro de spam"], ["estrenos", "Aviso de estrenos"]], value: dominio, onChange: function (v) { dominio = v; render(); } });
-  ui.button("Modelo del ejemplo", function () { preset("ejemplo"); render(); });
-  ui.button("Modelo perfecto", function () { preset("perfecto"); render(); });
-  ui.button("Todo es positivo", function () { preset("todo"); render(); });
-  ui.button("Nada es positivo", function () { preset("nada"); render(); });
+  ui.segmented({ label: "4 · ¿Dónde se usa el modelo?", options: [["spam", "Filtro de spam"], ["estrenos", "Aviso de estrenos"]], value: dominio, onChange: function (v) { dominio = v; render(); } });
+  ui.button("Modelo de ejemplo", function () { preset("ejemplo"); render(); });
+  ui.button("2 · Modelo perfecto", function () { preset("perfecto"); render(); });
+  ui.button("3 · Todo es positivo", function () { preset("todo"); render(); });
+  ui.button("3 · Nada es positivo", function () { preset("nada"); render(); });
 
-  root.appendChild(api.el("p", { style: { margin: "0", fontSize: "0.8rem", color: "var(--ink-2)", lineHeight: "1.45" }, html: "<b>Haz clic en un caso</b> para cambiar lo que predice el modelo. Borde verde = acierto; borde rojo = error." }));
-  var grid = api.el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(8.5rem,1fr))", gap: "0.4rem" } });
-  root.appendChild(grid);
   var mat = api.el("div", { style: { display: "grid", gridTemplateColumns: "minmax(4.5rem,auto) 1fr 1fr", gap: "0.3rem", alignItems: "stretch", fontSize: "0.82rem" } });
   root.appendChild(mat);
   var out = api.readout(root);
+  root.appendChild(api.el("p", { style: { margin: "0", fontSize: "0.85rem", color: "var(--ink)", lineHeight: "1.45" }, html: "<b>1 · Haz clic en un caso</b> para cambiar lo que dice el modelo. Borde verde = acierta; borde naranja = se equivoca." }));
+  var grid = api.el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(8.5rem,1fr))", gap: "0.4rem" } });
+  root.appendChild(grid);
 
   function cell(kind, titulo, n) {
     var good = kind === "TP" || kind === "TN";
@@ -63,12 +63,14 @@ Lab.register("curso1/c1m1-confusion", function (root, api) {
     mat.appendChild(api.el("div")); mat.appendChild(api.el("div", { text: "Predice: " + d.pos, style: { textAlign: "center", fontWeight: "600", fontSize: "0.75rem" } })); mat.appendChild(api.el("div", { text: "Predice: " + d.neg, style: { textAlign: "center", fontWeight: "600", fontSize: "0.75rem" } }));
     mat.appendChild(api.el("div", { text: "Real: " + d.pos, style: { fontWeight: "600", fontSize: "0.75rem", alignSelf: "center" } })); mat.appendChild(cell("TP", "acierto", tp)); mat.appendChild(cell("FN", "se escapó", fn));
     mat.appendChild(api.el("div", { text: "Real: " + d.neg, style: { fontWeight: "600", fontSize: "0.75rem", alignSelf: "center" } })); mat.appendChild(cell("FP", "falsa alarma", fp)); mat.appendChild(cell("TN", "acierto", tn));
-    var acc = (tp + tn) / N, rec = tp + fn ? tp / (tp + fn) : 0, prec = tp + fp ? tp / (tp + fp) : 0;
-    out.set("Accuracy = (TP + TN) / total = (" + tp + " + " + tn + ") / " + N + " = <b>" + (acc * 100).toFixed(1) + " %</b><br>" +
-      "Recall (de los " + (tp + fn) + " reales «" + d.pos + "», cuántos detecta) = " + tp + "/" + (tp + fn) + " = <b>" + (tp + fn ? (rec * 100).toFixed(0) + " %" : "—") + "</b> · " +
-      "Precision (de los " + (tp + fp) + " que marca, cuántos lo eran) = " + tp + "/" + (tp + fp) + " = <b>" + (tp + fp ? (prec * 100).toFixed(0) + " %" : "—") + "</b><br>" +
-      "<span class='bad'>FP (" + fp + "): " + d.fp + ".</span><br><span class='bad'>FN (" + fn + "): " + d.fn + ".</span>" +
-      (tp === 0 && tn > 0 && fn > 0 ? "<br><b>Trampa:</b> un modelo que no detecta nada puede tener un accuracy alto si hay pocos positivos." : ""));
+    var acc = (tp + tn) / N, rec = tp + fn ? tp / (tp + fn) : 0, prec = tp + fp ? tp / (tp + fp) : 0, P = tp + fn;
+    var t = "Acierta en <b>" + (tp + tn) + " de " + N + "</b> casos: accuracy <b>" + (acc * 100).toFixed(0) + " %</b>.<br>" +
+      "De los <b>" + P + "</b> que de verdad son «" + d.pos + "», detecta <b>" + tp + "</b> (recall " + (P ? (rec * 100).toFixed(0) + " %" : "—") + "). " +
+      "De los <b>" + (tp + fp) + "</b> que marca como «" + d.pos + "», aciertan <b>" + tp + "</b> (precision " + (tp + fp ? (prec * 100).toFixed(0) + " %" : "—") + ").<br>";
+    t += fp ? "<span class='bad'>⚠ " + fp + " falsa" + (fp > 1 ? "s alarmas" : " alarma") + " (FP): " + d.fp + ".</span><br>" : "<span class='good'>✓ 0 falsas alarmas (FP).</span><br>";
+    t += fn ? "<span class='bad'>⚠ " + fn + " se " + (fn > 1 ? "escapan" : "escapa") + " (FN): " + d.fn + ".</span>" : "<span class='good'>✓ No se escapa ninguno (0 FN).</span>";
+    if (tp === 0 && tn > 0 && fn > 0) t += "<br><b>Trampa:</b> sin detectar ni uno, el accuracy sigue siendo " + (acc * 100).toFixed(0) + " %, porque hay pocos positivos.";
+    out.set(t);
   }
   render();
 });

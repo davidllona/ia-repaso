@@ -1,6 +1,6 @@
 /* Experimento: una imagen en color son tres matrices (rojo, verde, azul) de números 0-255. */
 Lab.register("curso2/c2m3-canales-rgb", function (root, api) {
-  var S = 24, k = [1, 1, 1], gris = false, sel = { i: 13, j: 8 }, img = [], names = ["Rojo (R)", "Verde (G)", "Azul (B)"];
+  var S = 24, k = [1, 1, 1], gris = false, sel = { i: 13, j: 8 }, img = [], names = ["Solo rojo (R)", "Solo verde (G)", "Solo azul (B)"];
   function build() {
     var i, j;
     for (i = 0; i < S; i++) {
@@ -25,7 +25,7 @@ Lab.register("curso2/c2m3-canales-rgb", function (root, api) {
   ui.slider({ label: "Intensidad del canal rojo", min: 0, max: 100, step: 5, value: 100, fmt: function (v) { return v + " %"; }, onInput: function (v) { k[0] = v / 100; update(); } });
   ui.slider({ label: "Intensidad del canal verde", min: 0, max: 100, step: 5, value: 100, fmt: function (v) { return v + " %"; }, onInput: function (v) { k[1] = v / 100; update(); } });
   ui.slider({ label: "Intensidad del canal azul", min: 0, max: 100, step: 5, value: 100, fmt: function (v) { return v + " %"; }, onInput: function (v) { k[2] = v / 100; update(); } });
-  ui.segmented({ label: "Canales como…", options: [[false, "color"], [true, "niveles de gris"]], value: false, onChange: function (v) { gris = v; update(); } });
+  ui.segmented({ label: "Pintar cada tabla…", options: [[false, "en su color"], [true, "en gris"]], value: false, onChange: function (v) { gris = v; update(); } });
 
   function rgb(a, b, c) { return "rgb(" + Math.round(a) + "," + Math.round(b) + "," + Math.round(c) + ")"; }
   function geom(v, top) { var s = Math.min(v.w / S, (v.h - top) / S); return { s: s, x0: (v.w - s * S) / 2, y0: top }; }
@@ -33,7 +33,7 @@ Lab.register("curso2/c2m3-canales-rgb", function (root, api) {
   vs.forEach(function (v, n) {
     v.draw(function (ctx, w, h, C) {
       var g = geom(v, 18), i, j;
-      api.d.text(ctx, n === 0 ? "Fotograma 24×24×3" : names[n - 1], w / 2, 13, { size: 11, weight: 600, align: "center", color: C.ink2 });
+      api.d.text(ctx, n === 0 ? "Fotograma (mezcla)" : names[n - 1], w / 2, 13, { size: 11, weight: 600, align: "center", color: C.ink2 });
       for (i = 0; i < S; i++) for (j = 0; j < S; j++) {
         var c = img[i][j], col;
         if (n === 0) col = rgb(c[0] * k[0], c[1] * k[1], c[2] * k[2]);
@@ -54,10 +54,14 @@ Lab.register("curso2/c2m3-canales-rgb", function (root, api) {
     vs.forEach(function (v) { v.redraw(); });
     var c = img[sel.i][sel.j], m = [c[0] * k[0], c[1] * k[1], c[2] * k[2]].map(Math.round);
     var g = Math.round(0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]);
-    out.set("Píxel (fila <b>" + sel.i + "</b>, columna <b>" + sel.j + "</b>) = vector [R, G, B] = <b>[" + c.join(", ") + "]</b>" +
-      (k[0] < 1 || k[1] < 1 || k[2] < 1 ? " → con tus controles: <b>[" + m.join(", ") + "]</b>" : "") + "<br>" +
-      "Forma del tensor: <b>(24, 24, 3)</b> → 24 × 24 × 3 = <b>1728</b> números · en gris sería (24, 24, 1): 576 números<br>" +
-      "Gris equivalente de ese píxel (0,299·R + 0,587·G + 0,114·B) = <b>" + g + "</b>");
+    var nom = ["rojo", "verde", "azul"], top = m.indexOf(Math.max.apply(null, m));
+    var tocado = k[0] < 1 || k[1] < 1 || k[2] < 1;
+    out.set("El píxel que has tocado (fila <b>" + sel.i + "</b>, columna <b>" + sel.j + "</b>) guarda tres números: rojo <b>" + c[0] + "</b>, verde <b>" + c[1] + "</b> y azul <b>" + c[2] + "</b>." +
+      (tocado ? " Con tus deslizadores se quedan en rojo <b>" + m[0] + "</b>, verde <b>" + m[1] + "</b> y azul <b>" + m[2] + "</b>." : "") +
+      (Math.max.apply(null, m) === 0 ? "<br><span class='bad'>⚠ Los tres están a 0: el píxel es negro.</span>" : "<br>El más alto es el <b>" + nom[top] + "</b>: por eso es el color que más se nota en ese píxel.") +
+      "<br>Todo el fotograma: 24 × 24 píxeles × 3 números = <b>1728</b> números, con forma <b>(24, 24, 3)</b>. En blanco y negro bastaría uno por píxel (576); este píxel valdría <b>" + g + "</b>.");
   }
+  /* controles y lectura antes de los dibujos */
+  root.insertBefore(out.el, root.firstChild); root.insertBefore(ui.el, out.el);
   update();
 });

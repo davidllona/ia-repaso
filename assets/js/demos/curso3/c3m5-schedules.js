@@ -3,8 +3,8 @@
    parábola f(w)=½·w² entrenada con SGD y gradiente ruidoso (como un mini-batch): E[w²] se actualiza con la fórmula exacta
    s ← (1−η)²·s + η²·σ²  (sin azar), así que la curva es determinista. Se compara con el mismo η0 constante. */
 Lab.register("curso3/c3m5-schedules", function (root, api) {
-  var D = api.d, C0 = api.colors(), N = 1000;
-  var KINDS = [["const", "Constante"], ["exp", "Exponential"], ["step", "Piecewise"], ["cos", "Cosine"], ["warm", "Cos. + warmup"], ["poly", "Polynomial"]];
+  var D = api.d, N = 1000;
+  var KINDS = [["const", "Ninguno: learning rate constante"], ["exp", "ExponentialDecay: baja un % fijo"], ["step", "PiecewiseConstantDecay: escalones"], ["cos", "CosineDecay: curva suave"], ["warm", "CosineDecay con warmup: sube y luego baja"], ["poly", "PolynomialDecay: baja hasta 0"]];
   var S = { kind: "exp", lr0: 0.6, rate: 0.1, stair: false, alpha: 0.0, warm: 100, power: 1, sigma: 1.0 };
 
   function lrAt(kind, t) {
@@ -27,20 +27,28 @@ Lab.register("curso3/c3m5-schedules", function (root, api) {
   }
   function stable(kind) { for (var t = 0; t < N; t += 20) if (lrAt(kind, t) >= 2) return false; return true; }
 
-  var vA = api.view(root, { aspect: 3.2, minH: 140, maxH: 200, label: "Learning rate en función del paso de entrenamiento" });
-  var pA = api.plot(vA, { xr: [0, N], yr: [0, 1.5], xticks: 5, yticks: 3, pad: { l: 40, r: 12, t: 12, b: 24 }, yfmt: function (v) { return v.toFixed(1); }, xfmt: function (v) { return Math.round(v); } });
-  var vB = api.view(root, { aspect: 2.6, minH: 170, maxH: 260, label: "Pérdida esperada en escala logarítmica con el planificador y con learning rate constante" });
-  var pB = api.plot(vB, { xr: [0, N], yr: [-4, 1], xticks: 5, yticks: 5, xlabel: "paso", pad: { l: 44, r: 12, t: 12, b: 34 }, yfmt: function (v) { return Math.round(v) === 0 ? "1" : "1e" + Math.round(v); } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "Planificador (keras.optimizers.schedules)", options: KINDS, value: S.kind, onChange: function (v) { S.kind = v; update(); } });
-  ui.slider({ label: "initial_learning_rate", min: 0.1, max: 1.5, step: 0.05, value: S.lr0, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.lr0 = v; update(); } });
-  ui.slider({ label: "Exponential: decay_rate (decay_steps = 500)", min: 0.05, max: 0.9, step: 0.05, value: S.rate, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.rate = v; update(); } });
-  ui.slider({ label: "Cosine: alpha (fracción mínima del lr)", min: 0, max: 0.3, step: 0.05, value: S.alpha, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.alpha = v; update(); } });
-  ui.slider({ label: "Cosine + warmup: warmup_steps", min: 0, max: 400, step: 20, value: S.warm, onInput: function (v) { S.warm = v; update(); } });
-  ui.slider({ label: "Polynomial: power", min: 0.5, max: 3, step: 0.5, value: S.power, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.power = v; update(); } });
-  ui.slider({ label: "Ruido del gradiente σ (mini-batch pequeño = más ruido)", min: 0.2, max: 2, step: 0.1, value: S.sigma, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.sigma = v; update(); } });
-  ui.toggle({ label: "Exponential: staircase=True", value: S.stair, onChange: function (v) { S.stair = v; update(); } });
-  api.legend(root, [[C0.cobalto, "con el planificador elegido"], [C0.terracota, "learning rate constante (= initial_learning_rate)"]]);
+  var ui = api.controls(root);
+  ui.select({ label: "1 · Planificador del learning rate", options: KINDS, value: S.kind, onChange: function (v) { S.kind = v; update(); } });
+  ui.slider({ label: "Learning rate inicial (initial_learning_rate)", min: 0.1, max: 1.5, step: 0.05, value: S.lr0, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { S.lr0 = v; update(); } });
+  var sRate = ui.slider({ label: "Cuánto queda cada 500 pasos (decay_rate)", min: 0.05, max: 0.9, step: 0.05, value: S.rate, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { S.rate = v; update(); } });
+  var sAlpha = ui.slider({ label: "Suelo del learning rate, en fracción (alpha)", min: 0, max: 0.3, step: 0.05, value: S.alpha, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { S.alpha = v; update(); } });
+  var sWarm = ui.slider({ label: "Pasos de calentamiento (warmup_steps)", min: 0, max: 400, step: 20, value: S.warm, onInput: function (v) { S.warm = v; update(); } });
+  var sPow = ui.slider({ label: "Forma de la bajada (power: 1 = recta)", min: 0.5, max: 3, step: 0.5, value: S.power, fmt: function (v) { return fc(v, 1); }, onInput: function (v) { S.power = v; update(); } });
+  ui.slider({ label: "Ruido de cada lote σ (lotes pequeños = más ruido)", min: 0.2, max: 2, step: 0.1, value: S.sigma, fmt: function (v) { return fc(v, 1); }, onInput: function (v) { S.sigma = v; update(); } });
+  ui.toggle({ label: "Bajar a saltos (staircase=True)", value: S.stair, onChange: function (v) { S.stair = v; update(); } });
+  var btnStair = ui.el.querySelector(".lab-btns");
+  var out = api.readout(root);
+  var vA = api.view(root, { aspect: 3.2, minH: 150, maxH: 200, label: "Learning rate en función del paso de entrenamiento" });
+  var pA = api.plot(vA, { xr: [0, N], yr: [0, 1.5], xticks: 5, yticks: 3, pad: { l: 48, r: 12, t: 22, b: 24 }, yfmt: function (v) { return fc(v, 1); }, xfmt: function (v) { return Math.round(v); } });
+  var vB = api.view(root, { aspect: 2.6, minH: 180, maxH: 260, label: "Pérdida esperada en escala logarítmica con el planificador y con learning rate constante" });
+  var pB = api.plot(vB, { xr: [0, N], yr: [-4, 1], xticks: 5, yticks: 5, xlabel: "paso de entrenamiento (lote)", pad: { l: 48, r: 12, t: 22, b: 34 }, yfmt: function (v) { return String(Math.pow(10, Math.round(v))).replace(".", ","); } });
+  function fc(v, k) { return v.toFixed(k).replace(".", ","); }
+  function fn(v) { return v >= 0.01 ? fc(v, 3) : String(+v.toPrecision(2)).replace(".", ","); }
+  function showCtl(sl, on) { sl.input.parentNode.style.display = on ? "" : "none"; }
+  function syncCtls() {
+    showCtl(sRate, S.kind === "exp"); btnStair.style.display = S.kind === "exp" ? "" : "none";
+    showCtl(sAlpha, S.kind === "cos" || S.kind === "warm"); showCtl(sWarm, S.kind === "warm"); showCtl(sPow, S.kind === "poly");
+  }
 
   function drawA(ctx, w, h, C) {
     pA.axes(ctx);
@@ -50,7 +58,7 @@ Lab.register("curso3/c3m5-schedules", function (root, api) {
     D.path(ctx, [[pA.x(0), pA.y(S.lr0)], [pA.x(N), pA.y(S.lr0)]], C.terracota, 1.8, [5, 4]);
     D.path(ctx, pts, C.cobalto, 2.6);
     ctx.restore();
-    D.text(ctx, "learning rate", pA.box.x + pA.box.w - 6, pA.box.y + pA.box.h - 8, { align: "right", size: 11, color: C.muted });
+    D.text(ctx, "LEARNING RATE en cada paso", pA.box.x, 13, { size: 11, weight: 700, color: C.ink2 });
   }
   function drawB(ctx, w, h, C) {
     pB.axes(ctx);
@@ -60,17 +68,21 @@ Lab.register("curso3/c3m5-schedules", function (root, api) {
     for (t = 0; t <= N; t += 4) { pa.push([pB.x(t), ly(a[t])]); pb.push([pB.x(t), ly(b[t])]); }
     D.path(ctx, pb, C.terracota, 2, [5, 4]); D.path(ctx, pa, C.cobalto, 2.6);
     ctx.restore();
-    D.text(ctx, "pérdida esperada ½·E[w²]", pB.box.x + pB.box.w - 6, pB.box.y + 14, { align: "right", size: 11, color: C.muted });
+    D.text(ctx, "PÉRDIDA (escala log: cada raya, 10 veces menos)", pB.box.x, 13, { size: 11, weight: 700, color: C.ink2 });
   }
   vA.draw(drawA); vB.draw(drawB);
 
   function update() {
-    var a = loss(S.kind), b = loss("const"), ok = stable(S.kind) && S.lr0 < 2;
-    var name = KINDS.filter(function (k) { return k[0] === S.kind; })[0][1];
-    var better = a[N] < b[N];
-    out.set("<b>" + name + "</b>: lr en el paso 0 = <b>" + lrAt(S.kind, 0).toFixed(3) + "</b>, paso 250 = <b>" + lrAt(S.kind, 250).toFixed(3) + "</b>, paso 500 = <b>" + lrAt(S.kind, 500).toFixed(3) + "</b>, paso 1000 = <b>" + lrAt(S.kind, N).toFixed(3) + "</b>" +
-      "<br>Pérdida esperada final: con planificador <b class='" + (better ? "good" : "bad") + "'>" + a[N].toExponential(1) + "</b> · con lr constante <b>" + b[N].toExponential(1) + "</b>" +
-      "<br>Pérdida esperada a mitad (paso 500): planificador <b>" + a[500].toExponential(1) + "</b> · constante <b>" + b[500].toExponential(1) + "</b>");
+    syncCtls();
+    var a = loss(S.kind), b = loss("const");
+    var name = KINDS.filter(function (k) { return k[0] === S.kind; })[0][1].split(":")[0];
+    var ratio = b[N] / a[N], txt;
+    if (S.kind === "const") txt = "Sin planificador, las dos curvas son la misma: el learning rate se queda en <b>" + fc(S.lr0, 2) + "</b> y la pérdida baja deprisa pero se <b>atasca en " + fn(b[N]) + "</b>. Ese suelo lo pone el ruido de los lotes: con pasos grandes, cada lote empuja los pesos de un lado a otro.";
+    else txt = "Con <b>" + name + "</b> el learning rate empieza en <b>" + fn(lrAt(S.kind, 0)) + "</b>" + (S.kind === "warm" && S.warm > 0 ? " (sube hasta " + fc(S.lr0, 2) + " en " + S.warm + " pasos)" : "") + " y termina en <b>" + fn(lrAt(S.kind, N)) + "</b>." +
+      "<br>Pérdida al final: <b>" + fn(a[N]) + "</b> con el planificador frente a <b>" + fn(b[N]) + "</b> con el learning rate fijo. " +
+      (ratio > 1.05 ? "<span class='good'>✓ Unas <b>" + (ratio >= 10 ? Math.round(ratio) : fc(ratio, 1)) + " veces más baja</b>: los pasos finos del final dejan afinar.</span>"
+                    : "<span class='bad'>⚠ No mejora: el learning rate final sigue siendo grande y el ruido no deja bajar.</span>");
+    out.set(txt);
     vA.redraw(); vB.redraw();
   }
   update();

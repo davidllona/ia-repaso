@@ -9,12 +9,11 @@ Lab.register("curso1/aprende-umbral", function (root, api) {
   var view = api.view(root, { aspect: 1.45, drag: !matchMedia('(pointer:coarse)').matches, minH: 340, label: "Clientes colocados según sus días sin entrar, con una línea vertical que separa los que se quedan de los que cancelan" });
   var ui = api.controls(root);
   var out = api.readout(root);
-  api.legend(root, [[api.colors().cobalto, "se queda (real)"], [api.colors().terracota, "cancela (real)"]]);
 
   function acc(t) { var ok = 0; pts.forEach(function (p) { if ((p.x > t ? 1 : 0) === p.y) ok++; }); return ok; }
-  var slider = ui.slider({ label: "Umbral (días sin entrar)", min: 0, max: 60, step: 0.5, value: thr,
-    fmt: function (v) { return v.toFixed(1) + " días"; }, onInput: function (v) { if (!searching) { thr = v; update(); } } });
-  var btn = ui.button("Que lo aprenda el ordenador", function () { search(); }, "primary");
+  var slider = ui.slider({ label: "1 · Umbral: días sin entrar", min: 0, max: 60, step: 0.5, value: thr,
+    fmt: function (v) { return v.toFixed(1).replace(".", ",") + " días"; }, onInput: function (v) { if (!searching) { thr = v; update(); } } });
+  var btn = ui.button("2 · Que lo aprenda el ordenador", function () { search(); }, "primary");
 
   var loop = api.loop(function () {
     thr += 0.9; if (thr >= 60) { thr = 60; finishSearch(); return false; }
@@ -83,9 +82,17 @@ Lab.register("curso1/aprende-umbral", function (root, api) {
   }
   function update() {
     view.redraw();
-    var ok = acc(thr), a = ok / N * 100;
-    out.set("umbral = <b>" + thr.toFixed(1) + " días</b> · aciertos = <b>" + ok + " / " + N + "</b> (" + a.toFixed(0) + " %) · fallos = <span class='bad'>" + (N - ok) + "</span>" +
-      (best !== null ? "<br><span class='good'>El ordenador ha probado todos los umbrales y se ha quedado con el mejor: " + best.toFixed(1) + " días.</span>" : ""));
+    var ok = acc(thr), a = ok / N * 100, f = function (v) { return v.toFixed(1).replace(".", ","); };
+    var txt = "Tu regla ahora: <b>«más de " + f(thr) + " días sin entrar → cancela»</b>. Acierta con <b>" + ok + " de " + N + "</b> clientes (" + a.toFixed(0) + " %) y falla con <b>" + (N - ok) + "</b> (los círculos con aro).";
+    if (searching) txt = "El ordenador está probando umbrales uno a uno, de 0 a 60 días… Va por <b>" + f(thr) + " días</b>: acierta con <b>" + ok + " de " + N + "</b>.";
+    else if (best !== null) {
+      var okB = acc(best);
+      txt += Math.abs(thr - best) < 0.01
+        ? "<br><span class='good'>✓ El ordenador ha probado todos los umbrales y se ha quedado con el que más acierta: <b>" + f(best) + " días</b> (" + okB + " de " + N + "). No «piensa»: prueba y compara.</span>"
+        : "<br>El mejor que encontró el ordenador era <b>" + f(best) + " días</b> (" + okB + " de " + N + " aciertos).";
+      if (N - okB > 0 && Math.abs(thr - best) < 0.01) txt += "<br><span class='bad'>⚠ Aun así falla con " + (N - okB) + ": son clientes que no siguen el patrón. Ninguna raya los separa todos.</span>";
+    }
+    out.set(txt);
   }
   function setFromPx(px) { if (searching) return; var v = M.clamp((px - layout().L) / (view.w - layout().L - layout().R) * 60, 0, 60); thr = Math.round(v * 2) / 2; slider.set(thr, true); update(); }
   view.pointer({ down: setFromPx, drag: setFromPx });

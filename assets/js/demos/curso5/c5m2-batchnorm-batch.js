@@ -18,23 +18,21 @@ Lab.register("curso5/c5m2-batchnorm-batch", function (root, api) {
   function trainOut(x) { var b = S.batch; return [0, 1].map(function (j) { return S.gamma * (x[j] - b.m[j]) / Math.sqrt(b.v[j] + EPS) + S.beta; }); }
   function evalOut(x) { return [0, 1].map(function (j) { return S.gamma * (x[j] - S.rm[j]) / Math.sqrt(S.rv[j] + EPS) + S.beta; }); }
 
+  var ui = api.controls(root), out = api.readout(root);
+  ui.slider({ label: "Tamaño del lote (películas)", min: 2, max: 64, step: 1, value: S.n, onInput: function (v) { S.n = v; reset(); update(); } });
+  ui.slider({ label: "Nota media del crítico 1", min: -4, max: 10, step: 0.5, value: S.mu1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.mu1 = v; reset(); update(); } });
+  ui.slider({ label: "Dispersión de las notas del crítico 1", min: 0.5, max: 5, step: 0.5, value: S.sd1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.sd1 = v; reset(); update(); } });
+  ui.slider({ label: "γ: dispersión de la salida", min: 0.2, max: 3, step: 0.1, value: S.gamma, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.gamma = v; update(); } });
+  ui.slider({ label: "β: centro de la salida", min: -2, max: 2, step: 0.1, value: S.beta, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.beta = v; update(); } });
+  ui.button("Procesar un lote nuevo", function () { newBatch(); update(); }, "primary");
+  ui.button("Procesar 20 lotes", function () { for (var i = 0; i < 20; i++) newBatch(); update(); });
+  ui.button("Reiniciar la capa", function () { S.seed++; reset(); update(); });
   var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
   row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
   var vA = api.view(colA, { aspect: 1.15, minH: 230, maxH: 340, label: "Las notas de dos críticos a las películas del lote antes de BatchNorm" });
   var pA = api.plot(vA, { xr: [-8, 16], yr: [-6, 3], xticks: 4, yticks: 3, pad: { l: 30, r: 8, t: 20, b: 24 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
   var vB = api.view(colB, { aspect: 1.15, minH: 230, maxH: 340, label: "El mismo lote después de BatchNorm en modo entrenamiento y en modo evaluación" });
   var pB = api.plot(vB, { xr: [-4, 4], yr: [-4, 4], xticks: 4, yticks: 4, pad: { l: 30, r: 8, t: 20, b: 24 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.slider({ label: "Tamaño del lote N", min: 2, max: 64, step: 1, value: S.n, onInput: function (v) { S.n = v; reset(); update(); } });
-  ui.slider({ label: "Nota media del crítico 1", min: -4, max: 10, step: 0.5, value: S.mu1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.mu1 = v; reset(); update(); } });
-  ui.slider({ label: "Desviación de las notas del crítico 1", min: 0.5, max: 5, step: 0.5, value: S.sd1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.sd1 = v; reset(); update(); } });
-  ui.slider({ label: "γ (weight de BatchNorm)", min: 0.2, max: 3, step: 0.1, value: S.gamma, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.gamma = v; update(); } });
-  ui.slider({ label: "β (bias de BatchNorm)", min: -2, max: 2, step: 0.1, value: S.beta, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.beta = v; update(); } });
-  ui.button("Procesar un lote nuevo", function () { newBatch(); update(); }, "primary");
-  ui.button("Procesar 20 lotes", function () { for (var i = 0; i < 20; i++) newBatch(); update(); });
-  ui.button("Reiniciar la capa", function () { S.seed++; reset(); update(); });
-  api.legend(root, [[C0.cobalto, "salida en train (estadísticas del lote)"], [C0.terracota, "salida en eval (running_mean / running_var)"]]);
 
   function drawA(ctx, w, h, C) {
     pA.axes(ctx); ctx.save(); pA.clip(ctx);
@@ -46,20 +44,23 @@ Lab.register("curso5/c5m2-batchnorm-batch", function (root, api) {
     pB.axes(ctx); ctx.save(); pB.clip(ctx);
     S.batch.xs.forEach(function (x) { var e = evalOut(x); D.circle(ctx, pB.x(e[0]), pB.y(e[1]), 4, null, C.terracota, 1.6); });
     S.batch.xs.forEach(function (x) { var t = trainOut(x); D.circle(ctx, pB.x(t[0]), pB.y(t[1]), 3.4, C.cobalto, C.paper, 1); });
-    ctx.restore(); D.text(ctx, "después de BatchNorm", pB.box.x + 2, 13, { size: 11, color: C.ink2, weight: 600 });
+    ctx.restore(); D.text(ctx, "después: ● entrenar · ○ evaluar", pB.box.x + 2, 13, { size: 11, color: C.ink2, weight: 600 });
   }
   reset();
   vA.draw(drawA); vB.draw(drawB);
-  function f2(v) { return v.toFixed(2).replace("-", "−"); }
+  function f2(v) { return (Math.abs(v) < 0.005 ? 0 : v).toFixed(2).replace("-", "−"); }
   function update() {
     var b = S.batch, t = b.xs.map(trainOut), m = [0, 0], sd = [0, 0], j, i;
     for (j = 0; j < 2; j++) { t.forEach(function (o) { m[j] += o[j]; }); m[j] /= t.length; t.forEach(function (o) { sd[j] += (o[j] - m[j]) * (o[j] - m[j]); }); sd[j] = Math.sqrt(sd[j] / t.length); }
     var x0 = b.xs[0], to = trainOut(x0), eo = evalOut(x0);
-    out.set("Lote nº <b>" + S.batches + "</b> (N = " + S.n + ") · media del lote = (<b>" + f2(b.m[0]) + "</b>; <b>" + f2(b.m[1]) + "</b>) · varianza (÷N) = (<b>" + f2(b.v[0]) + "</b>; <b>" + f2(b.v[1]) + "</b>)<br>" +
-      "running_mean = (<b>" + f2(S.rm[0]) + "</b>; <b>" + f2(S.rm[1]) + "</b>) · running_var = (<b>" + f2(S.rv[0]) + "</b>; <b>" + f2(S.rv[1]) + "</b>) · valores reales: media (" + S.mu1.toFixed(1) + "; " + MU2.toFixed(1) + "), varianza (" + (S.sd1 * S.sd1).toFixed(2) + "; " + (SD2 * SD2).toFixed(2) + ")<br>" +
-      "Salida en train: media (<b>" + f2(m[0]) + "</b>; <b>" + f2(m[1]) + "</b>) = β y desviación (<b>" + f2(sd[0]) + "</b>; <b>" + f2(sd[1]) + "</b>) ≈ γ · Primera muestra: train (" + f2(to[0]) + "; " + f2(to[1]) + ") frente a eval (" + f2(eo[0]) + "; " + f2(eo[1]) + ")" +
-      (S.batches < 30 ? "<br><span class='bad'>Las medias móviles aún están lejos de la realidad (arrancan en 0 y 1): en eval los aros terracota se desplazan respecto a los puntos azules. Pulsa «Procesar 20 lotes».</span>" : "<br><span class='good'>Las medias móviles ya son estables: los aros terracota (eval) se parecen a los puntos azules (train); la diferencia que queda es la de este lote concreto.</span>") +
-      (S.n < 8 ? "<br><span class='bad'>Con lotes tan pequeños, la media y la varianza del lote son ruidosas: cada lote normaliza distinto.</span>" : ""));
+    function par(a) { return "(" + f2(a[0]).replace(".", ",") + "; " + f2(a[1]).replace(".", ",") + ")"; }
+    var txt = "Lotes procesados: <b>" + S.batches + "</b>, de " + S.n + " películas cada uno." +
+      "<br><b>Entrenando</b> (puntos azules): BatchNorm usa la media y la dispersión de <b>este lote</b>. La salida queda centrada en <b>" + par(m) + "</b> = β y con dispersión <b>" + par(sd) + "</b> ≈ γ, sean cuales sean las notas de entrada." +
+      "<br><b>Evaluando</b> (aros naranjas): no hay lote fiable, así que usa la media que ha ido acumulando (running_mean). Va por <b>" + par(S.rm) + "</b>; la media real de los críticos es (" + S.mu1.toFixed(1).replace(".", ",").replace("-", "−") + "; " + MU2.toFixed(1).replace(".", ",").replace("-", "−") + ").";
+    if (S.batches < 30) txt += "<br><span class='bad'>⚠ Esa media acumulada arranca en 0 y aprende despacio (un 10 % por lote): los aros aún salen desplazados. Pulsa <b>Procesar 20 lotes</b>.</span>";
+    else txt += "<br><span class='good'>✓ Tras " + S.batches + " lotes la media acumulada ya se parece a la real: los aros caen junto a los puntos azules.</span>";
+    if (S.n < 8) txt += "<br><span class='bad'>⚠ Con lotes de " + S.n + " películas, la media de cada lote es muy ruidosa: cada lote se normaliza distinto.</span>";
+    out.set(txt);
     vA.redraw(); vB.redraw();
   }
   reset(); update();

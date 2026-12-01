@@ -49,19 +49,20 @@ Lab.register("curso4/c4m2-orden-transforms", function (root, api) {
   }
   function minmax(im) { var mn = Infinity, mx = -Infinity; im.px.forEach(function (r) { r.forEach(function (v) { if (v < mn) mn = v; if (v > mx) mx = v; }); }); return [mn, mx]; }
 
-  var view = api.view(root, { aspect: 3.0, minH: 170, maxH: 250, label: "El póster después de cada transformación, con su tipo, forma y rango" });
-  var ui = api.controls(root), out = api.readout(root);
-  var selDig = ui.select({ label: "Póster de partida (un dígito 8×8)", options: [["0", "un 0"], ["3", "un 3"], ["7", "un 7"]], value: S.dig, onChange: function (v) { S.dig = v; update(); } });
+  var ui = api.controls(root);
+  var selDig = ui.select({ label: "Imagen de partida (un dígito de 8×8)", options: [["0", "un 0"], ["3", "un 3"], ["7", "un 7"]], value: S.dig, onChange: function (v) { S.dig = v; update(); } });
   var sels = [0, 1, 2, 3].map(function (k) {
-    return ui.select({ label: "Paso " + (k + 1), options: OPS, value: S.ops[k], onChange: function (v) { S.ops[k] = v; update(); } });
+    return ui.select({ label: "Transformación " + (k + 1), options: OPS, value: S.ops[k], onChange: function (v) { S.ops[k] = v; update(); } });
   });
   function preset(ops) { S.ops = ops.slice(); sels.forEach(function (s, k) { s.set(S.ops[k]); }); update(); }
   ui.button("Receta correcta", function () { preset(["resize", "totensor", "norm", "-"]); }, "primary");
   ui.button("Normalize antes de ToTensor", function () { preset(["norm", "totensor", "-", "-"]); });
   ui.button("ToTensor dos veces", function () { preset(["totensor", "totensor", "-", "-"]); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.6, minH: 190, maxH: 260, label: "La imagen después de cada transformación, con su tipo" });
 
   var chain = [];
-  function shapeStr(im) { return im.kind === "tensor" ? "(" + im.ch + ", " + im.h + ", " + im.w + ")" : "size (" + im.w + ", " + im.h + ")"; }
+  function shapeStr(im) { return im.kind === "tensor" ? "(" + im.ch + ", " + im.h + ", " + im.w + ")" : im.w + "×" + im.h; }
   function compute() {
     chain = [{ title: "entrada", im: start(S.dig) }];
     var cur = chain[0].im, k, errAt = -1;
@@ -73,13 +74,14 @@ Lab.register("curso4/c4m2-orden-transforms", function (root, api) {
     }
   }
   function draw(ctx, w, h, C) {
-    var n = chain.length, gap = 6, bw = (w - 12 - gap * (n - 1)) / n, bs = Math.min(bw, h - 50), k;
+    var n = chain.length, gap = 6, bw = (w - 12 - gap * (n - 1)) / n, bs = Math.min(bw, h - 58), RED = "#E5484D";
     chain.forEach(function (st, k) {
-      var x0 = 6 + k * (bw + gap), cx = x0 + bw / 2;
+      var x0 = 6 + k * (bw + gap), cx = x0 + bw / 2, nm = st.title.split("(")[0].trim();
+      if (k) D.text(ctx, "→", x0 - gap / 2, 6 + bs / 2 + 4, { size: 11, color: C.muted, align: "center" });
       if (st.err) {
         D.rect(ctx, x0, 6, bw, bs, C.terracotaWash, C.terracota, 2);
         D.text(ctx, "ERROR", cx, 6 + bs / 2 + 4, { size: 12, color: C.terracotaInk, align: "center", weight: 700 });
-        D.text(ctx, st.title.split("(")[0], cx, bs + 20, { size: 9.5, color: C.terracotaInk, align: "center", mono: true });
+        D.text(ctx, nm, cx, bs + 22, { size: 11, color: C.terracotaInk, align: "center", mono: true });
         return;
       }
       var im = st.im, mm = minmax(im), cell = bs / Math.max(im.h, im.w), r, c, ox = cx - cell * im.w / 2;
@@ -87,22 +89,30 @@ Lab.register("curso4/c4m2-orden-transforms", function (root, api) {
         var v = (im.px[r][c] - mm[0]) / ((mm[1] - mm[0]) || 1);
         ctx.fillStyle = C.ink; ctx.globalAlpha = M.clamp(v, 0, 1); ctx.fillRect(ox + c * cell, 6 + r * cell, cell + 0.5, cell + 0.5);
       }
-      ctx.globalAlpha = 1; D.rect(ctx, ox, 6, cell * im.w, cell * im.h, null, C.line, 1);
-      D.text(ctx, st.title.split("(")[0], cx, bs + 20, { size: 9.5, color: C.ink2, align: "center", mono: true });
-      D.text(ctx, im.kind + " · " + im.dtype, cx, bs + 33, { size: 9.5, color: im.kind === "tensor" ? C.cobaltoInk : C.olivaInk, align: "center", weight: 600 });
+      var isT = im.kind === "tensor";
+      ctx.globalAlpha = 1; D.rect(ctx, ox, 6, cell * im.w, cell * im.h, null, isT ? C.cobalto : C.oliva, 2);
+      D.text(ctx, k ? nm : "entrada", cx, bs + 22, { size: 11, color: C.ink2, align: "center", mono: true });
+      D.text(ctx, (isT ? "tensor" : "PIL") + (bw >= 100 ? " · " + im.dtype : ""), cx, bs + 37, { size: 11, color: isT ? C.cobaltoInk : C.olivaInk, align: "center", weight: 700 });
+      D.text(ctx, im.dtype === "uint8" ? "0 … 255" : f(mm[0], 1) + " … " + f(mm[1], 1), cx, bs + 51, { size: 11, color: C.muted, align: "center", mono: true });
     });
   }
   view.draw(draw);
 
+  function f(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
   function update() {
     compute();
     var last = chain[chain.length - 1], t = "";
     chain.forEach(function (st, k) {
-      if (st.err) { t += "<br>" + k + ". <code>" + st.title + "</code> → <span class='bad'><b>" + st.err + "</b></span>"; return; }
-      var mm = minmax(st.im);
-      t += (k ? "<br>" : "") + k + ". <code>" + st.title + "</code> → <b>" + st.im.kind + "</b> " + st.im.dtype + ", " + shapeStr(st.im) + ", valores de <b>" + mm[0].toFixed(st.im.dtype === "uint8" ? 0 : 3) + "</b> a <b>" + mm[1].toFixed(st.im.dtype === "uint8" ? 0 : 3) + "</b>";
+      if (st.err) {
+        if (/CenterCrop/.test(st.title)) { t += "<br><span class='bad'>⚠ <b>CenterCrop(6)</b>: " + st.err + ".</span>"; return; }
+        var prev = chain[k - 1].im, quiere = /ToTensor/.test(st.title) ? "una imagen PIL" : "un tensor";
+        t += "<br><span class='bad'>⚠ <b>" + st.title.split("(")[0].trim() + "</b> recibe " + (prev.kind === "tensor" ? "un tensor" : "una imagen PIL") + ", pero solo acepta " + quiere + ". La cadena se para aquí:</span><br><code style='white-space:normal'>" + st.err + "</code>";
+        return;
+      }
+      var mm = minmax(st.im), isT = st.im.kind === "tensor", dec = st.im.dtype === "uint8" ? 0 : 2;
+      t += (k ? "<br>" + k + ". Tras <b>" + st.title.split("(")[0].trim() + "</b>: " : "Entrada: ") + (isT ? "<b>tensor</b> de decimales, forma " : "<b>imagen PIL</b> de enteros, tamaño ") + shapeStr(st.im) + ", valores de " + f(mm[0], dec) + " a " + f(mm[1], dec) + ".";
     });
-    if (!last.err) t += "<br><span class='" + (last.im.kind === "tensor" ? "good" : "bad") + "'>" + (last.im.kind === "tensor" ? "El resultado es un tensor: ya se puede apilar en un lote." : "El resultado sigue siendo una imagen PIL: el DataLoader no podrá apilarla (falta ToTensor).") + "</span>";
+    if (!last.err) t += "<br>" + (last.im.kind === "tensor" ? "<span class='good'>✓ La cadena termina en un tensor: ya se puede meter en un lote.</span>" : "<span class='bad'>⚠ La cadena termina en una imagen PIL: el DataLoader no podrá apilarla (falta ToTensor).</span>");
     view.redraw(); out.set(t);
   }
   update();

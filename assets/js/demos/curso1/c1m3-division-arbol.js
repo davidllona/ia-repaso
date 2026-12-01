@@ -2,7 +2,7 @@
 Lab.register("curso1/c1m3-division-arbol", function (root, api) {
   var D = api.d, M = api.math;
   var NAMES = ["días sin entrar", "horas de uso al mes"], RANGE = [[0, 60], [0, 40]];
-  var ds = "tabla", feat = 1, crit = "gini", thr = 11, pts = [];
+  var ds = "tabla", feat = 0, crit = "gini", thr = 40, pts = [];
 
   function makePts(kind) {
     if (kind === "tabla") {
@@ -37,23 +37,26 @@ Lab.register("curso1/c1m3-division-arbol", function (root, api) {
     return b;
   }
 
-  var view = api.view(root, { aspect: 1.55, minH: 270, label: "Clientes según días sin entrar y horas de uso, con la línea de la pregunta" });
-  var plot = api.plot(view, { xr: RANGE[0], yr: RANGE[1], xticks: 6, yticks: 4, xlabel: "días sin entrar", ylabel: "horas de uso al mes", pad: { l: 50, r: 12, t: 12, b: 38 },
-    xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
-  var view2 = api.view(root, { aspect: 3.4, minH: 120, maxH: 190, label: "Ganancia de información para cada umbral posible" });
-  var plot2 = api.plot(view2, { xr: RANGE[1], yr: [0, 0.5], xticks: 4, yticks: 2, xlabel: "umbral de la pregunta (variable elegida)", ylabel: "ganancia",
-    pad: { l: 50, r: 12, t: 8, b: 34 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return v.toFixed(2); } });
-  var ui = api.controls(root), out = api.readout(root), sl;
-
-  ui.segmented({ label: "Datos", options: [["tabla", "Los 10 clientes de la tabla"], ["grande", "60 clientes con ruido"]], value: ds, onChange: function (v) { ds = v; pts = makePts(ds); goBest(); } });
-  ui.segmented({ label: "Variable de la pregunta", options: [[0, "días sin entrar"], [1, "horas de uso"]], value: feat, onChange: function (v) { setFeat(v); update(); } });
-  ui.segmented({ label: "Medida de impureza", options: [["gini", "Gini"], ["ent", "Entropía"]], value: crit, onChange: function (v) { crit = v; update(); } });
-  sl = ui.slider({ label: "Umbral («≤»)", min: 0, max: 40, step: 0.25, value: thr, fmt: function (v) { return String(+v.toFixed(2)); }, onInput: function (v) { thr = v; update(); } });
+  var ui = api.controls(root), out, sl;
+  ui.segmented({ label: "1 · Datos", options: [["tabla", "Los 10 clientes de la tabla"], ["grande", "60 clientes con ruido"]], value: ds, onChange: function (v) { ds = v; pts = makePts(ds); goBest(); } });
+  ui.segmented({ label: "2 · Variable de la pregunta", options: [[0, "días sin entrar"], [1, "horas de uso"]], value: feat, onChange: function (v) { setFeat(+v); update(); } });
+  sl = ui.slider({ label: "3 · Umbral de la pregunta («≤»)", min: 0, max: 60, step: 0.25, value: thr, fmt: function (v) { return String(+v.toFixed(2)).replace(".", ","); }, onInput: function (v) { thr = v; update(); } });
+  ui.segmented({ label: "Medida del desorden", options: [["gini", "Gini"], ["ent", "Entropía"]], value: crit, onChange: function (v) { crit = v; update(); } });
   ui.button("Mejor umbral con esta variable", function () { var b = best(feat); thr = b.t; sl.set(thr, true); update(); }, "primary");
   ui.button("Mejor pregunta de las dos variables", function () { goBest(); }, "warm");
+  out = api.readout(root);
+  var view = api.view(root, { aspect: 1.55, minH: 270, label: "Clientes según días sin entrar y horas de uso, con la línea de la pregunta" });
+  var plot = api.plot(view, { xr: RANGE[0], yr: RANGE[1], xticks: 6, yticks: 4, xlabel: "días sin entrar →", ylabel: "horas de uso al mes →", pad: { l: 50, r: 12, t: 12, b: 38 },
+    xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
+  var view2 = api.view(root, { aspect: 3.2, minH: 140, maxH: 200, label: "Ganancia de cada umbral posible con la variable elegida" });
+  var plot2 = api.plot(view2, { xr: RANGE[0], yr: [0, 0.5], xticks: 4, yticks: 2, xlabel: "umbral probado (de la variable elegida)", ylabel: "ganancia",
+    pad: { l: 50, r: 12, t: 18, b: 34 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return v.toFixed(2).replace(".", ","); } });
 
   function setFeat(f) {
-    feat = f; sl.input.min = RANGE[f][0]; sl.input.max = RANGE[f][1];
+    feat = f;
+    /* que el botón pulsado de «2 · Variable» coincida con la variable que se usa (p. ej. tras «Mejor pregunta») */
+    var seg = root.querySelectorAll(".seg")[1];
+    if (seg) Array.prototype.forEach.call(seg.children, function (bt, i) { bt.setAttribute("aria-pressed", String(i === f)); }); sl.input.min = RANGE[f][0]; sl.input.max = RANGE[f][1];
     thr = M.clamp(thr, RANGE[f][0], RANGE[f][1]); sl.set(thr, true);
     plot2.xr = RANGE[f];
   }
@@ -78,26 +81,42 @@ Lab.register("curso1/c1m3-division-arbol", function (root, api) {
     if (feat === 0) D.line(ctx, plot.x(thr), b.y, plot.x(thr), b.y + b.h, C.ink, 2.5);
     else D.line(ctx, b.x, plot.y(thr), b.x + b.w, plot.y(thr), C.ink, 2.5);
     pts.forEach(function (p) { D.circle(ctx, plot.x(p[0]), plot.y(p[1]), ds === "tabla" ? 7 : 5, p[2] ? C.terracota : C.cobalto, C.paper, 1.5); });
+    var o = { size: 12, weight: 700, color: C.ink };
+    if (feat === 0) {
+      if (plot.x(thr) - b.x > 34) D.text(ctx, "SÍ ≤", plot.x(thr) - 6, b.y + 15, Object.assign({ align: "right" }, o));
+      if (b.x + b.w - plot.x(thr) > 34) D.text(ctx, "NO >", plot.x(thr) + 6, b.y + 15, Object.assign({ align: "left" }, o));
+    } else {
+      if (b.y + b.h - plot.y(thr) > 20) D.text(ctx, "SÍ ≤ (debajo)", b.x + b.w - 6, plot.y(thr) + 15, Object.assign({ align: "right" }, o));
+      if (plot.y(thr) - b.y > 20) D.text(ctx, "NO > (encima)", b.x + b.w - 6, plot.y(thr) - 7, Object.assign({ align: "right" }, o));
+    }
   }
   function draw2(ctx, w, h, C) {
     var bs = best(feat), top = Math.max(0.1, Math.ceil(bs.gain * 1.15 * 10) / 10), r = RANGE[feat], i, pathPts = [];
     plot2.xr = r; plot2.yr = [0, top]; plot2.axes(ctx);
     for (i = 0; i <= 240; i++) { var t = r[0] + (r[1] - r[0]) * i / 240; pathPts.push([plot2.x(t), plot2.y(evalSplit(feat, t).gain)]); }
-    D.path(ctx, pathPts, C.cobaltoInk, 2.5);
+    D.path(ctx, pathPts, C.ink, 2.2);
     D.line(ctx, plot2.x(thr), plot2.box.y, plot2.x(thr), plot2.box.y + plot2.box.h, C.ink, 1.5, [4, 3]);
     D.circle(ctx, plot2.x(bs.t), plot2.y(bs.gain), 6, C.oliva, C.paper, 2);
+    D.text(ctx, "● mejor umbral", plot2.box.x + plot2.box.w, 11, { size: 11, align: "right", color: C.olivaInk, weight: 700 });
+    D.text(ctx, "┆ tu umbral", plot2.box.x, 11, { size: 11, align: "left", color: C.ink });
   }
-  function f3(v) { return (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3); }
+  function f3(v) { return (Math.abs(v) < 5e-4 ? 0 : v).toFixed(3).replace(".", ","); }
+  function num(v) { return String(+v.toFixed(2)).replace(".", ","); }
+  function grupo(n, q, c1, iv, nm) {
+    return "<b>" + n + "</b> clientes (" + c1 + (c1 === 1 ? " cancela, " : " cancelan, ") + q + (q === 1 ? " se queda)" : " se quedan)") + " → " + nm + " <b>" + f3(iv) + "</b>" + (n && iv < 5e-4 ? " <span class='good'>puro</span>" : "");
+  }
   function update() {
     view.redraw(); view2.redraw();
-    var e = evalSplit(feat, thr), n = pts.length, nl = e.l0 + e.l1, nr = e.r0 + e.r1, bs = best(feat), nm = crit === "gini" ? "Gini" : "Entropía";
-    var gainTxt = e.gain.toFixed(3);
-    out.set("Pregunta: <b>¿" + NAMES[feat] + " ≤ " + String(+thr.toFixed(2)) + "?</b><br>" +
-      "Sí (izquierda): <b>" + nl + "</b> clientes (" + e.l0 + " se quedan, " + e.l1 + " cancelan) → " + nm + " = <b>" + f3(e.il) + "</b><br>" +
-      "No (derecha): <b>" + nr + "</b> clientes (" + e.r0 + " se quedan, " + e.r1 + " cancelan) → " + nm + " = <b>" + f3(e.ir) + "</b><br>" +
-      "Antes de preguntar: " + nm + " = <b>" + f3(e.ip) + "</b> · Después (media ponderada " + nl + "/" + n + " y " + nr + "/" + n + "): <b>" + f3(e.w) + "</b><br>" +
-      "Ganancia = " + f3(e.ip) + " − " + f3(e.w) + " = <b>" + gainTxt + "</b> · mejor umbral de esta variable: <b>" + String(+bs.t.toFixed(2)) + "</b> (ganancia " + f3(bs.gain) + ")" +
-      (e.gain >= bs.gain - 1e-9 ? "<br><span class='good'>Esta es la mejor pregunta posible con esta variable.</span>" : ""));
+    var e = evalSplit(feat, thr), n = pts.length, nl = e.l0 + e.l1, nr = e.r0 + e.r1, bs = best(feat), nm = crit === "gini" ? "Gini" : "entropía";
+    var lado = feat === 0 ? ["a la izquierda", "a la derecha"] : ["debajo de la línea", "encima"];
+    var txt = "Pregunta: <b>¿" + NAMES[feat] + " ≤ " + num(thr) + "?</b><br>" +
+      "· Responden <b>SÍ</b> (" + lado[0] + "): " + grupo(nl, e.l0, e.l1, e.il, nm) + "<br>" +
+      "· Responden <b>NO</b> (" + lado[1] + "): " + grupo(nr, e.r0, e.r1, e.ir, nm) + "<br>" +
+      "Desorden antes de preguntar: <b>" + f3(e.ip) + "</b>. Después (media de los dos grupos, pesando más el grande): <b>" + f3(e.w) + "</b>.<br>" +
+      "<b>Ganancia</b> (cuánto desorden quita la pregunta) = " + f3(e.ip) + " − " + f3(e.w) + " = <b>" + f3(e.gain) + "</b>.<br>";
+    if (e.gain >= bs.gain - 1e-9) txt += "<span class='good'>✓ Es el mejor umbral posible con «" + NAMES[feat] + "»: el punto más alto de la curva de abajo.</span>";
+    else txt += "Con esta variable se puede hacer mejor: el umbral <b>" + num(bs.t) + "</b> quitaría " + f3(bs.gain) + " (el punto verde de abajo).";
+    out.set(txt);
   }
   pts = makePts(ds); setFeat(feat);
   view.draw(draw); view2.draw(draw2); update();

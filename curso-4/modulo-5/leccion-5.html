@@ -70,9 +70,20 @@
 </div>
 </section>
 
-<figure class="demo" data-demo="curso4/c4m5-errores-forma" data-titulo="¿Qué dice PyTorch con cada combinación de logits y etiquetas?">
-  <div class="haz">Empieza con la combinación correcta y cambia las etiquetas a float32, a (4, 1) y a one-hot.</div>
-  <div class="observa">Los mensajes son los reales de PyTorch; el one-hot en float32 funciona porque se lee como probabilidades.</div>
+<figure class="demo" data-demo="curso4/c4m5-errores-forma" data-titulo="¿Qué etiquetas acepta CrossEntropyLoss y cuáles dan error?">
+  <div class="para"><code>CrossEntropyLoss</code> es exigente con lo que le pasas: los logits como una tabla <strong>(N, K)</strong>, una fila por tráiler y una columna por género, y las etiquetas como <strong>un número entero (int64) por tráiler</strong>. Aquí pruebas combinaciones y ves el mensaje <strong>real</strong> que daría PyTorch y cómo se arregla.</div>
+  <div class="haz"><ol>
+    <li>Deja <strong>2 · Etiquetas y</strong> en «long, forma (4,)». <em class="mira">Marco verde, «✓ válido» y una pérdida de 0,9357: es la combinación correcta.</em></li>
+    <li>Cambia <strong>2 · Etiquetas y</strong> a «float32, forma (4,)». <em class="mira">El marco se vuelve naranja y sale el error «expected target dtype to be Long»: los decimales no valen como número de clase.</em></li>
+    <li>Prueba «long, forma (4, 1)». <em class="mira">Otro error: las etiquetas tienen una columna de más.</em></li>
+    <li>Prueba «one-hot float32, forma (4, 3)». <em class="mira">Vuelve a funcionar y da la misma pérdida, 0,9357. Si luego cambias <strong>1 · Logits</strong> a «transpuesto», todo da error.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span class="sw azul"></span>Marco de los logits: lo que devuelve el modelo</li>
+    <li><span class="sw verde"></span>Marco de las etiquetas cuando PyTorch las acepta (en el one-hot, la celda verde marca el género correcto)</li>
+    <li><span class="sw naranja"></span>Marco cuando PyTorch daría error (y la etiqueta 3, que no existe)</li>
+  </ul></div>
+  <div class="observa">PyTorch quiere logits <strong>(N, K)</strong> en float32 y etiquetas <strong>(N,)</strong> enteras en int64: un número de clase por tráiler. Cualquier otra cosa da error: decimales, int32, una columna de más, una lista de Python o una clase que no existe. La excepción es el one-hot en float32: PyTorch lo lee como «probabilidades de cada clase» y da la misma pérdida. Si los logits están al revés, falla todo: arregla primero su forma.</div>
 </figure>
 
 <section>
@@ -86,9 +97,19 @@
 </div>
 </section>
 
-<figure class="demo" data-demo="curso4/c4m5-doble-softmax" data-titulo="Doble softmax: la pérdida que no puede bajar">
-  <div class="haz">Con K = 10, mueve z0 de 0 a 20.</div>
-  <div class="observa">La curva azul baja hasta 0; la naranja (doble softmax) se queda en un suelo de 1,46.</div>
+<figure class="demo" data-demo="curso4/c4m5-doble-softmax" data-titulo="¿Qué pasa si aplicas la softmax dos veces?">
+  <div class="para"><code>CrossEntropyLoss</code> ya aplica la softmax por dentro. Si tu modelo también la pone al final, se aplica <strong>dos veces</strong>: la segunda recibe números entre 0 y 1, casi iguales entre sí, y los aplasta. PyTorch no da ningún error, pero el modelo aprende mal. Aquí ves cuánto.</div>
+  <div class="haz"><ol>
+    <li>Con <strong>2 · Número de géneros (K)</strong> en 10, mueve <strong>1 · Logit del género correcto</strong> de 0 a 20. <em class="mira">La curva azul baja hasta 0. La naranja se queda pegada a la línea de puntos, en 1,46: por muy seguro que esté el modelo, su pérdida no baja de ahí.</em></li>
+    <li>Vuelve a poner el logit en 0 y mira la gráfica de la derecha. <em class="mira">El gradiente azul vale −0,90 y el naranja −0,09: diez veces menos empuje para aprender.</em></li>
+    <li>Mueve <strong>2 · Número de géneros (K)</strong> a 2 y luego a 20. <em class="mira">El suelo naranja cambia: 0,31 con 2 géneros y 2,08 con 20.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span class="sw azul"></span>Bien hecho: el modelo devuelve logits y la softmax solo está dentro de la pérdida</li>
+    <li><span class="sw naranja"></span>Doble softmax. Línea de puntos: el suelo del que su pérdida no puede bajar</li>
+    <li>En horizontal, el logit del género correcto (los demás valen 0). La línea vertical gris es tu valor actual.</li>
+  </ul></div>
+  <div class="observa">Tras la primera softmax, todos los números están entre 0 y 1, así que la segunda solo ve diferencias pequeñas y nunca puede dar casi el 100 % al género correcto: la pérdida tiene un <strong>suelo</strong> (1,46 con 10 géneros) y el gradiente es mucho más débil. En PyTorch no salta ningún error; solo lo notarías en que la pérdida se estanca. Regla: el modelo devuelve <strong>logits</strong>, y la softmax la pone <code>CrossEntropyLoss</code>.</div>
 </figure>
 
 <section>
@@ -232,7 +253,7 @@
 <p>La pérdida con doble softmax <strong>nunca baja de \( \ln(1 + 9/e) = 1{,}4612 \)</strong>, por muy bien que clasifique la red, y al principio el gradiente es diez veces más débil (−0,09 frente a −0,90). El modelo sigue aprendiendo, <em>lento y mal</em>, y como la softmax conserva el orden, el accuracy puede salir razonable: por eso es un error tan traicionero. Señal de alarma: <strong>la pérdida se estanca en un valor «raro» sin bajar de ahí</strong> (con 10 clases, 1,46), pero el accuracy sube.</p>
 
 <div class="callout recuerda">
-  <span class="lbl">Experimento de arriba: «Doble softmax: la pérdida que no puede bajar», con todo detalle</span>
+  <span class="lbl">Experimento de arriba: «¿Qué pasa si aplicas la softmax dos veces?», con todo detalle</span>
   <p><strong>Haz esto.</strong> Con K = 10 y z0 = 5, compara los dos números de pérdida (0,0589 frente a 1,5103). Mueve z0 hacia 20 y mira las dos curvas. Luego baja K a 2 y súbelo a 20, y fíjate en el «suelo» de la curva naranja.</p>
   <p><strong>Fíjate en.</strong> La curva azul (bien hecho) baja hasta 0: cuanto más segura y acertada, menos pérdida. La naranja (doble softmax) <strong>se queda en un suelo</strong> que depende de K (con K = 2: 0,31; con K = 10: 1,46; con K = 20: 2,08). Su gradiente (derecha) es débil desde el principio y no da la señal que da el correcto. Ninguna de las dos da error en PyTorch: solo se nota en la curva de pérdida.</p>
 </div>
@@ -250,9 +271,18 @@
 </ul>
 <p>Para qué sirve el <em>label smoothing</em>: con el objetivo \( (1, 0, 0) \) la pérdida solo llega a 0 si \( z_y \to \infty \), así que el modelo se anima a inflar los logits y a estar «demasiado seguro». Con \( (0{,}933; 0{,}033; 0{,}033) \) (para \( K = 3 \) y \( \varepsilon = 0{,}1 \)) su mejor pérdida es positiva y se frena antes (es como admitir que hay películas a medio camino, como una comedia de terror, y no dar nunca un 100 % redondo). No lo necesitas para los dígitos, pero sí lo reconocerás en modelos grandes.</p>
 
-<figure class="demo" data-demo="curso4/c4m5-opciones-loss" data-titulo="Las opciones de CrossEntropyLoss, con números">
-  <div class="haz">La muestra 0 es <em>Los Vengadores</em> (acción) y la 1 es <em>El Resplandor</em> (terror, clase 2). Con todo por defecto sale 1,4643. Sube el weight del terror (clase 2) a 3 (1,9879). Vuelve a 1 y pon label_smoothing = 0,1 (1,4693). Activa «ignore_index» (El Resplandor sin género asignado: 0,4170). Cambia reduction a sum y a none.</div>
-  <div class="observa">La tabla recalcula cada muestra con la fórmula de PyTorch. El peso solo afecta a la muestra cuya <em>clase correcta</em> es la 2 y, con mean, se divide entre la suma de los pesos (por eso al subir el peso la media se acerca a la pérdida de esa muestra). El suavizado sube la pérdida de la muestra que ya iba bien y baja la de la que iba mal. Una muestra ignorada ya no cuenta para nada.</div>
+<figure class="demo" data-demo="curso4/c4m5-opciones-loss" data-titulo="¿Qué cambian las opciones de CrossEntropyLoss?">
+  <div class="para"><code>CrossEntropyLoss</code> tiene cuatro opciones. Aquí las pruebas con un lote de dos tráilers: <em>Los Vengadores</em> (acción, clase 0), que el modelo acierta, y <em>El Resplandor</em> (terror, clase 2), que el modelo falla. La tabla calcula cada fila con la fórmula de PyTorch.</div>
+  <div class="haz"><ol>
+    <li>Con todo por defecto, lee el resultado. <em class="mira">La pérdida del lote es 1,4643: la media de las pérdidas de los dos tráilers.</em></li>
+    <li>Sube <strong>1 · weight</strong> hasta 3. <em class="mira">Solo cambia la fila de El Resplandor (su pérdida se multiplica por 3) y el lote sube a 1,9879.</em></li>
+    <li>Vuelve <strong>1 · weight</strong> a 1 y sube <strong>2 · label_smoothing</strong> hasta 0,10. <em class="mira">Los Vengadores, que iba bien, sube su pérdida; El Resplandor, que iba mal, la baja. El lote queda en 1,4693.</em></li>
+    <li>Vuelve el suavizado a 0 y activa <strong>3 · ignore_index</strong>. <em class="mira">La fila de El Resplandor pone «ignorada» y el lote vale 0,4170: solo cuenta Los Vengadores.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span>Cada fila es un tráiler (sus logits: Los Vengadores 2; 1; 0,1 y El Resplandor 0,5; 2,5; 0,2). p<sub>y</sub> es la probabilidad que el modelo da a su género real; −ln p<sub>y</sub>, su sorpresa; y pérdida, lo que cuenta de verdad tras aplicar las opciones (peso, suavizado…).</span></li>
+  </ul></div>
+  <div class="observa"><strong>weight</strong> da más importancia a una clase: multiplica la pérdida de los tráilers cuyo género <em>real</em> es esa clase, y con <code>mean</code> divide entre la suma de los pesos. <strong>label_smoothing</strong> castiga estar demasiado seguro: sube la pérdida del que iba bien y baja la del que iba mal. <strong>ignore_index</strong> saca del cálculo a los tráilers marcados con −100. Y <strong>reduction</strong> decide cómo se juntan: la media, la suma o una por tráiler.</div>
 </figure>
 
 <div class="callout ojo">
@@ -285,7 +315,7 @@
 </ul>
 
 <div class="callout recuerda">
-  <span class="lbl">Experimento de arriba: «¿Qué dice PyTorch con cada combinación de logits y etiquetas?», con todo detalle</span>
+  <span class="lbl">Experimento de arriba: «¿Qué etiquetas acepta CrossEntropyLoss y cuáles dan error?», con todo detalle</span>
   <p><strong>Haz esto.</strong> Empieza con la combinación correcta (OK, 0,9357). Después cambia las etiquetas a float32, a (4, 1), a one-hot long y a one-hot float32. Prueba «long con un 3» y la lista de Python. Por último, cambia los logits a (3, 4) transpuestos y prueba con varias etiquetas.</p>
   <p><strong>Fíjate en.</strong> Los mensajes son los <strong>reales</strong> de PyTorch (ejecutados con 4 muestras y 3 clases); la pérdida de los casos válidos se calcula en la propia página. Con los logits transpuestos <strong>todas</strong> las combinaciones dan el mismo error de batch_size (salvo la lista, que falla antes por ser una lista): mientras los logits estén mal, no merece la pena mirar las etiquetas. El único caso curioso es el one-hot float32: <em>funciona</em> y da la misma pérdida que los índices.</p>
 </div>

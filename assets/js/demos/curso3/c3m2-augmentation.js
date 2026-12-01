@@ -81,23 +81,25 @@ Lab.register("curso3/c3m2-augmentation", function (root, api) {
       q.flipH = st.flipH && r.next() < 0.5;
       q.bright = r.range(-st.bright, st.bright) / 100;
       q.contrast = 1 + r.range(-st.contrast, st.contrast) / 100;
-      list.push({ label: (q.rot >= 0 ? "+" : "") + q.rot.toFixed(0) + "° · ×" + q.zoom.toFixed(2) + (q.flipH ? " · H" : ""), p: q });
+      list.push({ label: (q.rot >= 0 ? "+" : "−") + Math.abs(q.rot).toFixed(0) + "° ×" + q.zoom.toFixed(2).replace(".", ",") + (q.flipH ? " ↔" : ""), p: q });
     }
     return list;
   }
 
-  var view = api.view(root, { aspect: 1.25, minH: 440, maxH: 600, label: "Doce versiones de un mismo póster tras aplicar transformaciones" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Qué ver", options: [["ext", "Cada transformación al máximo"], ["rnd", "12 sorteos aleatorios"]], value: st.mode, onChange: function (v) { st.mode = v; update(); } });
-  ui.slider({ label: "Giro ± (grados)", min: 0, max: 90, step: 5, value: st.rot, onInput: function (v) { st.rot = v; update(); } });
-  ui.slider({ label: "Zoom ± (%)", min: 0, max: 50, step: 5, value: st.zoom, onInput: function (v) { st.zoom = v; update(); } });
-  ui.slider({ label: "Desplazamiento ± (% del lado)", min: 0, max: 40, step: 5, value: st.shift, onInput: function (v) { st.shift = v; update(); } });
-  ui.slider({ label: "Inclinación ± (shear, %)", min: 0, max: 50, step: 5, value: st.shear, onInput: function (v) { st.shear = v; update(); } });
-  ui.slider({ label: "Brillo ± (20 = 0,20 en escala 0-1)", min: 0, max: 50, step: 5, value: st.bright, onInput: function (v) { st.bright = v; update(); } });
-  ui.slider({ label: "Contraste ± (%)", min: 0, max: 90, step: 10, value: st.contrast, onInput: function (v) { st.contrast = v; update(); } });
-  ui.select({ label: "fill_mode (qué se pone fuera de la imagen)", options: [["constant", "constant (negro)"], ["nearest", "nearest (repite el borde)"], ["reflect", "reflect (espejo)"], ["wrap", "wrap (da la vuelta)"]], value: st.fill, onChange: function (v) { st.fill = v; update(); } });
+  var ui = api.controls(root);
+  var segMode = ui.segmented({ label: "1 · Qué ver", options: [["ext", "Cada transformación al máximo"], ["rnd", "12 sorteos aleatorios"]], value: st.mode, onChange: function (v) { st.mode = v; update(); } });
+  ui.button("Nuevo sorteo", function () { st.seed++; st.mode = "rnd"; ui.el.querySelectorAll(".seg button").forEach(function (b, i) { b.setAttribute("aria-pressed", String(i === 1)); }); update(); }, "primary");
   ui.toggle({ label: "Permitir volteo horizontal", value: true, onChange: function (v) { st.flipH = v; update(); } });
-  ui.button("Nuevo sorteo", function () { st.seed++; st.mode = "rnd"; update(); });
+  ui.select({ label: "fill_mode (con qué se rellena lo que queda fuera)", options: [["constant", "constant (negro)"], ["nearest", "nearest (repite el borde)"], ["reflect", "reflect (espejo)"], ["wrap", "wrap (da la vuelta)"]], value: st.fill, onChange: function (v) { st.fill = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.25, minH: 440, maxH: 600, label: "Doce versiones de un mismo póster tras aplicar transformaciones" });
+  var ui2 = api.controls(root);
+  ui2.slider({ label: "Giro ± (grados)", min: 0, max: 90, step: 5, value: st.rot, onInput: function (v) { st.rot = v; update(); } });
+  ui2.slider({ label: "Zoom ± (%)", min: 0, max: 50, step: 5, value: st.zoom, onInput: function (v) { st.zoom = v; update(); } });
+  ui2.slider({ label: "Desplazamiento ± (% del lado)", min: 0, max: 40, step: 5, value: st.shift, onInput: function (v) { st.shift = v; update(); } });
+  ui2.slider({ label: "Inclinación ± (shear, %)", min: 0, max: 50, step: 5, value: st.shear, onInput: function (v) { st.shear = v; update(); } });
+  ui2.slider({ label: "Brillo ± (20 = 0,20 en escala 0-1)", min: 0, max: 50, step: 5, value: st.bright, onInput: function (v) { st.bright = v; update(); } });
+  ui2.slider({ label: "Contraste ± (%)", min: 0, max: 90, step: 10, value: st.contrast, onInput: function (v) { st.contrast = v; update(); } });
 
   var tmp = document.createElement("canvas"); tmp.width = N; tmp.height = N;
   var tctx = tmp.getContext("2d");
@@ -119,10 +121,13 @@ Lab.register("curso3/c3m2-augmentation", function (root, api) {
 
   function update() {
     view.redraw();
-    var html = "En Keras, estas elecciones serían:<br>" +
-      "<b>RandomRotation(" + (st.rot / 360).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + ")</b> → ± " + st.rot + "° (el factor es una fracción de 360°: " + st.rot + "/360)<br>" +
-      "<b>RandomZoom(" + (st.zoom / 100).toFixed(2) + ")</b> · <b>RandomTranslation(" + (st.shift / 100).toFixed(2) + ", " + (st.shift / 100).toFixed(2) + ")</b> (" + (st.shift / 100 * N).toFixed(1) + " px de 32) · <b>RandomContrast(" + (st.contrast / 100).toFixed(2) + ")</b> · <b>RandomBrightness(" + (st.bright / 100).toFixed(2) + ")</b>" + (st.flipH ? " · <b>RandomFlip('horizontal')</b>" : "") + "<br>" +
-      "Cada época la red ve una variante distinta de la misma foto: nunca dos veces exactamente la misma.";
+    var nv = 0; if (st.mode === "rnd") randoms().forEach(function (T) { if (T.p.flipH) nv++; });
+    var html = (st.mode === "ext"
+      ? "Ves cada transformación <b>por separado y al máximo</b> de su rango, para que se note qué hace cada una."
+      : "Ves <b>11 sorteos</b> (más el original): en cada uno, giro, zoom, desplazamiento, inclinación, brillo y contraste se eligen al azar dentro de los rangos." +
+        (st.flipH ? " En este sorteo, <b>" + nv + "</b> salen volteados (la F mira al revés)." : " <span class='good'>✓ Volteo apagado: ninguna F sale al revés.</span>")) +
+      "<br>Todas siguen siendo <b>el mismo póster</b>, con la misma etiqueta: ejemplos nuevos gratis. Cada época, la red ve una versión distinta." +
+      "<br>En Keras: <code>RandomRotation(" + (st.rot / 360).toFixed(3).replace(/0+$/, "").replace(/\.$/, "") + ")</code> (± " + st.rot + "°, se escribe como fracción de vuelta: " + st.rot + "/360), <code>RandomZoom(" + (st.zoom / 100).toFixed(2) + ")</code>, <code>RandomTranslation(" + (st.shift / 100).toFixed(2) + ", " + (st.shift / 100).toFixed(2) + ")</code>, <code>RandomContrast(" + (st.contrast / 100).toFixed(2) + ")</code>, <code>RandomBrightness(" + (st.bright / 100).toFixed(2) + ")</code>" + (st.flipH ? ", <code>RandomFlip(\"horizontal\")</code>" : "") + ".";
     out.set(html);
   }
   update();

@@ -6,12 +6,13 @@ Lab.register("curso4/c4m4-umbral", function (root, api) {
   var rng = api.rng(21), N = 60, P = [], Y = [], J = [], i, x, p;
   for (i = 0; i < N; i++) { x = rng.range(0, 10); p = 1 / (1 + Math.exp(-1.1 * (x - 4.5))); P.push(p); Y.push(rng.next() < p ? 1 : 0); J.push(rng.next()); }
 
+  var ui = api.controls(root), out = api.readout(root);
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
+  var sU = ui.slider({ label: "1 · Umbral: a partir de qué p decimos «cancela»", min: 0.05, max: 0.95, step: 0.01, value: S.u, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { S.u = v; update(); } });
+  ui.button("Umbral 0,5 (el de siempre)", function () { S.u = 0.5; slider(); update(); });
+  function slider() { sU.set(S.u, true); }
   var view = api.view(root, { aspect: 2.3, minH: 200, maxH: 300, drag: !matchMedia("(pointer:coarse)").matches, label: "Cada usuario es un punto colocado según la probabilidad p que da el modelo, con el umbral como línea vertical" });
   var plot = api.plot(view, { xr: [0, 1], yr: [0, 1], xticks: 10, yticks: 2, xlabel: "p = probabilidad de cancelar dada por el modelo", pad: { l: 12, r: 12, t: 10, b: 38 }, grid: false, yfmt: function () { return ""; } });
-  var ui = api.controls(root), out = api.readout(root);
-  var sU = ui.slider({ label: "Umbral", min: 0.05, max: 0.95, step: 0.01, value: S.u, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.u = v; update(); } });
-  ui.button("Umbral 0.5 (el de siempre)", function () { S.u = 0.5; slider(); update(); });
-  function slider() { sU.set(S.u, true); }
 
   function counts() {
     var tp = 0, fp = 0, fn = 0, tn = 0, k, pred;
@@ -31,15 +32,15 @@ Lab.register("curso4/c4m4-umbral", function (root, api) {
     }
     D.line(ctx, plot.x(S.u), b.y, plot.x(S.u), b.y + b.h, C.ink, 2.5);
     ctx.restore();
-    D.text(ctx, "cancelaron de verdad", b.x + 6, b.y + 13, { size: 10.5, color: C.cobaltoInk, weight: 600 });
-    D.text(ctx, "se quedaron de verdad", b.x + 6, b.y + b.h - 6, { size: 10.5, color: C.terracotaInk, weight: 600 });
+    D.text(ctx, "cancelaron de verdad", b.x + 6, b.y + 13, { size: 11, color: C.cobaltoInk, weight: 600 });
+    D.text(ctx, "se quedaron de verdad", b.x + 6, b.y + b.h - 6, { size: 11, color: C.terracotaInk, weight: 600 });
   });
   function update() {
     c = counts();
     var acc = (c.tp + c.tn) / N, prec = c.tp + c.fp ? c.tp / (c.tp + c.fp) : 0, rec = c.tp + c.fn ? c.tp / (c.tp + c.fn) : 0;
-    out.set("umbral = <b>" + S.u.toFixed(2) + "</b>: se predice «cancela» (1) si p ≥ " + S.u.toFixed(2) + "<br>" +
-      "<b>" + c.tp + "</b> cancelaciones detectadas (TP) · <b>" + c.fp + "</b> falsas alarmas (FP) · <b>" + c.fn + "</b> cancelaciones que se escapan (FN) · <b>" + c.tn + "</b> usuarios que se quedan, bien detectados (TN)<br>" +
-      "accuracy = (" + c.tp + " + " + c.tn + ") / " + N + " = <b>" + acc.toFixed(3) + "</b> · precision = <b>" + prec.toFixed(2) + "</b> · recall = <b>" + rec.toFixed(2) + "</b>");
+    out.set("Con umbral <b>" + fc(S.u, 2) + "</b>, el modelo dice «cancela» a todo usuario con p ≥ " + fc(S.u, 2) + " (zona azul).<br>" +
+      "Acierta <b>" + c.tp + "</b> cancelaciones y <b>" + c.tn + "</b> permanencias. Falla en <b>" + c.fp + "</b> falsas alarmas (dice que cancela y se queda) y en <b>" + c.fn + "</b> cancelaciones que se le escapan.<br>" +
+      "Accuracy = (" + c.tp + " + " + c.tn + ") ÷ " + N + " = <b>" + fc(acc, 3) + "</b> · precision = <b>" + fc(prec, 2) + "</b> · recall = <b>" + fc(rec, 2) + "</b>");
     view.redraw();
   }
   var c;

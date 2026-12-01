@@ -114,17 +114,11 @@ Lab.register("curso5/c5m1-carrera-activaciones", function (root, api) {
     S.hist.push([0].concat(nets.map(function (n) { return n.lossAcc(Xtr, Ytr).loss; })));
     update();
   }
-  var viewL = api.view(root, { aspect: 2.1, minH: 190, maxH: 320, label: "Pérdida de entrenamiento de las cuatro activaciones" });
-  var plotL = api.plot(viewL, { xr: [0, 100], yr: [0, 1], xticks: 5, yticks: 4, xlabel: "pasos de entrenamiento", ylabel: "pérdida", pad: { l: 46, r: 24, t: 12, b: 38 }, xfmt: function (v) { return Math.round(v); } });
-  var viewM = api.view(root, { aspect: 4.2, minH: 80, maxH: 150, label: "Mapa de gustos de los usuarios con la frontera de decisión de cada activación" });
-  var ui = api.controls(root), tb = api.table(root, ["", "pérdida", "train", "test", "muertas"]), out = api.readout(root);
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "sigmoide"], [C0.terracota, "tanh"], [C0.oliva, "ReLU"], [C0.ink2, "LeakyReLU (0.01)"]]);
-  api.legend(root, [[C0.cobalto, "usuario que termina la serie (fondo azul)"], [C0.terracota, "usuario que la abandona (fondo rojo)"]]);
+  var ui = api.controls(root), out = api.readout(root);
   ui.select({ label: "Datos", value: S.data, options: Object.keys(DATASETS).map(function (k) { return [k, DATASETS[k]]; }), onChange: function (v) { S.data = v; genData(); build(); } });
-  ui.slider({ label: "H: neuronas ocultas", min: 2, max: 16, step: 1, value: S.H, fmt: function (v) { return v; }, onInput: function (v) { S.H = v; build(); } });
+  ui.slider({ label: "Neuronas ocultas (H)", min: 2, max: 16, step: 1, value: S.H, fmt: function (v) { return v; }, onInput: function (v) { S.H = v; build(); } });
   ui.select({ label: "Optimizador", value: S.opt, options: [["sgd", "SGD (descenso simple)"], ["adam", "Adam"]], onChange: function (v) { S.opt = v; build(); } });
-  ui.slider({ label: "Learning rate (escala log.)", min: -2, max: 1, step: 0.1, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toPrecision(2); }, onInput: function (v) { S.lrExp = v; build(); } });
+  ui.slider({ label: "Learning rate (tasa de aprendizaje)", min: -2, max: 1, step: 0.1, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toPrecision(2); }, onInput: function (v) { S.lrExp = v; build(); } });
   var btn = ui.button("▶ Empezar la carrera", function () {
     if (S.run) { stop(); return; }
     if (S.step >= MAXSTEPS) build();
@@ -134,6 +128,10 @@ Lab.register("curso5/c5m1-carrera-activaciones", function (root, api) {
   ui.button("Otros pesos iniciales", function () { S.seed++; build(); });
   ui.button("Otros datos", function () { S.dseed++; genData(); build(); });
 
+  var viewL = api.view(root, { aspect: 2.1, minH: 190, maxH: 320, label: "Pérdida de entrenamiento de las cuatro activaciones" });
+  var plotL = api.plot(viewL, { xr: [0, 100], yr: [0, 1], xticks: 5, yticks: 4, xlabel: "pasos de entrenamiento", ylabel: "pérdida", pad: { l: 46, r: 24, t: 12, b: 38 }, xfmt: function (v) { return Math.round(v); } });
+  var viewM = api.view(root, { aspect: 4.2, minH: 80, maxH: 150, label: "Mapa de gustos de los usuarios con la frontera de decisión de cada activación" });
+  var tb = api.table(root, ["", "pérdida", "train", "test", "muertas"]);
   function tick() {
     var lr = Math.pow(10, S.lrExp);
     nets.forEach(function (n) { n.step(Xtr, Ytr, lr, S.opt); }); S.step++;
@@ -172,7 +170,7 @@ Lab.register("curso5/c5m1-carrera-activaciones", function (root, api) {
       var sx = function (v) { return px + (v + HM) / (2 * HM) * sz; }, sy = function (v) { return py + (HM - v) / (2 * HM) * sz; };
       Xtr.forEach(function (p, i) { D.circle(ctx, sx(p[0]), sy(p[1]), 1.8, Ytr[i] ? C.cobalto : C.terracota, null); });
       ctx.restore(); D.rect(ctx, px, py, sz, sz, null, C.ink, 1.2);
-      D.text(ctx, ACTS[KEYS[k]].n.split(" ")[0], px + sz / 2, 12, { size: 10.5, weight: 700, align: "center", color: C.ink2 });
+      D.text(ctx, ACTS[KEYS[k]].n.split(" ")[0].replace(w < 420 ? "LeakyReLU" : "#", "Leaky"), px + sz / 2, 12, { size: 11, weight: 700, align: "center", color: C.ink2 });
     }
   });
   function dead(n) { var c = 0, j, i; for (j = 0; j < n.H; j++) { var any = false; for (i = 0; i < Xtr.length; i++) { var z = n.b1[j] + n.W1[2 * j] * Xtr[i][0] + n.W1[2 * j + 1] * Xtr[i][1]; if (z > 0) { any = true; break; } } if (!any) c++; } return c; }
@@ -183,10 +181,14 @@ Lab.register("curso5/c5m1-carrera-activaciones", function (root, api) {
       return [nom, a.loss.toFixed(3), (a.acc * 100).toFixed(0) + "%", (b.acc * 100).toFixed(0) + "%", isRelu ? dead(n) + (estrecho ? "/" : " de ") + n.H : "—"];
     });
     tb.set(rows);
-    var ls = nets.map(function (n) { return n.lossAcc(Xtr, Ytr).loss; }), best = ls.indexOf(Math.min.apply(null, ls));
-    out.set("Paso <b>" + S.step + " / " + MAXSTEPS + "</b> · learning rate = <b>" + Math.pow(10, S.lrExp).toPrecision(2) + "</b> · " + (S.opt === "sgd" ? "SGD" : "Adam") + "<br>" +
-      (S.step === 0 ? "Pulsa «Empezar la carrera»: las cuatro redes empiezan con los mismos pesos." : "Va ganando (menor pérdida): <b>" + ACTS[KEYS[best]].n + "</b>.") +
-      " «Neuronas muertas» = ocultas cuyo z es ≤ 0 para todos los puntos de entrenamiento (en LeakyReLU significa «solo en su tramo con pendiente 0.01»).");
+    Array.prototype.forEach.call(tb.el.querySelectorAll("td, th"), function (t) { t.style.setProperty("padding", ".35rem .3rem", "important"); });
+    var ls = nets.map(function (n) { return n.lossAcc(Xtr, Ytr).loss; }), best = ls.indexOf(Math.min.apply(null, ls)), worst = ls.indexOf(Math.max.apply(null, ls));
+    var c3 = function (v) { return v.toFixed(3).replace(".", ","); }, lr = Math.pow(10, S.lrExp).toPrecision(2).replace(".", ",");
+    var txt = S.step === 0 ? "Las cuatro redes están listas con <b>los mismos pesos iniciales</b>; solo cambia la activación. Pulsa <b>▶ Empezar la carrera</b>."
+      : "Paso <b>" + S.step + "</b> de " + MAXSTEPS + " (learning rate " + lr + ", " + (S.opt === "sgd" ? "SGD" : "Adam") + "). Va ganando <b>" + ACTS[KEYS[best]].n + "</b> (pérdida " + c3(ls[best]) + ") y va última <b>" + ACTS[KEYS[worst]].n + "</b> (" + c3(ls[worst]) + ").";
+    var dr = dead(nets[2]), dl = dead(nets[3]);
+    if (dr || dl) txt += "<br><span class='bad'>⚠ Neuronas «muertas»: ReLU " + dr + " de " + S.H + ", LeakyReLU " + dl + " de " + S.H + ". Una neurona muerta tiene z ≤ 0 con todos los usuarios: con ReLU da siempre 0 y ya no aprende; con LeakyReLU aún conserva un hilo de gradiente (pendiente 0,01).</span>";
+    out.set(txt);
     viewL.redraw(); viewM.redraw();
   }
   genData(); build();

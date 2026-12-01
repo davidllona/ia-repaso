@@ -35,7 +35,7 @@ Lab.register("curso2/c2m3-stride-padding", function (root, api) {
   }
   vIn.draw(function (ctx, w, h, C) {
     var D = api.d, T = n + 2 * p, g = geom(vIn, T, 22), m = outSize(), i, j;
-    D.text(ctx, "Fotograma " + n + "×" + n + (p ? " + padding " + p : ""), w / 2, 14, { size: 11, weight: 600, align: "center", color: C.ink2 });
+    D.text(ctx, "Entrada " + n + "×" + n + (p ? " + marco de " + p : ""), w / 2, 14, { size: 11, weight: 600, align: "center", color: C.ink2 });
     var wi = m ? Math.floor(pos / m) : 0, wj = m ? pos % m : 0;
     var used = m ? (m - 1) * s + f : 0;
     for (i = 0; i < T; i++) for (j = 0; j < T; j++) {
@@ -59,7 +59,7 @@ Lab.register("curso2/c2m3-stride-padding", function (root, api) {
   });
   vOut.draw(function (ctx, w, h, C) {
     var D = api.d, m = outSize(), i, j;
-    D.text(ctx, "Salida " + m + "×" + m, w / 2, 14, { size: 11, weight: 600, align: "center", color: C.ink2 });
+    D.text(ctx, "Salida (" + m + "×" + m + ")", w / 2, 14, { size: 11, weight: 600, align: "center", color: C.ink2 });
     if (!m) { D.text(ctx, "sin salida", w / 2, h / 2, { size: 13, align: "center", color: C.muted }); return; }
     var g = geom(vOut, m, 22);
     for (i = 0; i < m; i++) for (j = 0; j < m; j++) {
@@ -73,16 +73,24 @@ Lab.register("curso2/c2m3-stride-padding", function (root, api) {
     if (!onlyPos) fix();
     vIn.redraw(); vOut.redraw();
     var m = outSize(), num = n + 2 * p - f, T = n + 2 * p;
-    var html = "Fórmula: ⌊(n + 2p − f) / s⌋ + 1 = ⌊(" + n + " + " + (2 * p) + " − " + f + ") / " + s + "⌋ + 1 = ";
-    if (num < 0) html += "<span class='bad'>el filtro (" + f + ") es mayor que la imagen con padding (" + T + "): no hay ninguna posición válida</span>";
+    var html = "Entrada de <b>" + n + "</b> de lado" + (p ? " con un marco de <b>" + p + "</b> cero" + (p > 1 ? "s" : "") + " por cada lado (mide " + T + ")" : ", sin marco") +
+      ". El filtro mide <b>" + f + "</b> y salta de <b>" + s + "</b> en " + s + ".<br>";
+    if (num < 0) html += "<span class='bad'>⚠ El filtro (" + f + ") es más grande que la entrada (" + T + "): no cabe en ninguna posición y no hay salida.</span>";
     else {
-      html += "⌊" + num + " / " + s + "⌋ + 1 = <b>" + m + "</b> → salida de <b>" + m + "×" + m + "</b> (" + (m * m) + " posiciones)";
+      var exacto = num % s === 0;
+      var q = Math.floor(num / s);
+      html += "Cuenta: (" + n + " + 2·" + p + " − " + f + ") / " + s + " + 1 = " +
+        (exacto ? q + " + 1 = " : (num / s).toFixed(1).replace(".", ",") + " + 1 → el " + (num / s).toFixed(1).replace(".", ",") + " se redondea hacia abajo a <b>" + q + "</b> → " + q + " + 1 = ") +
+        "<b>" + m + "</b> → la salida mide <b>" + m + "×" + m + "</b> (" + (m * m) + " posiciones de la ventana).";
       var sob = num % s;
-      html += sob ? "<br><span class='bad'>Sobran " + sob + " fila(s) y columna(s) del borde que ninguna ventana llega a mirar (marcadas con ×).</span>" : "<br><span class='good'>La ventana aprovecha toda la imagen: " + num + " es múltiplo de " + s + ".</span>";
+      html += sob ? "<br><span class='bad'>⚠ Sobra" + (sob > 1 ? "n " + sob + " filas y columnas" : " 1 fila y 1 columna") + " del borde que ninguna ventana llega a mirar (marcadas con ×).</span>"
+                  : "<br><span class='good'>✓ La ventana recorre la entrada entera, sin dejarse nada.</span>";
     }
-    html += "<br>En Keras: padding='valid' daría " + (n - f >= 0 ? Math.floor((n - f) / s) + 1 : 0) + "×" + (n - f >= 0 ? Math.floor((n - f) / s) + 1 : 0) + " · padding='same' daría ⌈n/s⌉ = " + Math.ceil(n / s) + "×" + Math.ceil(n / s);
+    var v = n - f >= 0 ? Math.floor((n - f) / s) + 1 : 0, sm = Math.ceil(n / s);
+    html += "<br>En Keras: <b>padding='valid'</b> (sin marco) daría " + v + "×" + v + "; <b>padding='same'</b> (marco automático) daría " + sm + "×" + sm + (s === 1 ? ", lo mismo que la entrada." : ".");
     out.set(html);
   }
+  root.insertBefore(out.el, root.firstChild); root.insertBefore(ui.el, out.el);
   fix(); update();
   return { destroy: function () { loop.stop(); } };
 });

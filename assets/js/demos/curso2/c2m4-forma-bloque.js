@@ -29,16 +29,15 @@ Lab.register("curso2/c2m4-forma-bloque", function (root, api) {
       ] };
   }
 
-  var view = api.view(root, { aspect: 3.4, minH: 190, maxH: 250, label: "El cuadrado de atención n por n crece con el cuadrado de la longitud; reparto de parámetros entre atención y feed-forward" });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
+  var view = api.view(root, { aspect: 3.4, minH: 190, maxH: 250, label: "El cuadrado de atención n por n crece con el cuadrado de la longitud; reparto de parámetros entre atención y feed-forward" });
   function opts(a) { return a.map(function (v) { return [v, String(v)]; }); }
   ui.select({ label: "Tamaño de lote (batch: cuántos textos a la vez)", value: S.B, options: opts([1, 8, 32]), onChange: function (v) { S.B = +v; update(); } });
   ui.select({ label: "Longitud de la secuencia n (tokens)", value: S.n, options: opts([16, 64, 128, 512, 1024, 2048, 4096]), onChange: function (v) { S.n = +v; update(); } });
   var selD = ui.select({ label: "Tamaño del modelo d_model", value: S.d, options: opts([64, 128, 256, 512, 768]), onChange: function (v) { S.d = +v; if (S.d % S.h) { S.h = 1; selH.set(1); } update(); } });
   var selH = ui.select({ label: "Cabezas de atención h (deben dividir a d_model)", value: S.h, options: opts([1, 2, 4, 8, 12, 16]), onChange: function (v) { var hv = +v; if (S.d % hv) { selH.set(S.h); out.set("<span class='bad'>" + hv + " cabezas no dividen a d_model = " + S.d + ": d_model / h debe ser entero.</span>"); return; } S.h = hv; update(); } });
   ui.select({ label: "Feed-forward: d_ff = … × d_model", value: S.ffm, options: [[2, "2"], [4, "4"]], onChange: function (v) { S.ffm = +v; update(); } });
-  var tab = api.table(root, ["paso", "forma de salida", "parámetros"]);
+  var tab = api.table(root, ["Paso dentro del bloque", "Forma de salida", "Parámetros"]);
 
   function draw(ctx, w, h, C) {
     var narrow = w < 460, full = narrow ? Math.min(h - 46, w * 0.34) : h - 46, x0 = narrow ? 8 : 14, y0 = 26, sizes = [16, 64, 128, 512, 1024, 2048, 4096];
@@ -58,13 +57,20 @@ Lab.register("curso2/c2m4-forma-bloque", function (root, api) {
   }
   compute(); view.draw(draw);
   function update() {
-    compute(); view.redraw(); tab.set(R.rows);
+    compute(); view.redraw();
+    var corto = ["Entrada", "Q, K, V", "Cabezas", "Q·Kᵀ/√d_k", "Softmax", "A·V", "Unir+Dense", "Resid.+LN", "FF+ReLU", "FF Dense", "Resid.+LN"];
+    var narrow = root.clientWidth < 520;   /* en el móvil: nombres cortos y formas sin espacios para que la tabla quepa */
+    tab.set(narrow ? R.rows.map(function (r, i) { return [(i + 1) + ". " + corto[i], r[1].replace(/, /g, ",").replace(" × ", "×") + (r[2] !== "—" && r[2] !== "0" ? "<br>" + r[2] + " parám." : ""), ""]; }) : R.rows);
+    root.querySelectorAll("table.lab-table tr > :nth-child(3)").forEach(function (c) { c.style.display = narrow ? "none" : ""; });
+    var ths = root.querySelectorAll("table.lab-table th");
+    ths[0].textContent = narrow ? "Paso" : "Paso dentro del bloque"; ths[1].textContent = narrow ? "Forma" : "Forma de salida";
     var bytes = R.scores * 4;
-    out.set("Cada cabeza guarda <b>" + g(R.one) + "</b> puntuaciones por ejemplo; con " + S.h + " cabezas y lote " + S.B + " son <b>" + g(R.scores) + "</b> números = <b>" + mem(bytes) + "</b> en float32 solo para esa matriz.<br>" +
-      "d_k = d_model / h = " + S.d + " / " + S.h + " = <b>" + R.dk + "</b> · d_ff = " + S.ffm + "·" + S.d + " = <b>" + R.dff + "</b><br>" +
-      "Parámetros: atención 4·d² + 4·d = <b>" + g(R.pAtt) + "</b> · feed-forward <b>" + g(R.pFF) + "</b> · LayerNorm <b>" + g(R.pLN) + "</b> → total <b>" + g(R.total) + "</b><br>" +
-      "<span class='good'>Los parámetros NO dependen de n</span>: el mismo bloque sirve para 16 o para 4096 tokens; lo que crece como n² es la memoria y el cálculo de la atención." +
-      (bytes > 2e9 ? "<br><span class='bad'>Más de 2 GB solo en puntuaciones: por eso los modelos largos usan trucos (FlashAttention, ventanas…).</span>" : ""));
+    out.set("Con n = <b>" + S.n + "</b> tokens, cada cabeza compara cada token con todos: " + S.n + " × " + S.n + " = <b>" + g(R.one) + "</b> puntuaciones por texto. " +
+      "Con " + S.h + " cabeza" + (S.h > 1 ? "s" : "") + " y " + S.B + " texto" + (S.B > 1 ? "s" : "") + " a la vez son " + g(R.scores) + " números: <b>" + mem(bytes) + "</b> solo para guardarlas." +
+      "<br>El bloque tiene <b>" + g(R.total) + "</b> parámetros: el <b>" + n(100 * R.pAtt / R.total, 0) + " %</b> en la atención y el <b>" + n(100 * R.pFF / R.total, 0) + " %</b> en el feed-forward. " +
+      "<span class='good'>✓ No dependen de n: el mismo bloque sirve para 16 o para 4096 tokens.</span>" +
+      "<br>Cada cabeza trabaja con d_k = " + S.d + " / " + S.h + " = <b>" + R.dk + "</b> números, y el feed-forward se ensancha a d_ff = " + S.ffm + " × " + S.d + " = <b>" + R.dff + "</b>." +
+      (bytes > 2e9 ? "<br><span class='bad'>⚠ Más de 2 GB solo en puntuaciones: por eso los modelos con textos largos usan trucos (FlashAttention, ventanas…).</span>" : ""));
   }
   update();
 });

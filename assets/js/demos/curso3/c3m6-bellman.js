@@ -3,18 +3,19 @@
 Lab.register("curso3/c3m6-bellman", function (root, api) {
   var D = api.d, M = api.math;
   var S = { g: 0.5, VA: 0, VB: 0, sweeps: 0 };
-  var view = api.view(root, { aspect: 2.9, minH: 170, maxH: 215, label: "Grafo de tres estados: A (portada) y B (ficha de película) con sus probabilidades y recompensas, y el estado final T (película vista)" });
-  var ui = api.controls(root), out = api.readout(root);
-  var sg = ui.slider({ label: "Factor de descuento γ", min: 0, max: 0.95, step: 0.05, value: S.g, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.g = v; S.sweeps = 0; update(); } });
-  var sa = ui.slider({ label: "Tu valor V(A)", min: 0, max: 12, step: 0.1, value: 0, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.VA = v; update(); } });
-  var sb = ui.slider({ label: "Tu valor V(B)", min: 0, max: 12, step: 0.1, value: 0, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.VB = v; update(); } });
-  ui.button("Un barrido de Bellman (V ← lado derecho)", function () {
+  var ui = api.controls(root);
+  var sa = ui.slider({ label: "1 · Tu valor V(A), la portada", min: 0, max: 12, step: 0.1, value: 0, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.VA = v; update(); } });
+  var sb = ui.slider({ label: "2 · Tu valor V(B), la ficha", min: 0, max: 12, step: 0.1, value: 0, fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S.VB = v; update(); } });
+  var sg = ui.slider({ label: "Descuento γ", min: 0, max: 0.95, step: 0.05, value: S.g, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.g = v; S.sweeps = 0; update(); } });
+  ui.button("Un barrido de Bellman", function () {
     var r = rhs(); S.VA = Math.round(r.A * 100) / 100; S.VB = Math.round(r.B * 100) / 100; S.sweeps++; sa.set(Math.min(12, S.VA), true); sb.set(Math.min(12, S.VB), true); update();
   }, "primary");
+  ui.button("Todo a cero", function () { S.VA = 0; S.VB = 0; S.sweeps = 0; sa.set(0, true); sb.set(0, true); update(); });
   ui.button("Poner la solución exacta", function () {
     var e = exact(); S.VA = Math.round(e.A * 10) / 10; S.VB = Math.round(e.B * 10) / 10; sa.set(S.VA, true); sb.set(S.VB, true); update();
   }, "warm");
-  ui.button("Todo a cero", function () { S.VA = 0; S.VB = 0; S.sweeps = 0; sa.set(0, true); sb.set(0, true); update(); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.9, minH: 180, maxH: 215, label: "Grafo de tres estados: A (portada) y B (ficha de película) con sus probabilidades y recompensas, y el estado final T (película vista)" });
 
   /* A: 50 % se queda (r=0), 50 % pasa a B (r=+4).  B: 40 % vuelve a A (r=0), 60 % pasa a T (r=+10). */
   function rhs() {
@@ -51,16 +52,20 @@ Lab.register("curso3/c3m6-bellman", function (root, api) {
     D.text(ctx, "película vista", tx, ay + R + 14, { align: "center", size: fs, color: C.muted });
     D.text(ctx, "portada", ax, ay + R + 14, { align: "center", size: fs, color: C.muted });
     D.text(ctx, "ficha de peli", bx, ay + R + 14, { align: "center", size: fs, color: C.muted });
-    D.text(ctx, "el verde = el valor ya cumple Bellman", w / 2, h - 6, { align: "center", size: Math.max(11, fs - 0.5), color: C.muted });
+    D.text(ctx, "círculo verde = ese valor ya cuadra con Bellman", w / 2, h - 6, { align: "center", size: Math.max(11, fs - 0.5), color: C.muted });
   }
   function update() {
     var r = rhs(), e = exact(), g = S.g;
     var dA = r.A - S.VA, dB = r.B - S.VB, okA = Math.abs(dA) < 0.05, okB = Math.abs(dB) < 0.05;
+    function linea(nom, tu, cuenta, debe, d, ok) {
+      return "<b>" + nom + "</b>: tú dices " + f(tu, 1) + "; la ecuación, con tus valores, da " + cuenta + " = <b>" + f(debe) + "</b>. " +
+        (ok ? "<span class='good'>✓ Cuadra.</span>" : "<span class='bad'>⚠ Le " + (d > 0 ? "faltan " : "sobran ") + f(Math.abs(d)) + ".</span>");
+    }
     out.set(
-      "<b>Estado A</b> (portada): 0,5·(0 + " + f(g) + "·" + f(S.VA, 1) + ") + 0,5·(4 + " + f(g) + "·" + f(S.VB, 1) + ") = <b>" + f(r.A) + "</b> · tu V(A) = " + f(S.VA, 1) + " → <span class='" + (okA ? "good" : "bad") + "'>desfase " + f(dA) + "</span><br>" +
-      "<b>Estado B</b> (ficha): 0,4·(0 + " + f(g) + "·" + f(S.VA, 1) + ") + 0,6·(10 + " + f(g) + "·0) = <b>" + f(r.B) + "</b> · tu V(B) = " + f(S.VB, 1) + " → <span class='" + (okB ? "good" : "bad") + "'>desfase " + f(dB) + "</span><br>" +
-      "Solución exacta (sistema 2×2): V(A) = <b>" + f(e.A) + "</b>, V(B) = <b>" + f(e.B) + "</b>" + (S.sweeps ? " · barridos dados: " + S.sweeps : "") +
-      (okA && okB ? "<br><span class='good'>Tus dos valores cumplen la ecuación de Bellman: ya son los valores verdaderos.</span>" : ""));
+      linea("V(A), la portada", S.VA, "0,5·(0 + " + f(g) + "·" + f(S.VA, 1) + ") + 0,5·(4 + " + f(g) + "·" + f(S.VB, 1) + ")", r.A, dA, okA) + "<br>" +
+      linea("V(B), la ficha", S.VB, "0,4·(0 + " + f(g) + "·" + f(S.VA, 1) + ") + 0,6·(10 + " + f(g) + "·0)", r.B, dB, okB) +
+      (S.sweeps ? "<br>Barridos dados: <b>" + S.sweeps + "</b>. Cada barrido copia en V lo que dice la ecuación." : "") +
+      (okA && okB ? "<br><span class='good'>✓ Los dos cuadran a la vez: V(A) = " + f(e.A) + " y V(B) = " + f(e.B) + " son los valores verdaderos.</span>" : ""));
     view.redraw();
   }
   view.draw(draw); update();

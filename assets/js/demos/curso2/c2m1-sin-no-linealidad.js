@@ -22,13 +22,11 @@ Lab.register("curso2/c2m1-sin-no-linealidad", function (root, api) {
   var view2 = api.view(colB, { aspect: 1.0, minH: 250, maxH: 440, label: "Diagrama de la red 2-2-1 con los valores del punto elegido" });
 
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  var slider = ui.slider({ label: "Pendiente de la parte negativa α  (1 = sin activación · 0 = ReLU)", min: 0, max: 1, step: 0.05, value: 1,
+  var slider = ui.slider({ label: "1 · Cuánto deja pasar lo negativo, α  (1 = sin activación · 0 = ReLU)", min: 0, max: 1, step: 0.05, value: 1,
     fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.alfa = v; update(); } });
-  ui.segmented({ label: "Espectador que sigues por la red (qué ha visto)", value: 0, options: [[0, "ninguna"], [1, "Shrek"], [2, "Toy Story"], [3, "las dos"]], onChange: function (v) { S.p = v; update(); } });
+  ui.segmented({ label: "2 · Espectador que sigues por la red (qué ha visto)", value: 0, options: [[0, "ninguna"], [1, "Shrek"], [2, "Toy Story"], [3, "las dos"]], onChange: function (v) { S.p = v; update(); } });
   ui.button("Sin activación (α = 1)", function () { slider.set(1); }, "warm");
   ui.button("ReLU (α = 0)", function () { slider.set(0); }, "primary");
-  api.legend(root, [[C0.cobalto, "la red responde «1»: te avisa"], [C0.terracota, "la red responde «0»: no te avisa"]]);
 
   function drawPlane(ctx, w, h, C) {
     var b = plot.box, n = 30, cw = b.w / n, ch = b.h / n, i, j;
@@ -46,7 +44,7 @@ Lab.register("curso2/c2m1-sin-no-linealidad", function (root, api) {
       var o = net(p[0], p[1]), ok = (o.y > 0.5) === (p[2] === 1), px = plot.x(p[0]), py = plot.y(p[1]);
       D.circle(ctx, px, py, k === S.p ? 11 : 8, p[2] ? C.cobalto : C.terracota, k === S.p ? C.marker : C.ink, k === S.p ? 3.5 : 2);
       var top = p[1] > 0.5;
-      D.text(ctx, "y=" + o.y.toFixed(2) + (ok ? " ✓" : " ✗"), px, top ? py - 17 : py + 25,
+      D.text(ctx, "sale " + o.y.toFixed(2) + (ok ? " ✓" : " ✗"), px, top ? py - 17 : py + 25,
         { size: 11, mono: true, weight: 600, align: "center", color: ok ? C.olivaInk : C.terracotaInk });
     });
   }
@@ -88,15 +86,16 @@ Lab.register("curso2/c2m1-sin-no-linealidad", function (root, api) {
     var one = [ys[1], ys[2]], zero = [ys[0], ys[3]];
     var sep = Math.min.apply(null, one) > Math.max.apply(null, zero) || Math.max.apply(null, one) < Math.min.apply(null, zero);
     var hits = PTS.filter(function (p, k) { return (ys[k] > 0.5) === (p[2] === 1); }).length;
-    out.set(
-      "Punto (" + P[0] + ", " + P[1] + ") · ha visto " + WHO[S.p] + ": h₁ = f(" + v(o.z1) + ") = <b>" + v(o.h1) + "</b> · h₂ = f(" + v(o.z2) + ") = <b>" + v(o.h2) + "</b><br>" +
-      "y = h₁ − 2·h₂ = " + v(o.h1) + " − 2·(" + v(o.h2) + ") = <b>" + v(o.y) + "</b><br>" +
-      "Salidas de los 4 puntos: (0,0)→" + v(ys[0]) + " · (0,1)→" + v(ys[1]) + " · (1,0)→" + v(ys[2]) + " · (1,1)→" + v(ys[3]) + "<br>" +
-      "Con umbral 0,5 aciertas <b>" + hits + " de 4</b>. " +
-      (sep ? "<span class='good'>Los «1» y los «0» quedan a lados distintos: un umbral los separa. XOR resuelto.</span>"
-           : "<span class='bad'>Hay un «0» por encima y otro por debajo de los «1»: NINGÚN umbral separa las clases.</span>") +
-      (S.alfa === 1 ? "<br>Con α = 1 las dos capas colapsan: y = (x₁+x₂) − 2(x₁+x₂−1) = <b>2 − x₁ − x₂</b>, una sola capa." : "")
-    );
+    var txt = "Sigues a quien ha visto <b>" + WHO[S.p] + "</b> (x₁ = " + P[0] + ", x₂ = " + P[1] + "). " +
+      "Neurona h₁: z = " + v(o.z1) + " → sale <b>" + v(o.h1) + "</b>. Neurona h₂: z = " + v(o.z2) + " → sale <b>" + v(o.h2) + "</b>" +
+      (o.z2 < 0 && S.alfa < 1 ? " (lo negativo se recorta)" : o.z2 < 0 ? " (lo negativo pasa tal cual)" : "") + ". " +
+      "Salida: y = h₁ − 2·h₂ = <b>" + v(o.y) + "</b> → " + (o.y > 0.5 ? "te avisa" : "no te avisa") + (((o.y > 0.5) === (P[2] === 1)) ? " ✓" : " ✗ (debería " + (P[2] ? "avisarte" : "no avisarte") + ")") + "." +
+      "<br>Los cuatro espectadores dan <b>" + v(ys[0]) + "</b> (ninguna), <b>" + v(ys[1]) + "</b> (Shrek), <b>" + v(ys[2]) + "</b> (Toy Story) y <b>" + v(ys[3]) + "</b> (las dos). " +
+      "Con la regla «más de 0,5 = te aviso», la red acierta <b>" + hits + " de 4</b>.<br>" +
+      (sep ? "<span class='good'>✓ Los que vieron una sola peli quedan por encima de los demás: el XOR está resuelto.</span>"
+           : "<span class='bad'>⚠ «Ninguna» sale más alto que los que vieron una sola: ninguna regla de corte separa a los dos grupos.</span>") +
+      (S.alfa === 1 ? "<br>Sin activación, las dos capas se funden en una sola cuenta: y = (x₁+x₂) − 2·(x₁+x₂−1) = <b>2 − x₁ − x₂</b>. Es un plano recto, como las dos ventanillas de la taquilla." : "");
+    out.set(txt);
     view.redraw(); view2.redraw();
   }
 

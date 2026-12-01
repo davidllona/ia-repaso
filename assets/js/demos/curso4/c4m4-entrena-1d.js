@@ -7,19 +7,20 @@ Lab.register("curso4/c4m4-entrena-1d", function (root, api) {
   var S = { data: "solape", lr: 0.5, modo: "batch", curva: "loss", epoch: 0, updates: 0, max: 1000, w: 0, b: 0 };
   var rng, hist, loop, ready = false;
 
-  var view = api.view(root, { aspect: 1.9, minH: 230, maxH: 360, label: "Los 14 usuarios y la curva sigmoide que se va ajustando durante el entrenamiento" });
-  var plot = api.plot(view, { xr: [0, 9], yr: [-0.2, 1.2], xticks: 9, yticks: 7, xlabel: "días sin abrir la app", ylabel: "p (cancelar)", pad: { l: 50, r: 10, t: 10, b: 36 }, yfmt: function (v) { return (+v.toFixed(1)).toString(); } });
-  var view2 = api.view(root, { aspect: 3.4, minH: 150, maxH: 230, label: "Curva de aprendizaje" });
-  var plot2 = api.plot(view2, { xr: [0, 100], yr: [0, 0.8], xticks: 4, yticks: 4, xlabel: "época", ylabel: "pérdida", pad: { l: 46, r: 16, t: 10, b: 34 } });
   var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "Datos", value: S.data, options: [["solape", "Con solapamiento (los de siempre)"], ["separable", "Perfectamente separables (corte en 3.25 días)"]], onChange: function (v) { S.data = v; reset(); } });
-  ui.segmented({ label: "Cuántos datos por actualización", options: [["batch", "Todos (14)"], ["mini", "Mini-batch (4)"], ["sgd", "Uno (SGD)"]], value: S.modo, onChange: function (v) { S.modo = v; reset(); } });
-  ui.slider({ label: "Learning rate", min: 0.05, max: 3, step: 0.05, value: S.lr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.lr = v; reset(); } });
-  ui.segmented({ label: "Curva inferior", options: [["loss", "Pérdida"], ["w", "Valor de w"]], value: S.curva, onChange: function (v) { S.curva = v; view2.redraw(); } });
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
+  ui.select({ label: "1 · Datos", value: S.data, options: [["solape", "Con solapamiento (los de siempre)"], ["separable", "Perfectamente separables (corte en 3,25 días)"]], onChange: function (v) { S.data = v; reset(); } });
+  ui.segmented({ label: "2 · Usuarios por corrección", options: [["batch", "Todos (14)"], ["mini", "Mini-batch (4)"], ["sgd", "Uno (SGD)"]], value: S.modo, onChange: function (v) { S.modo = v; reset(); } });
+  ui.slider({ label: "3 · Learning rate (tamaño del paso)", min: 0.05, max: 3, step: 0.05, value: S.lr, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { S.lr = v; reset(); } });
+  ui.segmented({ label: "4 · Gráfica de abajo", options: [["loss", "Pérdida"], ["w", "Valor de w"]], value: S.curva, onChange: function (v) { S.curva = v; view2.redraw(); } });
   var bPlay = ui.button("Ejecutar", function () { if (loop.running) loop.stop(); else { if (S.epoch >= S.max) reset(); if (api.reduceMotion) { advance(S.max - S.epoch); redraw(); } else loop.start(); } }, "primary");
   ui.button("+ 1 época", function () { advance(1); redraw(); });
   ui.button("+ 100 épocas", function () { advance(100); redraw(); });
   ui.button("Volver al inicio", function () { reset(); });
+  var view = api.view(root, { aspect: 1.9, minH: 230, maxH: 360, label: "Los 14 usuarios y la curva sigmoide que se va ajustando durante el entrenamiento" });
+  var plot = api.plot(view, { xr: [0, 9], yr: [-0.2, 1.2], xticks: 9, yticks: 7, xlabel: "días sin abrir la app", ylabel: "p (cancelar)", pad: { l: 50, r: 10, t: 10, b: 36 }, yfmt: function (v) { return (+v.toFixed(1)).toString(); } });
+  var view2 = api.view(root, { aspect: 3.4, minH: 150, maxH: 230, label: "Curva de aprendizaje" });
+  var plot2 = api.plot(view2, { xr: [0, 100], yr: [0, 0.8], xticks: 4, yticks: 4, xlabel: "época", ylabel: "pérdida", pad: { l: 46, r: 16, t: 10, b: 34 } });
 
   function sig(z) { return 1 / (1 + Math.exp(-z)); }
   function Yv() { return DATA[S.data]; }
@@ -67,9 +68,8 @@ Lab.register("curso4/c4m4-entrena-1d", function (root, api) {
   function redraw() {
     view.redraw(); view2.redraw();
     var fx = Math.abs(S.w) > 1e-6 ? (-S.b / S.w) : null, ok = accAll(), msg = "";
-    if (S.data === "separable" && S.epoch > 200) msg = "<br><span class='bad'>Datos separables: la pérdida sigue bajando hacia 0 y w sigue creciendo sin parar (no existe un mínimo finito).</span>";
-    out.set("época <b>" + S.epoch + "</b> · actualizaciones hechas: <b>" + S.updates + "</b> · lr = " + S.lr.toFixed(2) + "<br>" +
-      "w = <b>" + S.w.toFixed(3) + "</b> · b = <b>" + S.b.toFixed(3) + "</b> · pérdida BCE = <b>" + lossAll().toFixed(4) + "</b> · accuracy = <b>" + ok + " de 14</b>" + (fx !== null ? " · frontera en <b>" + fx.toFixed(2) + " días</b>" : "") + msg);
+    if (S.data === "separable" && S.epoch > 200) msg = "<br><span class='bad'>⚠ Datos separables: la pérdida sigue bajando hacia 0 y w crece sin parar (no hay un mínimo al que llegar).</span>";
+    out.set("Época <b>" + S.epoch + "</b> (" + S.updates + " correcciones). Ahora w = <b>" + fc(S.w, 2) + "</b>, b = <b>" + fc(S.b, 2) + "</b>: acierta <b>" + ok + " de 14</b>, pérdida <b>" + fc(lossAll(), 3) + "</b>" + (fx !== null ? ", y a partir de <b>" + fc(fx, 2) + " días</b> predice «cancela»" : "") + "." + msg);
   }
   ready = true; reset();
   return { destroy: function () { loop.stop(); } };

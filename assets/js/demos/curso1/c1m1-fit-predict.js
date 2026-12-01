@@ -1,6 +1,6 @@
 /* Experimento: el flujo de scikit-learn paso a paso (train_test_split -> crear -> fit -> predict -> comparar), con una regresión logística de juguete. */
 Lab.register("curso1/c1m1-fit-predict", function (root, api) {
-  var M = api.math, step = 0, lr = 0.3, iters = 100, NOMBRES = ["Datos X e y", "train_test_split", "Crear el modelo", "fit", "predict", "Comparar con y_test"];
+  var M = api.math, step = 0, lr = 0.3, iters = 100, NOMBRES = ["Los datos: X e y", "Separar train y test", "Crear el modelo", "Entrenar (fit)", "Predecir (predict)", "Comparar con la realidad"];
   var P = [], TEST = [], mo = null, loop = null, anim = 0, aviso = "";
 
   /* Datos de juguete: 10 clientes que cancelan (pocas horas, más jóvenes) y 10 que se quedan. */
@@ -38,19 +38,16 @@ Lab.register("curso1/c1m1-fit-predict", function (root, api) {
     return s / T.length;
   }
 
-  var view = api.view(root, { aspect: 1.65, minH: 290, maxH: 430, label: "Clientes según horas vistas y edad; en los pasos avanzados, frontera aprendida y predicciones sobre los clientes de test" });
-  var plot = api.plot(view, { xr: [0, 50], yr: [15, 70], xticks: 5, yticks: 5, pad: { l: 46, r: 12, t: 12, b: 36 }, xlabel: "Horas vistas al mes", ylabel: "Edad" });
-  var C0 = api.colors();
-  api.legend(root, [[C0.terracota, "Cancela (Sí)"], [C0.cobalto, "Se queda (No)"]]);
-  root.appendChild(api.el("p", { style: { margin: "0", fontSize: "0.78rem", color: "var(--muted)", lineHeight: "1.45" },
-    html: "Círculo = train · cuadrado = test (¿? = el modelo aún no sabe su respuesta) · relleno = predicción · borde = realidad." }));
-  var ui = api.controls(root), out = api.readout(root);
-  var sLr = ui.slider({ label: "Hiperparámetro: learning_rate", min: 0.02, max: 1, step: 0.02, value: lr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { lr = v; retrain(); } });
-  var sIt = ui.slider({ label: "Hiperparámetro: max_iter", min: 0, max: 300, step: 5, value: iters, fmt: function (v) { return String(v); }, onInput: function (v) { iters = v; retrain(); } });
+  var ui = api.controls(root);
   var bBack = ui.button("◀ Paso anterior", function () { goto(step - 1); });
   var bNext = ui.button("Siguiente paso ▶", function () { goto(step + 1); }, "primary");
   var bErr = ui.button("Probar predict() sin entrenar", function () { aviso = (mo && mo.fitted) ? "ok" : "err"; update(); }, "warm");
-  var tabla = api.table(root, ["Cliente", "Horas", "Edad", "y_test", "y_pred", ""]);
+  var sLr = ui.slider({ label: "Hiperparámetro: tamaño del paso (learning rate)", min: 0.02, max: 1, step: 0.02, value: lr, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { lr = v; retrain(); } });
+  var sIt = ui.slider({ label: "Hiperparámetro: max_iter (vueltas de aprendizaje)", min: 0, max: 300, step: 5, value: iters, fmt: function (v) { return String(v); }, onInput: function (v) { iters = v; retrain(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.65, minH: 290, maxH: 430, label: "Clientes según horas vistas y edad; en los pasos avanzados, frontera aprendida y predicciones sobre los clientes de test" });
+  var plot = api.plot(view, { xr: [0, 50], yr: [15, 70], xticks: 5, yticks: 5, pad: { l: 46, r: 12, t: 12, b: 36 }, xlabel: "Horas vistas al mes", ylabel: "Edad" });
+  var tabla = api.table(root, ["Cliente", "Horas", "Edad", "Realidad (y_test)", "Predicción (y_pred)", ""]);
 
   function retrain() {
     if (step < 3) { update(); return; }
@@ -66,7 +63,7 @@ Lab.register("curso1/c1m1-fit-predict", function (root, api) {
       mo = newModel();
       if (s === 3 && !api.reduceMotion && iters > 0) {
         step = s; var per = Math.max(1, Math.ceil(iters / 45));
-        loop = loop || api.loop(function () { gd(mo, per); if (mo.k >= iters) { mo.fitted = true; update(); return false; } update(); }, { fps: 30 });
+        loop = loop || api.loop(function () { gd(mo, per); if (mo.k >= iters) { mo.fitted = true; loop.stop(); update(); return false; } update(); }, { fps: 30 });
         loop.start(); update(); return;
       }
       gd(mo, iters); mo.fitted = true;
@@ -123,22 +120,27 @@ Lab.register("curso1/c1m1-fit-predict", function (root, api) {
     view.redraw();
     bBack.disabled = step === 0; bNext.disabled = step === 5 || (loop && loop.running);
     bErr.style.display = (step === 2 || step === 3) ? "" : "none";
-    var T = trainSet(), S = testSet(), html = "<b>Paso " + (step + 1) + " de 6 · " + NOMBRES[step] + "</b><br>";
-    if (step === 0) html += "<code>X.shape = (20, 2)</code> (columnas: horas, edad) · <code>y.shape = (20,)</code>: 10 «Sí» y 10 «No".replace('«No', '«No»') + ".";
-    else if (step === 1) html += "<code>X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, stratify=y)</code><br>X_train: <b>(" + T.length + ", 2)</b> · X_test: <b>(" + S.length + ", 2)</b>. Los cuadrados del test se guardan en un cajón: el modelo no los ve.";
-    else if (step === 2) html += "<code>clf = LogisticRegression(learning_rate=" + lr.toFixed(2) + ", max_iter=" + iters + ")</code><br>Hiperparámetros (los fijas tú): <b>" + lr.toFixed(2) + "</b> y <b>" + iters + "</b>. Parámetros que aprenderá: w₁ = ?, w₂ = ?, b = ? · <b>Crear no es entrenar</b>: aún no ha visto ningún dato.";
+    var T = trainSet(), S = testSet(), f2 = function (v) { return v.toFixed(2).replace(".", ","); };
+    var html = "<b>Paso " + (step + 1) + " de 6 · " + NOMBRES[step] + "</b><br>";
+    function cod(c) { return "<code>" + c + "</code><br>"; }
+    if (step === 0) html += cod("X, y") + "Tienes 20 clientes. <b>X</b> son las pistas: horas vistas y edad (una tabla de 20 filas × 2 columnas). <b>y</b> es la respuesta: si canceló (10 «Sí» y 10 «No»).";
+    else if (step === 1) html += cod("X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3)") + "Se apartan <b>" + S.length + " clientes</b> (el 30 %) para el examen final: son los <b>cuadrados con «?»</b>. El modelo aprenderá solo con los otros <b>" + T.length + "</b> (los círculos).";
+    else if (step === 2) html += cod("clf = LogisticRegression(max_iter=" + iters + ")") + "Has creado un modelo vacío y has elegido sus hiperparámetros (paso " + f2(lr) + ", " + iters + " vueltas). Sus parámetros (w₁, w₂, b) aún no tienen valor: <b>crear no es entrenar</b>. Prueba el botón «Probar predict() sin entrenar».";
     else if (step >= 3) {
-      var tAcc = T.filter(function (p) { return pred(p) === p.y; }).length;
-      html += "<code>clf.fit(X_train, y_train)</code> → iteración <b>" + mo.k + "</b> de " + iters + (loop && loop.running ? " (aprendiendo…)" : "") + "<br>Parámetros aprendidos: w₁ (horas) = <b>" + mo.w1.toFixed(2) + "</b> · w₂ (edad) = <b>" + mo.w2.toFixed(2) + "</b> · b = <b>" + mo.b.toFixed(2) + "</b><br>Acierto en train: <b>" + tAcc + " de " + T.length + "</b> · pérdida (log-loss): <b>" + logloss().toFixed(3) + "</b>";
-      if (step >= 4 && mo.fitted) html += "<br><code>y_pred = clf.predict(X_test)</code> → <b>[" + S.map(function (p) { return lab(pred(p)); }).join(", ") + "]</b>";
+      var tAcc = T.filter(function (p) { return (mo.k > 0 && z(mo, p) > 0 ? 1 : 0) === p.y; }).length;
+      if (step === 3) html += cod("clf.fit(X_train, y_train)");
+      html += "Entrenando solo con los " + T.length + " círculos: vuelta <b>" + mo.k + "</b> de " + iters + (loop && loop.running ? " (aprendiendo…)" : "") + ". " +
+        "Pesos aprendidos (parámetros): horas <b>" + f2(mo.w1) + "</b>, edad <b>" + f2(mo.w2) + "</b>, b <b>" + f2(mo.b) + "</b>. Acierta con <b>" + tAcc + " de " + T.length + "</b> clientes de train.";
+      if (iters === 0) html += "<br><span class='bad'>⚠ Con max_iter = 0 no da ni una vuelta: los pesos se quedan en 0, no hay frontera y predice «No» para todos.</span>";
+      if (step >= 4 && mo.fitted) html += "<br>" + cod("y_pred = clf.predict(X_test)") + "Ahora sí mira los " + S.length + " cuadrados del test y predice: <b>" + S.map(function (p) { return lab(pred(p)); }).join(", ") + "</b>. El <b>relleno</b> de cada cuadrado es su predicción.";
       if (step >= 5 && mo.fitted) {
-        var okn = S.filter(function (p) { return pred(p) === p.y; }).length, tp = 0, tn = 0, fp = 0, fn = 0;
-        S.forEach(function (p) { var q = pred(p); if (p.y && q) tp++; else if (!p.y && !q) tn++; else if (!p.y && q) fp++; else fn++; });
-        html += "<br><code>y_test</code> = <b>[" + S.map(function (p) { return lab(p.y); }).join(", ") + "]</b><br>Acierto en test: <span class='" + (okn === S.length ? "good" : "bad") + "'><b>" + okn + " de " + S.length + " = " + (100 * okn / S.length).toFixed(0) + " %</b></span> · matriz [[" + tn + ", " + fp + "], [" + fn + ", " + tp + "]] (filas = realidad No/Sí; columnas = predicción No/Sí)";
+        var okn = S.filter(function (p) { return pred(p) === p.y; }).length;
+        html += "<br>Se destapa la respuesta real (el <b>borde</b> de cada cuadrado): <b>" + S.map(function (p) { return lab(p.y); }).join(", ") + "</b>.<br>" +
+          "<span class='" + (okn === S.length ? "good" : "bad") + "'>" + (okn === S.length ? "✓" : "⚠") + " Acierta con <b>" + okn + " de " + S.length + "</b> clientes que nunca había visto (" + (100 * okn / S.length).toFixed(0) + " %).</span> Esa es la nota que de verdad importa.";
       }
     }
-    if (aviso === "err") html += "<br><span class='bad'>NotFittedError: This LogisticRegression instance is not fitted yet. Call 'fit' with appropriate arguments before using this estimator.</span>";
-    if (aviso === "ok") html += "<br><span class='good'>El modelo ya está entrenado: predict() funciona.</span>";
+    if (aviso === "err") html += "<br><span class='bad'>⚠ Error <code>NotFittedError</code>: «este modelo aún no está entrenado; llama antes a fit». No se puede predecir con un modelo que no ha aprendido nada.</span>";
+    if (aviso === "ok") html += "<br><span class='good'>✓ El modelo ya está entrenado: predict() funciona.</span>";
     out.set(html);
     if (step >= 5 && mo && mo.fitted) tabla.set(S.map(function (p, i) { var q = pred(p); return ["#" + (P.indexOf(p) + 1), p.h.toFixed(0), p.e.toFixed(0), lab(p.y), lab(q), q === p.y ? "<span class='good'>✓</span>" : "<span class='bad'>✗</span>"]; }));
     else tabla.set([]);

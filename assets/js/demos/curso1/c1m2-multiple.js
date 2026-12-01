@@ -19,14 +19,14 @@ Lab.register("curso1/c1m2-multiple", function (root, api) {
   var names = ["intercepto", "presupuesto", "semanas de promo", "duración", "es de acción", "es documental"];
 
   var car = { mo: 2.0, ci: 4, co: 8.0, fu: "X" }, ref = null;
-  var view = api.view(root, { aspect: 2.1, minH: 250, label: "Cascada que suma las aportaciones de cada variable hasta la predicción de horas vistas" });
   var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Presupuesto (×10 M€: 2,0 = 20 M€)", min: 1, max: 6, step: 0.1, value: car.mo, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { car.mo = v; update(); } });
+  ui.slider({ label: "2 · Presupuesto", min: 1, max: 6, step: 0.1, value: car.mo, fmt: function (v) { return (v * 10).toFixed(0) + " M€"; }, onInput: function (v) { car.mo = v; update(); } });
   ui.slider({ label: "Semanas de promoción", min: 4, max: 12, step: 2, value: car.ci, onInput: function (v) { car.ci = v; update(); } });
-  ui.slider({ label: "Duración (×10 min: 12 = 120 min)", min: 4, max: 20, step: 0.1, value: car.co, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { car.co = v; update(); } });
-  ui.segmented({ label: "Género", options: [["X", "Comedia"], ["D", "Acción"], ["E", "Documental"]], value: "X", onChange: function (v) { car.fu = v; update(); } });
-  ui.button("Fijar esta película como referencia", function () { ref = terms(); update(); }, "primary");
+  ui.slider({ label: "Duración", min: 4, max: 20, step: 0.1, value: car.co, fmt: function (v) { return (v * 10).toFixed(0) + " min"; }, onInput: function (v) { car.co = v; update(); } });
+  ui.segmented({ label: "3 · Género", options: [["X", "Comedia"], ["D", "Acción"], ["E", "Documental"]], value: "X", onChange: function (v) { car.fu = v; update(); } });
+  ui.button("1 · Fijar esta película como referencia", function () { ref = terms(); update(); }, "primary");
   ui.button("Quitar referencia", function () { ref = null; update(); });
+  var view = api.view(root, { aspect: 2.1, minH: 250, label: "Cascada que suma las aportaciones de cada variable hasta la predicción de horas vistas" });
 
   function terms() {
     return [th[0], th[1] * car.mo, th[2] * car.ci, th[3] * car.co, th[4] * (car.fu === "D" ? 1 : 0), th[5] * (car.fu === "E" ? 1 : 0)];
@@ -45,21 +45,21 @@ Lab.register("curso1/c1m2-multiple", function (root, api) {
       if (ref) { var rr = 0; for (var q = 0; q < k; q++) rr += ref[q]; D.rect(ctx, X(Math.min(rr, rr + ref[k])), y - 1, Math.abs(X(rr + ref[k]) - X(rr)), rowH - 4, null, C.ink2, 1.2); }
       D.rect(ctx, Math.min(X(s), X(e)), y + 1, Math.max(2, Math.abs(X(e) - X(s))), rowH - 8, cols[k], null);
       D.text(ctx, names[k], L - 8, y + rowH / 2 + 1, { size: 11, align: "right", color: C.ink2, baseline: "middle" });
-      D.text(ctx, (v >= 0 ? "+" : "") + v.toFixed(1), Math.max(X(s), X(e)) + 5, y + rowH / 2 + 1, { size: 11, color: C.ink, mono: true, baseline: "middle" });
+      D.text(ctx, ((v >= 0 ? "+" : "") + v.toFixed(1)).replace(".", ",").replace("-", "−"), Math.max(X(s), X(e)) + 5, y + rowH / 2 + 1, { size: 11, color: C.ink, mono: true, baseline: "middle" });
       run += v;
     }
     var yT = T + 6 * rowH + 3, tt = total(t);
     D.rect(ctx, x0, yT + 1, X(tt) - x0, rowH - 8, C.terracota, null);
     D.text(ctx, "ŷ = suma", L - 8, yT + rowH / 2 + 1, { size: 11, align: "right", color: C.terracotaInk, weight: 600, baseline: "middle" });
-    D.text(ctx, tt.toFixed(1), X(tt) + 5, yT + rowH / 2 + 1, { size: 11, color: C.terracotaInk, mono: true, weight: 600, baseline: "middle" });
+    D.text(ctx, tt.toFixed(1).replace(".", ","), X(tt) + 5, yT + rowH / 2 + 1, { size: 11, color: C.terracotaInk, mono: true, weight: 600, baseline: "middle" });
   }
   function update() {
     view.redraw();
     var t = terms(), tt = total(t);
-    var s = "Pesos aprendidos: " + names.slice(1).map(function (nm, k) { return nm + " <b>" + th[k + 1].toFixed(1) + "</b>"; }).join(" · ") + "<br>" +
-      "Predicción: ŷ = <b>" + tt.toFixed(1) + " mil horas</b>";
-    if (ref) { var d = tt - total(ref); s += "<br>Frente a la referencia: <b>" + (d >= 0 ? "+" : "") + d.toFixed(1) + " mil horas</b>"; }
-    s += "<br>Subir una unidad de presupuesto (10 M€) <i>manteniendo lo demás constante</i> suma <b>" + th[1].toFixed(1) + " mil horas</b> (la verdad era 12).";
+    var c = function (v) { return v.toFixed(1).replace(".", ",").replace("-", "−"); };
+    var s = "Predicción para esta película: <b>" + c(tt) + " mil horas</b> vistas. Es la suma de todas las barras: cada una es <b>peso × valor</b> de una variable.<br>" +
+      "Pesos aprendidos (mil horas por unidad): presupuesto <b>" + c(th[1]) + "</b> por cada 10 M€, promoción <b>" + c(th[2]) + "</b> por semana, duración <b>" + c(th[3]) + "</b> por cada 10 min, ser de acción <b>" + c(th[4]) + "</b>, ser documental <b>" + c(th[5]) + "</b> (frente a comedia).";
+    if (ref) { var d = tt - total(ref); s += "<br>" + (Math.abs(d) < 0.05 ? "Referencia fijada (el marco de cada barra). Ahora cambia <b>una sola</b> variable." : "Diferencia con la referencia: <b>" + (d >= 0 ? "+" : "") + c(d) + " mil horas</b>."); }
     out.set(s);
   }
   view.draw(draw); update();

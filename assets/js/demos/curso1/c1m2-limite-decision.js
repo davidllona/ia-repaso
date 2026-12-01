@@ -8,17 +8,16 @@ Lab.register("curso1/c1m2-limite-decision", function (root, api) {
   var th = [-1, 0.05, 0.05], thr = 0.5, cust = { d: 30, h: 10 };
   function rgba(hex, a) { var s = hex.replace("#", ""); if (s.length === 3) s = s.split("").map(function (c) { return c + c; }).join(""); var n = parseInt(s, 16); return "rgba(" + (n >> 16 & 255) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"; }
 
-  var view = api.view(root, { aspect: 1.35, minH: 300, drag: true, label: "Suscriptores según días sin abrir la aplicación y horas de uso, con el mapa de probabilidad y la recta que separa las dos decisiones" });
-  var plot = api.plot(view, { xr: [0, 45], yr: [0, 40], xticks: 5, yticks: 4, xlabel: "Días sin abrir la aplicación", ylabel: "Horas de uso al mes", pad: { l: 48, r: 12, t: 12, b: 40 } });
-  api.legend(root, [[api.colors().cobalto, "se quedó"], [api.colors().terracota, "canceló"], [api.colors().marker, "usuario nuevo (haz clic para moverlo)"]]);
   var ui = api.controls(root), out = api.readout(root);
   var sl = [
-    ui.slider({ label: "θ₀ (intercepto)", min: -10, max: 4, step: 0.05, value: th[0], fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { th[0] = v; update(); } }),
-    ui.slider({ label: "θ₁ (peso de los días)", min: -0.5, max: 0.6, step: 0.01, value: th[1], fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { th[1] = v; update(); } }),
-    ui.slider({ label: "θ₂ (peso de las horas)", min: -0.6, max: 0.5, step: 0.01, value: th[2], fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { th[2] = v; update(); } })
+    ui.slider({ label: "θ₀ (intercepto: desplaza la línea)", min: -10, max: 4, step: 0.05, value: th[0], fmt: function (v) { return v.toFixed(2).replace(".", ",").replace("-", "−"); }, onInput: function (v) { th[0] = v; update(); } }),
+    ui.slider({ label: "2 · θ₁ (peso de los días)", min: -0.5, max: 0.6, step: 0.01, value: th[1], fmt: function (v) { return v.toFixed(2).replace(".", ",").replace("-", "−"); }, onInput: function (v) { th[1] = v; update(); } }),
+    ui.slider({ label: "θ₂ (peso de las horas)", min: -0.6, max: 0.5, step: 0.01, value: th[2], fmt: function (v) { return v.toFixed(2).replace(".", ",").replace("-", "−"); }, onInput: function (v) { th[2] = v; update(); } })
   ];
-  ui.slider({ label: "Umbral de decisión", min: 0.05, max: 0.95, step: 0.01, value: thr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { thr = v; update(); } });
-  ui.button("Ajustar con regresión logística", function () { var f = newton(); th = [M.clamp(f[0], -10, 4), M.clamp(f[1], -0.5, 0.6), M.clamp(f[2], -0.6, 0.5)]; th.forEach(function (v, k) { sl[k].set(v, true); }); update(); }, "primary");
+  ui.slider({ label: "3 · Umbral de decisión", min: 0.05, max: 0.95, step: 0.01, value: thr, fmt: function (v) { return v.toFixed(2).replace(".", ",").replace("-", "−"); }, onInput: function (v) { thr = v; update(); } });
+  ui.button("1 · Ajustar con regresión logística", function () { var f = newton(); th = [M.clamp(f[0], -10, 4), M.clamp(f[1], -0.5, 0.6), M.clamp(f[2], -0.6, 0.5)]; th.forEach(function (v, k) { sl[k].set(v, true); }); update(); }, "primary");
+  var view = api.view(root, { aspect: 1.35, minH: 300, drag: true, label: "Suscriptores según días sin abrir la aplicación y horas de uso, con el mapa de probabilidad y la recta que separa las dos decisiones" });
+  var plot = api.plot(view, { xr: [0, 45], yr: [0, 40], xticks: 5, yticks: 4, xlabel: "Días sin abrir la aplicación", ylabel: "Horas de uso al mes", pad: { l: 48, r: 12, t: 12, b: 40 } });
 
   function newton() {
     var t = [0, 0, 0], it, k, a, c;
@@ -59,9 +58,11 @@ Lab.register("curso1/c1m2-limite-decision", function (root, api) {
     var lg = Math.log(thr / (1 - thr)), ok = 0, ll = 0;
     pts.forEach(function (p) { var q = M.clamp(M.sigmoid(z(p.d, p.h)), 1e-9, 1 - 1e-9); if ((q >= thr ? 1 : 0) === p.y) ok++; ll -= p.y ? Math.log(q) : Math.log(1 - q); });
     var zc = z(cust.d, cust.h), pc = M.sigmoid(zc);
-    out.set("Usuario nuevo: <b>" + cust.d.toFixed(0) + " días</b>, <b>" + cust.h.toFixed(0) + " h/mes</b> → z = <b>" + zc.toFixed(2) + "</b> → p̂(cancela) = <b>" + pc.toFixed(3) + "</b> → <b>" + (pc >= thr ? "cancela" : "se queda") + "</b><br>" +
-      "Frontera: " + th[0].toFixed(2) + " + " + th[1].toFixed(2) + "·días + " + th[2].toFixed(2) + "·horas = <b>" + lg.toFixed(2) + "</b> (es una recta)<br>" +
-      "Aciertos: <b>" + ok + " / " + N + "</b> (" + (100 * ok / N).toFixed(0) + " %) · log-loss = <b>" + (ll / N).toFixed(3) + "</b> · los círculos con aro son fallos");
+    var c = function (v, n) { return v.toFixed(n).replace(".", ",").replace("-", "−"); };
+    var t = function (v) { return (v < 0 ? " − " : " + ") + c(Math.abs(v), 2); };
+    out.set("Usuario nuevo (círculo grande): <b>" + cust.d.toFixed(0) + " días</b> sin abrir la app y <b>" + cust.h.toFixed(0) + " h/mes</b> de uso. Probabilidad de cancelar: <b>" + c(pc * 100, 1) + " %</b> → con umbral " + c(thr, 2) + ", <b>" + (pc >= thr ? "cancela" : "se queda") + "</b>.<br>" +
+      "La línea gruesa son todos los puntos donde la probabilidad vale justo " + c(thr, 2) + ": " + c(th[0], 2) + t(th[1]) + "·días" + t(th[2]) + "·horas = " + c(lg, 2) + ". Es una ecuación de primer grado: por eso es una <b>recta</b>.<br>" +
+      (ok / N < 0.7 ? "<span class='bad'>⚠ " : "<span class='good'>✓ ") + "Acierta con <b>" + ok + " de " + N + "</b> suscriptores (" + (100 * ok / N).toFixed(0) + " %). Los círculos con aro son fallos.</span>");
   }
   function move(px, py) { if (!plot.inside(px, py)) return; cust.d = M.clamp(plot.ix(px), 0, 45); cust.h = M.clamp(plot.iy(py), 0, 40); update(); }
   view.pointer({ down: move, drag: move });

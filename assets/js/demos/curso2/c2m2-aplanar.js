@@ -38,7 +38,7 @@ Lab.register("curso2/c2m2-aplanar", function (root, api) {
     var gs = narrow ? Math.min(w - 40, h - 64 - 4 * (vcN + 15)) : Math.min(h - 40, w * 0.42);
     gs = Math.max(120, gs);
     var gx = narrow ? (w - gs) / 2 : 14, gy = 22, cs = gs / 8;
-    D.text(ctx, "imagen (8, 8)", gx, 14, { size: 11, weight: 600, color: C.ink });
+    D.text(ctx, "imagen 8 × 8 (toca un píxel)", gx, 14, { size: 11, weight: 600, color: C.ink });
     for (p = 0; p < 64; p++) {
       var f = Math.floor(p / 8), c = p % 8, v = IMG[f][c] / 16, copied = p < Math.floor(st.prog);
       var x = gx + c * cs, y = gy + f * cs;
@@ -52,7 +52,7 @@ Lab.register("curso2/c2m2-aplanar", function (root, api) {
     D.rect(ctx, gx, gy, gs, gs, null, C.ink, 1.5);
     // vector en 4 filas de 16
     var vx = narrow ? 10 : gx + gs + 30, vw = w - vx - 10, vc = vw / 16, vy = narrow ? gy + gs + 34 : gy + 20, rowGap = 15;
-    D.text(ctx, "vector (64,)  ·  se lee fila tras fila", vx, vy - 12, { size: 11, weight: 600, color: C.ink });
+    D.text(ctx, "vector de 64 números · fila tras fila", vx, vy - 12, { size: 11, weight: 600, color: C.ink });
     for (p = 0; p < 64; p++) {
       var r = Math.floor(p / 16), k = p % 16, xx = vx + k * vc, yy = vy + r * (vc + rowGap);
       var origRow = Math.floor(p / 8), band = origRow % 2 ? C.terracotaWash : C.cobaltoWash;
@@ -77,9 +77,9 @@ Lab.register("curso2/c2m2-aplanar", function (root, api) {
   function update() {
     view.redraw();
     var f = Math.floor(st.sel / 8), c = st.sel % 8, v = IMG[f][c];
-    out.set("Píxel de la <b>fila " + f + ", columna " + c + "</b> → posición <b>" + f + "·8 + " + c + " = " + st.sel + "</b> del vector." +
-      "<br>Valor: " + v + (st.norm ? " → " + v + " / 16 = <b>" + (v / 16).toFixed(4) + "</b> (entre 0 y 1)" : " (escala 0–16; activa «Normalizar» para dividir entre 16)") +
-      "<br>Para la red densa son 64 números sueltos: ya no sabe que el píxel " + st.sel + " tiene encima el " + (st.sel >= 8 ? st.sel - 8 : "— (fila 0)") + ".");
+    out.set("El píxel de la <b>fila " + f + ", columna " + c + "</b> va a la posición <b>" + f + "·8 + " + c + " = " + st.sel + "</b> del vector." +
+      "<br>Su valor es " + v + (st.norm ? " → " + v + " / 16 = <b>" + (v / 16).toFixed(4) + "</b>: normalizado, todo queda entre 0 y 1." : " (va de 0, sin tinta, a 16, tinta máxima). Activa «Normalizar (÷ 16)» para dejarlo entre 0 y 1.") +
+      "<br>Para la red densa son 64 números en fila: " + (st.sel >= 8 ? "ya no sabe que justo encima de este píxel estaba el " + (st.sel - 8) + ", que en el vector queda 8 casillas atrás." : "ya no sabe qué píxeles tenía alrededor en la imagen.") );
   }
   view.draw(draw); update();
   return { destroy: function () { if (loop) loop.stop(); } };

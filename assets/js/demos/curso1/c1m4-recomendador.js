@@ -16,11 +16,11 @@ var me = [9, 8, 2, 2, 3], K = 3;
 
 var ui = api.controls(root);
 GEN.forEach(function (g, i) {
-  ui.slider({ label: "Tu gusto por «" + g + "» (0-10)", min: 0, max: 10, step: 1, value: me[i], onInput: function (v) { me[i] = v; update(); } });
+  ui.slider({ label: "1 · Tu gusto por «" + g + "» (0-10)", min: 0, max: 10, step: 1, value: me[i], onInput: function (v) { me[i] = v; update(); } });
 });
-ui.slider({ label: "K: cuántos vecinos consultas", min: 1, max: 5, step: 1, value: K, onInput: function (v) { K = v; update(); } });
-var view = api.view(root, { aspect: 1.5, minH: 270, maxH: 330, label: "Distancia de cada persona a tus gustos; las más cercanas son tus vecinos" });
+ui.slider({ label: "2 · K: a cuántos vecinos preguntas", min: 1, max: 5, step: 1, value: K, onInput: function (v) { K = v; update(); } });
 var out = api.readout(root);
+var view = api.view(root, { aspect: 1.5, minH: 270, maxH: 330, label: "Distancia de cada persona a tus gustos; las más cercanas son tus vecinos" });
 var ranked = [];
 
 function rank() {
@@ -38,9 +38,9 @@ function draw(ctx, w, h, C) {
     D.text(ctx, r.u.n, 8, y + rh * 0.45, { size: 12.5, weight: isN ? 700 : 500, color: C.ink });
     D.text(ctx, "(" + r.u.t.join(", ") + ")", 8, y + rh * 0.82, { size: 11, mono: true, color: C.ink2 });
     D.rect(ctx, x0, y + rh * 0.25, bw, rh * 0.5, isN ? C.cobalto : C.muted, null);
-    D.text(ctx, r.d.toFixed(2), x0 + bw + 5, y + rh * 0.62, { size: 11.5, mono: true, weight: isN ? 700 : 400, color: C.ink });
+    D.text(ctx, r.d.toFixed(2).replace(".", ","), x0 + bw + 5, y + rh * 0.62, { size: 11.5, mono: true, weight: isN ? 700 : 400, color: C.ink });
   }
-  D.text(ctx, "distancia euclídea a tus gustos", x0, top - 6, { size: 11, color: C.ink2 });
+  D.text(ctx, "distancia a tus gustos (más corta = más parecido)", 8, top - 6, { size: 11, color: C.ink2 });
 }
 function update() {
   rank();
@@ -48,10 +48,13 @@ function update() {
   nb.forEach(function (r) { r.u.f.forEach(function (f) { if (SEEN.indexOf(f) < 0) { if (!votes[f]) { votes[f] = 0; order.push(f); } votes[f]++; } }); });
   order.sort(function (a, b) { return votes[b] - votes[a]; });
   view.redraw();
-  out.set("Tus gustos (" + GEN.join(", ") + ") = <b>(" + me.join(", ") + ")</b> · ya has visto: " + SEEN.join(" y ") + "<br>" +
-    "Tus " + K + " vecinos: <b>" + nb.map(function (r) { return r.u.n + " (" + r.d.toFixed(2) + ")"; }).join(", ") + "</b><br>" +
-    (order.length ? "Recomendación (películas que gustaron a tus vecinos y no has visto): <b>" + order.map(function (f) { return f + " ×" + votes[f]; }).join(", ") + "</b>" :
-      "Tus vecinos no tienen ninguna película que tú no hayas visto."));
+  var c = function (v) { return v.toFixed(2).replace(".", ","); };
+  var far = nb.length > 1 && nb[nb.length - 1].d > 2 * nb[0].d;
+  out.set("Tus gustos (" + GEN.join(", ") + ") = <b>(" + me.join(", ") + ")</b>. Ya has visto " + SEEN.join(" y ") + ".<br>" +
+    "Tus <b>" + K + "</b> vecino" + (K > 1 ? "s más parecidos" : " más parecido") + ": <b>" + nb.map(function (r) { return r.u.n + " (" + c(r.d) + ")"; }).join(", ") + "</b>.<br>" +
+    (order.length ? "Te recomiendo lo que les encantó y tú no has visto, por votos: <b>" + order.map(function (f) { return f + " ×" + votes[f]; }).join(", ") + "</b>." :
+      "Tus vecinos no tienen ninguna película que tú no hayas visto.") +
+    (far ? "<br><span class='bad'>⚠ " + nb[nb.length - 1].u.n + " está a más del doble de distancia que tu vecino más cercano: se parece poco a ti y cuela recomendaciones que no te encajan.</span>" : ""));
 }
 rank(); view.draw(draw); update();
 

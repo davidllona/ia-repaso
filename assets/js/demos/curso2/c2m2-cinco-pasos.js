@@ -22,7 +22,7 @@ Lab.register("curso2/c2m2-cinco-pasos", function (root, api) {
     return { X: X, Y: Y };
   }
   function fresh() {
-    st = { data: null, test: null, model: false, compiled: false, epochs: 0, last: -1, msg: "Pulsa los pasos en orden: empieza por <b>1 · Datos</b>.", err: false, changed: null, loss: null };
+    st = { data: null, test: null, model: false, compiled: false, epochs: 0, last: -1, msg: "Aún no hay nada: ni datos ni red. Pulsa los pasos en orden, empezando por <b>1 · Datos</b>.", err: false, changed: null, loss: null };
     net = null; prevW = null;
   }
   function build(seed) {
@@ -68,41 +68,41 @@ Lab.register("curso2/c2m2-cinco-pasos", function (root, api) {
     prevW = net ? flat(net) : null;
     if (k === "datos") {
       st.data = makeData(11, 40); st.test = makeData(99, 10);
-      st.msg = "X_train.shape = (40, 2) · y_train.shape = (40,). Cada fila: gusto por el género (0–1) y duración (horas). Aún no hay red.";
+      st.msg = "Ya tienes los datos: <b>40 películas</b> para entrenar, cada una con 2 números (gusto por el género, de 0 a 1, y duración en horas) y la respuesta: las horas que vio el usuario. En Keras, X_train tiene forma (40, 2). Aún no hay red.";
     } else if (k === "seq") {
       net = build(3 + Math.floor(Math.random() * 1000)); st.model = true; st.compiled = false; st.epochs = 0; prevW = null;
-      st.msg = "Red 2 → 4 → 1 creada: 17 parámetros con valores <b>aleatorios</b> (Glorot). Todavía no sabe nada.";
+      st.msg = "Red creada: 2 entradas → 4 neuronas → 1 salida, con <b>17 parámetros</b> sorteados <b>al azar</b>. Todavía no sabe nada.";
     } else if (k === "compile") {
-      if (!st.model) return fail("Primero construye el modelo (paso 2).");
+      if (!st.model) return fail("No hay modelo que configurar: falta el paso 2 · Sequential.");
       st.compiled = true;
-      st.msg = "compile solo apunta la configuración: pérdida MSE y optimizador. No ha mirado ningún dato.";
+      st.msg = "compile solo <b>apunta la configuración</b>: cómo medir el error (MSE) y cómo corregirlo (el optimizador). No ha mirado ningún dato ni ha tocado ningún peso.";
     } else if (k === "fit") {
-      if (!st.model) return fail("NameError: name 'model' is not defined (falta el paso 2).");
-      if (!st.data) return fail("No hay X_train ni y_train (falta el paso 1).");
-      if (!st.compiled) return fail("ValueError: You must call `compile()` before using the model.");
+      if (!st.model) return fail("Python dice <code>NameError: name 'model' is not defined</code>: aún no existe la red (falta el paso 2).");
+      if (!st.data) return fail("No hay X_train ni y_train con los que entrenar (falta el paso 1).");
+      if (!st.compiled) return fail("Keras dice <code>You must call compile() before using the model</code>: no sabe cómo medir el error ni cómo corregirlo (falta el paso 3).");
       var before = mse(st.data), steps = 0;
       for (var e = 0; e < 5; e++) steps += trainEpoch(st.data, 0.04, 8);
       st.epochs += 5;
-      st.msg = "fit: 5 épocas × 5 lotes de 8 = <b>" + steps + " actualizaciones</b>. loss (MSE) " + api.fmt(before, 3) + " → <b>" + api.fmt(mse(st.data), 3) + "</b>" + (st.epochs > 5 ? " · ¡Ojo! sigue desde los pesos que ya tenía (" + st.epochs + " épocas en total)." : ".");
+      st.msg = "<span class='good'>✓ fit entrena:</span> 5 épocas × 5 lotes de 8 películas = <b>" + steps + " correcciones</b> de los pesos. El error (MSE) baja de " + api.fmt(before, 3) + " a <b>" + api.fmt(mse(st.data), 3) + "</b>" + (st.epochs > 5 ? ". Ojo: ha seguido desde los pesos que ya tenía (" + st.epochs + " épocas en total)." : ".");
     } else if (k === "evaluate") {
-      if (!st.model) return fail("NameError: name 'model' is not defined (falta el paso 2).");
-      if (!st.compiled) return fail("ValueError: You must call `compile()` before using the model.");
+      if (!st.model) return fail("Python dice <code>NameError: name 'model' is not defined</code>: aún no existe la red (falta el paso 2).");
+      if (!st.compiled) return fail("Keras dice <code>You must call compile() before using the model</code>: no sabe con qué medir el error (falta el paso 3).");
       if (!st.data) return fail("No hay datos de test (falta el paso 1).");
-      st.msg = "evaluate con 10 películas que no vio: test MSE = <b>" + api.fmt(mse(st.test), 3) + "</b>" + (st.epochs ? "." : " (sin entrenar: valor malo).");
+      st.msg = "evaluate le pone nota con <b>10 películas que no ha visto</b>: error (MSE) = <b>" + api.fmt(mse(st.test), 3) + "</b>" + (st.epochs ? ". Solo mide: los pesos no cambian." : ". <span class='bad'>⚠ Sin entrenar, la nota es mala.</span>");
     } else if (k === "predict") {
-      if (!st.model) return fail("NameError: name 'model' is not defined (falta el paso 2).");
+      if (!st.model) return fail("Python dice <code>NameError: name 'model' is not defined</code>: aún no existe la red (falta el paso 2).");
       n = fwd([0.9, 2]).y;
-      st.msg = "predict([[0.9, 2.0]]): le gusta mucho el género, película de 2 h → <b>" + api.fmt(n, 2) + " h</b> (regla real: " + api.fmt(truth(0.9, 2), 2) + " h)" + (st.epochs ? "." : ". Sin fit, la respuesta es aleatoria.");
+      st.msg = "predict responde para una peli nueva (le gusta mucho el género: 0.9; dura 2 h): la red dice <b>" + api.fmt(n, 2) + " h</b>; la regla real daría " + api.fmt(truth(0.9, 2), 2) + " h. " + (st.epochs ? "Solo responde: los pesos no cambian." : "<span class='bad'>⚠ Sin fit, la respuesta sale de pesos al azar.</span>");
     }
     st.last = i; st.changed = (k === "seq") ? "creados" : countChanged();
     update();
   }
   function fail(m) { st.err = true; st.msg = m; st.changed = 0; update(); }
 
-  var view = api.view(root, { aspect: 2.1, minH: 300, maxH: 340, label: "Los cinco pasos de Keras y la red 2-4-1 con sus pesos" });
   var ui = api.controls(root), out = api.readout(root);
   STEPS.forEach(function (s, i) { ui.button(s.lab, function () { act(i); }, i === 3 ? "primary" : null); });
   ui.button("Empezar de cero", function () { fresh(); update(); });
+  var view = api.view(root, { aspect: 2.1, minH: 300, maxH: 340, label: "Los cinco pasos de Keras y la red 2-4-1 con sus pesos" });
 
   function draw(ctx, w, h, C) {
     var D = api.d, narrow = w < 560, i, j;
@@ -143,7 +143,7 @@ Lab.register("curso2/c2m2-cinco-pasos", function (root, api) {
     D.rect(ctx, 10, by, w - 20, 24, C.surface, C.line, 1);
     D.text(ctx, txt, w / 2, by + 16, { align: "center", size: 12, weight: 600, color: col });
   }
-  function update() { view.redraw(); out.set((st.err ? "<b>Error.</b> " : "") + st.msg); }
+  function update() { view.redraw(); out.set((st.err ? "<span class='bad'><b>⚠ Error.</b></span> " : "") + st.msg); }
   fresh(); view.draw(draw); update();
   return {};
 });

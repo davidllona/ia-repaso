@@ -10,19 +10,18 @@ Lab.register("curso4/c4m5-regiones", function (root, api) {
     var m = h.match(/\d+/g); return m ? [+m[0], +m[1], +m[2]] : [128, 128, 128];
   }
   function logits(x) { var z = [], k; for (k = 0; k < K; k++) z.push(S.s * (WV[k][0] * x[0] + WV[k][1] * x[1]) + S.b[k]); return z; }
+  var ui = api.controls(root), out = api.readout(root);
+  var GEN = ["acción", "comedia", "terror"];
+  var sl = [0, 1, 2].map(function (k) {
+    return ui.slider({ label: "Sesgo de " + GEN[k] + " (b" + k + ")", min: -1.5, max: 1.5, step: 0.1, value: 0, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.b[k] = v; update(); } });
+  });
+  var ss = ui.slider({ label: "Escala de los pesos (s)", min: 0.5, max: 6, step: 0.1, value: 2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.s = v; update(); } });
+  ui.button("Sesgos a 0", function () { sl.forEach(function (q) { q.set(0, true); }); S.b = [0, 0, 0]; update(); });
   var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
   row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
   var view = api.view(colA, { aspect: 1.0, minH: 240, maxH: 400, drag: !matchMedia('(pointer:coarse)').matches, label: "Mapa de tráilers con las tres zonas de decisión (acción, comedia, terror), las flechas w de cada género y un tráiler de prueba" });
   var plot = api.plot(view, { xr: [-HM, HM], yr: [-HM, HM], xticks: 4, yticks: 4, pad: { l: 30, r: 12, t: 8, b: 22 }, xfmt: function (v) { return +v.toFixed(1); }, yfmt: function (v) { return +v.toFixed(1); } });
   var viewB = api.view(colB, { aspect: 1.0, minH: 240, maxH: 400, label: "Puntuaciones z y probabilidades de los tres géneros para el tráiler de prueba" });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.7rem, 2.6vw, .82rem)";
-  var sl = [0, 1, 2].map(function (k) {
-    return ui.slider({ label: "sesgo b" + k, min: -1.5, max: 1.5, step: 0.1, value: 0, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.b[k] = v; update(); } });
-  });
-  var ss = ui.slider({ label: "escala s de los pesos", min: 0.5, max: 6, step: 0.1, value: 2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.s = v; update(); } });
-  ui.button("Sesgos a 0", function () { sl.forEach(function (q) { q.set(0, true); }); S.b = [0, 0, 0]; update(); });
-  api.legend(root, [[api.colors().cobalto, "acción (clase 0)"], [api.colors().terracota, "comedia (clase 1)"], [api.colors().oliva, "terror (clase 2)"], [api.colors().ink, "tráiler de prueba (arrástralo)"]]);
   function cls(C) { return [C.cobalto, C.terracota, C.oliva]; }
   var off = document.createElement("canvas"), octx = off.getContext("2d");
   function setProbe(px, py) { if (!plot.inside(px, py)) return; S.probe = [plot.ix(px), plot.iy(py)]; update(); }
@@ -51,27 +50,32 @@ Lab.register("curso4/c4m5-regiones", function (root, api) {
   viewB.draw(function (ctx, w, h, C) {
     var z = logits(S.probe), p = M.softmax(z), cl = cls(C), k, mx = Math.max(2, Math.max.apply(null, z.map(Math.abs)));
     var midx = w * 0.46, bh = Math.min(46, (h - 60) / 3 - 20);
-    D.text(ctx, "puntuación z", midx / 2, 16, { size: 11, weight: 700, align: "center", color: C.ink2 });
-    D.text(ctx, "softmax: p", (w + midx) / 2 + 6, 16, { size: 11, weight: 700, align: "center", color: C.ink2 });
+    D.text(ctx, "puntuación z", midx / 2, 16, { size: 12, weight: 700, align: "center", color: C.ink2 });
+    D.text(ctx, "probabilidad p", (w + midx) / 2 + 6, 16, { size: 12, weight: 700, align: "center", color: C.ink2 });
     for (k = 0; k < K; k++) {
       var y = 34 + k * (bh + 24), zx = 14 + (midx - 14) / 2, zw = (midx - 40) / 2 * z[k] / mx;
       D.line(ctx, zx, y - 3, zx, y + bh + 3, C.muted, 1);
       D.rect(ctx, Math.min(zx, zx + zw), y, Math.abs(zw), bh, cl[k]);
-      D.text(ctx, z[k].toFixed(2).replace("-", "−"), zx + (z[k] >= 0 ? -4 : 4), y + bh + 12, { size: 10.5, mono: true, color: C.ink2, align: z[k] >= 0 ? "right" : "left" });
+      D.text(ctx, z[k].toFixed(2).replace("-", "−"), zx + (z[k] >= 0 ? -4 : 4), y + bh + 12, { size: 11, mono: true, color: C.ink2, align: z[k] >= 0 ? "right" : "left" });
       var x0 = midx + 22, wmax = w - x0 - 50;
       D.text(ctx, String(k), midx + 10, y + bh / 2 + 5, { size: 13, weight: 700, align: "center" });
-      D.text(ctx, NAMES[k], midx + 22, y - 4, { size: 10.5, weight: 700, color: C.ink2 });
+      D.text(ctx, NAMES[k], midx + 22, y - 4, { size: 11, weight: 700, color: C.ink2 });
       D.rect(ctx, x0, y, wmax, bh, C.surface, C.line, 1);
       D.rect(ctx, x0, y, Math.max(1, wmax * p[k]), bh, cl[k]);
-      D.text(ctx, (p[k] * 100).toFixed(1) + "%", x0 + wmax + 4, y + bh / 2 + 4, { size: 10.5, mono: true });
+      D.text(ctx, (p[k] * 100).toFixed(0) + " %", x0 + wmax + 4, y + bh / 2 + 4, { size: 11, mono: true });
     }
   });
-  function f2(v) { return v.toFixed(2).replace("-", "−"); }
+  function f2(v) { return v.toFixed(2).replace("-", "−").replace(".", ","); }
   function update() {
-    var x = S.probe, z = logits(x), p = M.softmax(z), best = 0, k, lines = [];
+    var x = S.probe, z = logits(x), p = M.softmax(z), best = 0, k, second = -1;
     for (k = 1; k < K; k++) if (z[k] > z[best]) best = k;
-    for (k = 0; k < K; k++) lines.push("z" + k + " = " + S.s.toFixed(1) + "·(" + f2(WV[k][0]) + "·" + f2(x[0]) + " + " + f2(WV[k][1]) + "·" + f2(x[1]) + ") + " + f2(S.b[k]) + " = <b>" + f2(z[k]) + "</b>");
-    out.set("Tráiler x = (" + f2(x[0]) + ", " + f2(x[1]) + ")<br>" + lines.join("<br>") + "<br>softmax → p = (" + p.map(function (v) { return v.toFixed(3); }).join(", ") + ") · <b>argmax = clase " + best + " (" + NAMES[best] + ")</b>");
+    for (k = 0; k < K; k++) if (k !== best && (second < 0 || z[k] > z[second])) second = k;
+    var pts = [0, 1, 2].map(function (k) { return NAMES[k] + " <b>" + f2(z[k]) + "</b>"; }).join(" · ");
+    var txt = "Puntuaciones del tráiler de la cruz: " + pts + ". Gana <b>" + NAMES[best] + "</b> porque tiene la puntuación más alta; la softmax lo convierte en <b>" + (p[best] * 100).toFixed(0) + " %</b> de probabilidad.";
+    if (p[best] < 0.55) txt += "<br><span class='bad'>⚠ Estás cerca de una frontera: " + NAMES[best] + " y " + NAMES[second] + " casi empatan (" + (p[best] * 100).toFixed(0) + " % frente a " + (p[second] * 100).toFixed(0) + " %).</span>";
+    else txt += "<br><span class='good'>✓ Zona clara: " + NAMES[best] + " le saca " + f2(z[best] - z[second]) + " puntos al segundo (" + NAMES[second] + ").</span>";
+    if (S.b[0] || S.b[1] || S.b[2]) txt += "<br>Sesgos: acción " + f2(S.b[0]) + ", comedia " + f2(S.b[1]) + ", terror " + f2(S.b[2]) + ". Un sesgo suma lo mismo en todo el mapa a su género, así que su zona crece sin girar.";
+    out.set(txt);
     view.redraw(); viewB.redraw();
   }
   update();

@@ -3,17 +3,15 @@ Lab.register("curso1/c1m1-semisupervisado", function (root, api) {
   var SEEDS = [2, 3, 5], si = 0, K = 2, PER = 8, P = [], lab = [], src = [], ultima = [], ronda = 0, base = 1, loop = null;
   var C0 = api.colors();
 
+  var ui = api.controls(root);
+  ui.slider({ label: "Películas con género anotado a mano (de cada género)", min: 1, max: 5, step: 1, value: K, onInput: function (v) { K = v; reset(); } });
+  ui.slider({ label: "Pseudo-etiquetas que se añaden en cada ronda", min: 2, max: 20, step: 1, value: PER, onInput: function (v) { PER = v; reset(); } });
+  var bRonda = ui.button("1 · Ronda siguiente", function () { stop(); paso(); }, "primary");
+  var bTodas = ui.button("2 · Todas las rondas", function () { todas(); });
+  ui.button("Otros datos", function () { si = (si + 1) % SEEDS.length; reset(); });
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.75, minH: 270, maxH: 400, label: "Dos lunas de películas, comedias y terror; unas pocas con género anotado se van extendiendo a las vecinas más seguras" });
   var plot = api.plot(view, { xr: [-1.5, 2.5], yr: [-1, 1.5], xticks: 4, yticks: 5, pad: { l: 14, r: 14, t: 12, b: 12 }, grid: false });
-  api.legend(root, [[C0.terracota, "Comedia"], [C0.cobalto, "Terror"], [C0.muted, "Película sin género anotado (aún)"]]);
-  root.appendChild(api.el("p", { style: { margin: "0", fontSize: "0.78rem", color: "var(--muted)", lineHeight: "1.45" },
-    html: "Cada punto es una película. Círculo grande con borde = género anotado por una persona · punto relleno claro = pseudo-etiqueta · cruz = pseudo-etiqueta equivocada (el programa lo sabe, el modelo no)." }));
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Películas con género anotado, por género, al empezar", min: 1, max: 5, step: 1, value: K, onInput: function (v) { K = v; reset(); } });
-  ui.slider({ label: "Pseudo-etiquetas que añadimos por ronda", min: 2, max: 20, step: 1, value: PER, onInput: function (v) { PER = v; update(); } });
-  var bRonda = ui.button("Ronda siguiente", function () { stop(); paso(); }, "primary");
-  var bTodas = ui.button("Todas las rondas", function () { todas(); });
-  ui.button("Otros datos", function () { si = (si + 1) % SEEDS.length; reset(); });
 
   function gen() {
     var r = api.rng(SEEDS[si]), n = 60, i, c0 = [], c1 = [], noise = 0.1;
@@ -82,9 +80,15 @@ Lab.register("curso1/c1m1-semisupervisado", function (root, api) {
     view.redraw();
     var real = 0, pseudo = 0, mal = 0, sin = 0, i;
     for (i = 0; i < P.length; i++) { if (lab[i] < 0) sin++; else if (src[i] < 0) real++; else { pseudo++; if (lab[i] !== P[i].c) mal++; } }
-    out.set("Ronda <b>" + ronda + "</b> · etiquetas reales: <b>" + real + "</b> · pseudo-etiquetas: <b>" + pseudo + "</b> · sin etiqueta: <b>" + sin + "</b><br>" +
-      "Si nos quedáramos solo con las <b>" + real + "</b> etiquetas reales (1-vecino más cercano) acertaríamos <b>" + (base * 100).toFixed(0) + " %</b> de las " + (P.length - real) + " películas restantes<br>" +
-      (pseudo ? "Pseudo-etiquetas acertadas hasta ahora: <b>" + (pseudo - mal) + " de " + pseudo + "</b> (" + (100 * (pseudo - mal) / pseudo).toFixed(0) + " %)" + (mal ? " <span class='bad'>· " + mal + " equivocada" + (mal > 1 ? "s" : "") + ": un error se propaga a sus vecinos</span>" : " <span class='good'>· ninguna equivocada</span>") : "Pulsa «Ronda siguiente»: el modelo etiqueta los puntos de los que está más seguro (los más cercanos a uno etiquetado)."));
+    var t;
+    if (!pseudo) t = "Empiezas con <b>" + real + " películas</b> con el género puesto a mano y <b>" + sin + "</b> sin género (puntos huecos). Pulsa «1 · Ronda siguiente»: el modelo pondrá género a las <b>" + PER + "</b> películas de las que está más seguro, las más cerca de una ya etiquetada.";
+    else {
+      t = "Ronda <b>" + ronda + "</b>: ya hay <b>" + pseudo + "</b> películas con género puesto por el modelo (pseudo-etiquetas) y quedan <b>" + sin + "</b> sin género.<br>";
+      t += mal ? "<span class='bad'>⚠ " + mal + " de esas " + pseudo + " están mal (las cruces). Cada error se copia a sus vecinas en las rondas siguientes.</span>"
+               : "<span class='good'>✓ Las " + pseudo + " están bien: el género va recorriendo cada luna sin saltar a la otra.</span>";
+      if (!sin) t += "<br>Resultado final: <b>" + (100 * (pseudo - mal) / pseudo).toFixed(0) + " %</b> de aciertos. Con solo las " + real + " etiquetas a mano (sin rondas) habrías acertado el <b>" + (base * 100).toFixed(0) + " %</b>.";
+    }
+    out.set(t);
     bRonda.disabled = sin === 0; bTodas.disabled = sin === 0;
   }
   view.draw(draw); reset();

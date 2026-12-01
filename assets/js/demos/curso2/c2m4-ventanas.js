@@ -5,11 +5,11 @@ Lab.register("curso2/c2m4-ventanas", function (root, api) {
   var serie = [10, 12, 14, 13, 15, 17, 16];
   var S = { k: 3, i: 0 };
 
+  var ui = api.controls(root), out = api.readout(root);
   var view = api.view(root, { aspect: 1.9, minH: 220, maxH: 340, label: "Barras con las horas que ve Ana cada semana; una ventana resalta las semanas de entrada y la semana que hay que adivinar" });
   var plot = api.plot(view, { xr: [0, serie.length + 1], yr: [0, 20], xticks: serie.length + 1, yticks: 4,
     xlabel: "semana", ylabel: "horas vistas", pad: { l: 46, r: 12, t: 26, b: 40 },
     xfmt: function (v) { var r = Math.round(v); return r < 1 || r > serie.length ? "" : r; }, yfmt: function (v) { return Math.round(v); } });
-  var ui = api.controls(root), out = api.readout(root);
   var nEj = function () { return serie.length - S.k; };
 
   var sk = ui.slider({ label: "Tamaño de la ventana k (semanas de entrada)", min: 1, max: 6, step: 1, value: S.k,
@@ -17,9 +17,7 @@ Lab.register("curso2/c2m4-ventanas", function (root, api) {
   var si = ui.slider({ label: "Ejemplo que miras", min: 1, max: nEj(), step: 1, value: 1,
     fmt: function (v) { return v; }, onInput: function (v) { S.i = v - 1; update(); } });
   ui.button("Siguiente ejemplo →", function () { S.i = (S.i + 1) % nEj(); si.set(S.i + 1, true); update(); }, "primary");
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "entrada (lo que ve la red)"], [C0.terracota, "respuesta (lo que debe adivinar)"], [C0.line, "fuera de este ejemplo"]]);
-  var tabla = api.table(root, ["Ejemplo", "Entrada", "Respuesta"]);
+  var tabla = api.table(root, ["Ejemplo", "Entrada (lo que ve)", "Respuesta (lo que adivina)"]);
 
   function draw(ctx, w, h, C) {
     plot.axes(ctx);
@@ -41,10 +39,13 @@ Lab.register("curso2/c2m4-ventanas", function (root, api) {
     var ent = serie.slice(S.i, S.i + S.k), resp = serie[S.i + S.k], filas = [], j;
     for (j = 0; j < nEj(); j++) filas.push([String(j + 1) + (j === S.i ? " ◀" : ""), serie.slice(j, j + S.k).join(", "), String(serie[j + S.k])]);
     tabla.set(filas);
-    out.set("Ejemplo " + (S.i + 1) + ": entrada <b>" + ent.join(", ") + "</b> → respuesta <b>" + resp + "</b><br>" +
-      "Con " + serie.length + " semanas y ventana " + S.k + " salen " + serie.length + " − " + S.k + " = <b>" + nEj() + "</b> ejemplos.<br>" +
-      "Tensor para Keras: <b>(" + nEj() + ", " + S.k + ", 1)</b> = (ejemplos, pasos, variables)" +
-      (S.k >= 5 ? "<br><span class='bad'>Ventana muy larga: con solo " + serie.length + " semanas apenas quedan ejemplos para aprender.</span>" : ""));
+    var desde = S.i + 1, hasta = S.i + S.k;
+    out.set("Ejemplo <b>" + (S.i + 1) + "</b> de " + nEj() + ": la red ve " + (S.k === 1 ? "la semana " + desde : "las semanas " + desde + " a " + hasta) +
+      " (<b>" + ent.join(", ") + "</b> horas) y tiene que adivinar la semana " + (hasta + 1) + ": <b>" + resp + "</b> horas." +
+      "<br>Con " + serie.length + " semanas y una ventana de " + S.k + ", la ventana cabe en " + serie.length + " − " + S.k + " = <b>" + nEj() + "</b> sitios: " + nEj() + " ejemplo" + (nEj() > 1 ? "s" : "") + " para entrenar." +
+      "<br>Keras los recibe en una caja de forma <b>(" + nEj() + ", " + S.k + ", 1)</b>: " + nEj() + " ejemplo" + (nEj() > 1 ? "s" : "") + ", de " + S.k + " semana" + (S.k > 1 ? "s" : "") + " cada uno, con 1 dato por semana." +
+      (S.k >= 5 ? "<br><span class='bad'>⚠ Ventana muy larga: con solo " + serie.length + " semanas apenas quedan ejemplos para aprender.</span>" :
+       S.k === 1 ? "<br><span class='bad'>⚠ Ventana de 1: muchos ejemplos, pero cada uno solo ve una semana; no puede ver si las horas suben o bajan.</span>" : ""));
   }
   view.draw(draw); update();
 });

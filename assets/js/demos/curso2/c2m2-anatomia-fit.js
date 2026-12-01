@@ -6,9 +6,9 @@ Lab.register("curso2/c2m2-anatomia-fit", function (root, api) {
   var view = api.view(root, { aspect: 3.2, minH: 250, maxH: 250, label: "Conjunto de datos dividido en lotes; épocas completadas y paso actual" });
   var ui = api.controls(root), out = api.readout(root);
   ui.slider({ label: "Valoraciones de películas del dataset (N)", min: 50, max: 2000, step: 50, value: st.N, onInput: function (v) { st.N = v; reset(); } });
-  ui.select({ label: "batch_size", value: st.batch, options: [[8, "8"], [16, "16"], [32, "32"], [64, "64"], [128, "128"], [256, "256"]], onChange: function (v) { st.batch = +v; reset(); } });
-  ui.slider({ label: "epochs", min: 1, max: 10, step: 1, value: st.epochs, onInput: function (v) { st.epochs = v; reset(); } });
-  ui.select({ label: "validation_split", value: st.vs, options: [[0, "0 (sin validación)"], [0.1, "0.1"], [0.2, "0.2"], [0.3, "0.3"]], onChange: function (v) { st.vs = +v; reset(); } });
+  ui.select({ label: "batch_size · valoraciones por lote", value: st.batch, options: [[8, "8"], [16, "16"], [32, "32"], [64, "64"], [128, "128"], [256, "256"]], onChange: function (v) { st.batch = +v; reset(); } });
+  ui.slider({ label: "epochs · vueltas completas al dataset", min: 1, max: 10, step: 1, value: st.epochs, onInput: function (v) { st.epochs = v; reset(); } });
+  ui.select({ label: "validation_split · parte apartada para validar", value: st.vs, options: [[0, "0 (sin validación)"], [0.1, "0.1"], [0.2, "0.2"], [0.3, "0.3"]], onChange: function (v) { st.vs = +v; reset(); } });
   var bPlay = ui.button("▶ Entrenar (fit)", function () { toggle(); }, "primary");
   ui.button("Un paso", function () { stop(); advance(1); });
   ui.button("Una época", function () { stop(); var s = geom(); advance(s.steps - (done % s.steps)); });
@@ -82,11 +82,11 @@ Lab.register("curso2/c2m2-anatomia-fit", function (root, api) {
   function update() {
     view.redraw();
     var g = geom(), ep = Math.min(st.epochs, Math.floor(done / g.steps) + 1), stepIn = done >= g.total ? g.steps : done % g.steps;
-    var fill = 20, nf = Math.round(fill * stepIn / g.steps), bar = new Array(nf + 1).join("━") + new Array(fill - nf + 1).join("╌");
-    var lastTxt = g.last < st.batch ? "El último lote solo tiene <b>" + g.last + "</b> valoraciones (" + g.ntr + " no es múltiplo de " + st.batch + ")." : "Todos los lotes tienen " + st.batch + " valoraciones (" + g.ntr + " es múltiplo de " + st.batch + ").";
-    out.set("steps_per_epoch = ceil(" + g.ntr + " / " + st.batch + ") = <b>" + g.steps + "</b> · actualizaciones totales = " + st.epochs + " × " + g.steps + " = <b>" + g.total + "</b><br>" +
-      lastTxt + (g.nva ? "<br>validation_split=" + st.vs + " aparta las <b>últimas " + g.nva + "</b> filas (" + g.ntr + " = int(" + st.N + " × " + (1 - st.vs).toFixed(1) + ")): no se mezclan antes." : "") +
-      "<br>Epoch " + ep + "/" + st.epochs + "&nbsp; " + stepIn + "/" + g.steps + " " + bar);
+    var lastTxt = g.last < st.batch ? "Como " + g.ntr + " no se divide exacto entre " + st.batch + ", el último lote solo tiene <b>" + g.last + "</b> valoraciones (en naranja claro)." : "Todos los lotes tienen " + st.batch + " valoraciones, justas.";
+    out.set("Entrenas con <b>" + g.ntr + "</b> valoraciones en lotes de <b>" + st.batch + "</b>: cada época son ⌈" + g.ntr + " / " + st.batch + "⌉ = <b>" + g.steps + " pasos</b> (un paso = una actualización de los pesos). " +
+      "Con " + st.epochs + (st.epochs === 1 ? " época" : " épocas") + ": " + st.epochs + " × " + g.steps + " = <b>" + g.total + " actualizaciones</b> en total.<br>" + lastTxt +
+      (g.nva ? "<br>validation_split = " + st.vs + " aparta las <b>últimas " + g.nva + "</b> valoraciones (en gris): sirven para medir, nunca para corregir pesos." : "") +
+      "<br>" + (done >= g.total ? "<span class='good'>✓ fit() ha terminado: " + g.total + " actualizaciones.</span>" : "Ahora: época <b>" + ep + " de " + st.epochs + "</b>, paso <b>" + stepIn + " de " + g.steps + "</b>."));
   }
   view.draw(draw); update();
   return { destroy: function () { if (loop) loop.stop(); } };

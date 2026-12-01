@@ -3,7 +3,7 @@
 Lab.register("curso5/c5m2-reglas-paso", function (root, api) {
   var D = api.d, C0 = api.colors(), T = 40;
   var S = { pat: "const", lrExp: -2, mu: 0.9, alpha: 0.99, b1: 0.9, b2: 0.999, scale: 1 };
-  var PAT = { const: "Constante g = 1 (todos piden lo mismo)", alt: "Alterna +1, −1, +1, −1… (un día más, otro menos)", noisy: "Ruidoso: media 1, desviación 2 (cada lote opina distinto)", decay: "Decae hacia 0 (la predicción ya casi acierta)", step: "Cambia de signo a mitad (+1 y luego −1)" };
+  var PAT = { const: "Constante: siempre 1", alt: "Alterna: +1, −1, +1, −1…", noisy: "Ruidoso: media 1, mucho ruido", decay: "Decae hacia 0", step: "Cambia de signo a mitad" };
   var R = api.rng(9), noise = []; for (var q = 0; q < T; q++) noise.push(R.normal(0, 1));
   function grads() {
     var g = [], t;
@@ -30,20 +30,18 @@ Lab.register("curso5/c5m2-reglas-paso", function (root, api) {
   var COL = function (C) { return { sgd: C.muted, mom: C.cobalto, rms: C.terracota, adam: C.oliva }; };
   var NAME = { sgd: "SGD", mom: "SGD + momentum", rms: "RMSprop", adam: "Adam" };
 
-  var view = api.view(root, { aspect: 2.1, minH: 230, maxH: 340, label: "Paso que da cada regla de actualización en cada iteración, con los mismos gradientes" });
-  var po = { xr: [0, T], yr: [-1, 1], xticks: 4, yticks: 4, xlabel: "iteración t", ylabel: "paso Δw", pad: { l: 50, r: 10, t: 12, b: 36 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return +v.toPrecision(2); } };
-  var plot = api.plot(view, po);
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  var tb = api.table(root, ["regla", "t=1", "t=40", "Σ"]);
-  ui.select({ label: "Gradientes que le llegan al peso «comedia»", value: S.pat, options: Object.keys(PAT).map(function (k) { return [k, PAT[k]]; }), onChange: function (v) { S.pat = v; update(); } });
-  ui.slider({ label: "Escala de los gradientes (×)", min: -2, max: 2, step: 0.5, value: 0, fmt: function (v) { return "×" + Math.pow(10, v).toPrecision(2).replace(/\.0+$/, ""); }, onInput: function (v) { S.scale = Math.pow(10, v); update(); } });
-  ui.slider({ label: "Learning rate (escala log)", min: -4, max: -1, step: 0.1, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toPrecision(2); }, onInput: function (v) { S.lrExp = v; update(); } });
-  ui.slider({ label: "μ del momentum", min: 0, max: 0.99, step: 0.01, value: S.mu, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.mu = v; update(); } });
-  ui.slider({ label: "alpha de RMSprop", min: 0.5, max: 0.999, step: 0.001, value: S.alpha, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { S.alpha = v; update(); } });
-  ui.slider({ label: "β₂ de Adam (β₁ = 0,9)", min: 0.9, max: 0.9999, step: 0.0001, value: S.b2, fmt: function (v) { return v.toFixed(4); }, onInput: function (v) { S.b2 = v; update(); } });
+  ui.select({ label: "1 · Gradientes que le llegan al peso", value: S.pat, options: Object.keys(PAT).map(function (k) { return [k, PAT[k]]; }), onChange: function (v) { S.pat = v; update(); } });
+  ui.slider({ label: "2 · Multiplicar los gradientes por", min: -2, max: 2, step: 0.5, value: 0, fmt: function (v) { var x = Math.pow(10, v); return "×" + (x >= 1 ? String(Math.round(x)) : String(+x.toPrecision(2)).replace(".", ",")); }, onInput: function (v) { S.scale = Math.pow(10, v); update(); } });
+  ui.slider({ label: "Tamaño del paso (learning rate)", min: -4, max: -1, step: 0.1, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toPrecision(2); }, onInput: function (v) { S.lrExp = v; update(); } });
+  ui.slider({ label: "μ: memoria del momentum", min: 0, max: 0.99, step: 0.01, value: S.mu, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.mu = v; update(); } });
+  ui.slider({ label: "α: memoria de RMSprop", min: 0.5, max: 0.999, step: 0.001, value: S.alpha, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { S.alpha = v; update(); } });
+  ui.slider({ label: "β₂: memoria de Adam (β₁ = 0,9)", min: 0.9, max: 0.9999, step: 0.0001, value: S.b2, fmt: function (v) { return v.toFixed(4); }, onInput: function (v) { S.b2 = v; update(); } });
   var res;
-  api.legend(root, [[C0.muted, "SGD"], [C0.cobalto, "SGD + momentum"], [C0.terracota, "RMSprop"], [C0.oliva, "Adam"]]);
+  var view = api.view(root, { aspect: 2.1, minH: 230, maxH: 340, label: "Paso que da cada regla de actualización en cada iteración, con los mismos gradientes" });
+  var po = { xr: [0, T], yr: [-1, 1], xticks: 4, yticks: 4, xlabel: "número de paso", ylabel: "cuánto se mueve el peso", pad: { l: 56, r: 10, t: 12, b: 36 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return +v.toPrecision(2); } };
+  var plot = api.plot(view, po);
+  var tb = api.table(root, ["Regla", "Paso 1", "Paso 40", "Suma"]);
 
   function draw(ctx, w, h, C) {
     var all = []; ["sgd", "mom", "rms", "adam"].forEach(function (k) { all = all.concat(res.r[k]); });
@@ -62,18 +60,22 @@ Lab.register("curso5/c5m2-reglas-paso", function (root, api) {
   }
   res = run();
   view.draw(draw);
-  function sci(v) { var a = Math.abs(v); if (a === 0) return "0"; return (a >= 0.0001 && a < 1000 ? String(+v.toPrecision(2)) : v.toExponential(1)).replace("-", "−"); }
+  function sci(v) { var a = Math.abs(v); if (a === 0) return "0"; return (a >= 0.0001 && a < 1000 ? String(+v.toPrecision(2)) : v.toExponential(1)).replace("-", "−").replace(".", ","); }
   function update() {
     res = run();
     var rows = [];
     ["sgd", "mom", "rms", "adam"].forEach(function (k) {
       var a = res.r[k], tot = a.reduce(function (x, y) { return x + y; }, 0);
-      rows.push(["<b>" + (k === "mom" ? "Mom." : k === "rms" ? "RMS" : NAME[k]) + "</b>", sci(a[0]), sci(a[T - 1]), sci(tot)]);
+      rows.push(["<b>" + (k === "mom" ? "Momentum" : NAME[k]) + "</b>", sci(a[0]), sci(a[T - 1]), sci(tot)]);
     });
     tb.set(rows);
     var g = res.g, lr = res.lr;
-    out.set("lr = <b>" + lr.toPrecision(2) + "</b> · g₁ = <b>" + sci(g[0]) + "</b>, g₂ = <b>" + sci(g[1]) + "</b>. " +
-      "Primer paso de Adam = lr·g/|g| = <b>" + sci(-lr * Math.sign(g[0])) + "</b> (no depende de la escala de g); el de RMSprop vale lr/√(1−alpha) = <b>" + sci(-lr / Math.sqrt(1 - S.alpha) * Math.sign(g[0])) + "</b>; el de SGD, <b>" + sci(-lr * g[0]) + "</b> (sí depende).");
+    var r = res.r, rat = Math.abs(r.mom[T - 1] / r.sgd[T - 1]);
+    var txt = "Los cuatro reciben los mismos gradientes (el primero vale <b>" + sci(g[0]) + "</b>) y el mismo tamaño de paso (<b>" + sci(lr) + "</b>). En el paso 40:" +
+      "<br>· <b>SGD</b> se mueve <b>" + sci(r.sgd[T - 1]) + "</b>: siempre tamaño del paso × gradiente." +
+      "<br>· <b>Momentum</b> se mueve <b>" + sci(r.mom[T - 1]) + "</b>" + (isFinite(rat) && r.sgd[T - 1] !== 0 ? " (" + sci(rat) + " veces SGD): " + (rat > 1 ? "va sumando los gradientes anteriores que empujan hacia el mismo lado." : "los gradientes que cambian de signo se cancelan entre sí.") : ".") +
+      "<br>· <b>RMSprop</b> se mueve <b>" + sci(r.rms[T - 1]) + "</b> y <b>Adam</b> <b>" + sci(r.adam[T - 1]) + "</b>: dividen por el tamaño típico del gradiente, así que multiplicar todos los gradientes ×100 no cambia su paso.";
+    out.set(txt);
     view.redraw();
   }
   update();

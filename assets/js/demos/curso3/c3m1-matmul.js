@@ -6,11 +6,11 @@ Lab.register("curso3/c3m1-matmul", function (root, api) {
   var A = [[1, 2, 3], [4, 5, 6]], B = [[1, 0], [0, 1], [1, 1]];
   var FIL = ["Ana", "Luis"], COL = ["aventura", "romance"], PEL = ["Toy Story", "Titanic", "Shrek"];
   var S = { i: 0, j: 0, k: 3, t: 0 };
-  var view = api.view(root, { aspect: 2.1, minH: 190, maxH: 260, label: "Producto de matrices: la fila de A y la columna de B que forman la celda elegida del resultado" });
   var ui = api.controls(root), out = api.readout(root);
+  var view = api.view(root, { aspect: 2.1, minH: 200, maxH: 260, label: "Producto de matrices: la fila de A y la columna de B que forman la celda elegida del resultado" });
   var opts = [], a, b;
   for (a = 0; a < 2; a++) for (b = 0; b < 2; b++) opts.push([a + "," + b, FIL[a] + " · " + COL[b]]);
-  var sel = ui.select({ label: "Celda del resultado", options: opts, value: "0,0", onChange: function (v) { pick(+v[0], +v[2]); } });
+  var sel = ui.select({ label: "Celda del resultado que quieres calcular", options: opts, value: "0,0", onChange: function (v) { pick(+v[0], +v[2]); } });
   ui.button("Siguiente celda ▶", function () { var n = (S.i * 2 + S.j + 1) % 4; sel.set(Math.floor(n / 2) + "," + (n % 2)); pick(Math.floor(n / 2), n % 2); }, "primary");
   ui.button("Repetir la cuenta", function () { pick(S.i, S.j); });
   var loop = api.loop(function (dt) {
@@ -26,12 +26,14 @@ Lab.register("curso3/c3m1-matmul", function (root, api) {
   }
   function cell(i, j) { var s = 0; for (var k = 0; k < 3; k++) s += A[i][k] * B[k][j]; return s; }
   function draw(ctx, w, h, C) {
-    var gap = w < 420 ? 20 : 34, s = Math.min(46, (w - 16 - 2 * gap) / 7), top = 46;
+    var gap = w < 420 ? 20 : 34, s = Math.min(46, (w - 16 - 2 * gap) / 7), top = 50;
     var x0 = (w - (7 * s + 2 * gap)) / 2, xA = x0, xB = xA + 3 * s + gap, xC = xB + 2 * s + gap;
     var yA = top + s / 2, yB = top, yC = top + s / 2, fs = s >= 34 ? 14 : 12, i, j;
-    D.text(ctx, w < 420 ? "A (2, 3)" : "A: veces vista (2, 3)", xA + 1.5 * s, 18, { align: "center", size: 12, weight: 700, color: C.ink });
-    D.text(ctx, w < 420 ? "B (3, 2)" : "B: género (3, 2)", xB + s, 18, { align: "center", size: 12, weight: 700, color: C.ink });
-    D.text(ctx, w < 420 ? "A @ B" : "A @ B (2, 2)", xC + s, 18, { align: "center", size: 12, weight: 700, color: C.ink });
+    D.text(ctx, w < 420 ? "A · vistas" : "A: veces vista (2, 3)", xA + 1.5 * s, 16, { align: "center", size: 12, weight: 700, color: C.cobaltoInk });
+    D.text(ctx, w < 420 ? "B · género" : "B: género (3, 2)", xB + s, 16, { align: "center", size: 12, weight: 700, color: C.terracotaInk });
+    D.text(ctx, w < 420 ? "resultado" : "A @ B (2, 2)", xC + s, 16, { align: "center", size: 12, weight: 700, color: C.olivaInk });
+    D.text(ctx, w < 420 ? "fila = usuario" : "fila = usuario, columna = película", xA + 1.5 * s, 31, { align: "center", size: 11, color: C.muted });
+    D.text(ctx, w < 420 ? "1 = es de ese género" : "1 = la película es de ese género", xB + s + (w < 420 ? 10 : 0), 31, { align: "center", size: 11, color: C.muted });
     D.text(ctx, "@", xB - gap / 2, yB + 1.5 * s + 6, { align: "center", size: 16, weight: 700, color: C.ink2 });
     D.text(ctx, "=", xC - gap / 2, yB + 1.5 * s + 6, { align: "center", size: 16, weight: 700, color: C.ink2 });
     for (i = 0; i < 2; i++) for (j = 0; j < 3; j++) {
@@ -56,10 +58,11 @@ Lab.register("curso3/c3m1-matmul", function (root, api) {
     D.text(ctx, line, w / 2, h - 12, { align: "center", size: w < 420 ? 13 : 15, mono: true, weight: 700, color: C.oliva });
   }
   function update() {
-    var i = S.i, j = S.j, k, t = [];
-    for (k = 0; k < 3; k++) t.push(PEL[k] + ": " + A[i][k] + " × " + B[k][j]);
-    out.set("<b>" + FIL[i] + "</b> en <b>" + COL[j] + "</b> = fila " + i + " de A por columna " + j + " de B.<br>" + t.join(" · ") +
-      (S.k >= 3 ? "<br>Suma: <b>" + cell(i, j) + "</b>. Solo cuentan las películas de ese género (las que tienen un 1 en B)." : "<br>Sumando pareja a pareja…"));
+    var i = S.i, j = S.j, k, t = [], fuera = [];
+    for (k = 0; k < 3; k++) { t.push(PEL[k] + " " + A[i][k] + " × " + B[k][j]); if (!B[k][j]) fuera.push(PEL[k]); }
+    out.set("Celda <b>" + FIL[i] + " · " + COL[j] + "</b>: se toma la fila de " + FIL[i] + " en A (azul) y la columna de " + COL[j] + " en B (naranja), se multiplican <b>por parejas</b> y se suma:<br>" +
+      t.join(" + ") + (S.k >= 3 ? " = <b>" + cell(i, j) + "</b>.<br>" + FIL[i] + " ha visto <b>" + cell(i, j) + "</b> veces películas de " + COL[j] + "." +
+      (fuera.length ? " " + fuera.join(" y ") + " multiplica por 0 porque no es de " + COL[j] + ": no cuenta." : "") : " …"));
     view.redraw();
   }
   view.draw(draw);

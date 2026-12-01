@@ -9,18 +9,20 @@ Lab.register("curso4/c4m1-numpy", function (root, api) {
     cast: { title: "t = torch.from_numpy(arr.astype(np.float32))", share: false, dt: "float32" }
   };
   var st = { mode: "from", mem1: [1, 2, 3, 4], mem2: null, log: "" };
-  var view = api.view(root, { aspect: 1.9, minH: 250, maxH: 340, label: "Dos objetos apuntando a un bloque de memoria compartido o a dos bloques separados" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "Cómo se crea el tensor", value: "from", options: [["from", "torch.from_numpy(arr)"], ["tens", "torch.tensor(arr)"], ["num", "t.numpy()  (de tensor a array)"], ["cast", "from_numpy(arr.astype(float32))"]], onChange: function (v) { st.mode = v; reset(); } });
+  var ui = api.controls(root);
+  ui.select({ label: "1 · Cómo se crea el tensor", value: "from", options: [["from", "torch.from_numpy(arr)"], ["tens", "torch.tensor(arr)"], ["num", "t.numpy()  (de tensor a array)"], ["cast", "from_numpy(arr.astype(float32))"]], onChange: function (v) { st.mode = v; reset(); } });
   ui.button("arr[1] = 99", function () { poke("arr", 1, 99); }, "primary");
   ui.button("t[2] = -5", function () { poke("t", 2, -5); }, "warm");
   ui.button("arr[3] += 10", function () { poke("arr", 3, null); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.9, minH: 250, maxH: 340, label: "Dos objetos apuntando a un bloque de memoria compartido o a dos bloques separados" });
   function reset() { st.mem1 = [1, 2, 3, 4]; st.mem2 = MODES[st.mode].share ? null : [1, 2, 3, 4]; st.log = ""; update(); }
   /* arr siempre ve mem1; t ve mem1 si comparten, mem2 si no */
   function memOf(who) { return who === "arr" ? st.mem1 : (st.mem2 || st.mem1); }
   function poke(who, idx, v) {
     var m = memOf(who); m[idx] = v === null ? m[idx] + 10 : v;
-    st.log = "Cambiaste " + (who === "arr" ? "arr" : "t") + "[" + idx + "] → " + (MODES[st.mode].share ? "el otro lado <b>también cambió</b>: es la misma memoria." : "el otro lado <b>no cambió</b>: son dos bloques separados (una copia).");
+    var otro = who === "arr" ? "t" : "arr";
+    st.log = "Has cambiado <code>" + who + "[" + idx + "]</code>: " + (MODES[st.mode].share ? "<span class='bad'>⚠ <code>" + otro + "</code> <b>también ha cambiado</b>, porque es la misma memoria.</span>" : "<span class='good'>✓ <code>" + otro + "</code> <b>no ha cambiado</b>: tiene su propia copia.</span>");
     update();
   }
   function draw(ctx, w, h, C) {
@@ -45,7 +47,7 @@ Lab.register("curso4/c4m1-numpy", function (root, api) {
     tag(lx, 34, "arr", "np." + aDt, C.cobaltoWash);
     tag(lx, 34 + 96, "t", "torch." + tDt, C.terracotaWash);
     if (shared) {
-      mem(mx, 80, st.mem1, C.olivaWash, "notas de 4 películas (un solo bloque)");
+      mem(mx, 80, st.mem1, C.olivaWash, "un solo bloque de memoria");
       D.arrow(ctx, lx + bx + 54, 56, mx - 4, 90, C.cobaltoInk, 1.8);
       D.arrow(ctx, lx + bx + 54, 152, mx - 4, 108, C.terracotaInk, 1.8);
       D.text(ctx, "misma lista → lo que cambies en uno lo ve el otro", w / 2, h - 10, { align: "center", size: 11, color: C.olivaInk, weight: 600 });
@@ -61,9 +63,12 @@ Lab.register("curso4/c4m1-numpy", function (root, api) {
   function update() {
     var M = MODES[st.mode], a = st.mem1, t = memOf("t");
     var aDt = st.mode === "num" ? "float32" : "float64";
-    out.set("<b>" + M.title + "</b><br>arr = [" + a.map(function (v) { return v.toFixed(1); }).join(", ") + "] (" + aDt + ") · t = [" + t.map(function (v) { return v.toFixed(1); }).join(", ") + "] (" + M.dt + ")" +
-      "<br>¿Misma memoria? <b>" + (M.share ? "sí" : "no") + "</b>" + (M.dt === "float64" ? " · ojo: NumPy usa float64 por defecto, y el tensor hereda float64 (los modelos esperan float32)." : "") +
-      (st.log ? "<br>" + st.log : "<br>Pulsa un botón para modificar un lado."));
+    function arr(v) { return "[" + v.map(function (x) { return x.toFixed(1); }).join(", ") + "]"; }
+    out.set("<code>" + M.title + "</code>: " + (M.share ? "<b>arr</b> y <b>t</b> apuntan al <b>mismo bloque</b> de memoria; no se copia nada." : "se hace una <b>copia</b>: arr y t tienen cada uno su bloque.") +
+      "<br>Ahora: <code>arr = " + arr(a) + "</code> y <code>t = " + arr(t) + "</code>." +
+      "<br>" + (st.log || "Pulsa un botón para cambiar un número de un lado y mira el otro.") +
+      "<br>" + (M.dt === "float64" ? "<span class='bad'>⚠ Tipo de t: <b>torch.float64</b>. NumPy usa float64 por defecto y el tensor lo hereda, pero los modelos esperan float32.</span>"
+                                   : "<span class='good'>✓ Tipo de t: <b>torch.float32</b>, el que esperan los modelos.</span>"));
     view.redraw();
   }
   reset();

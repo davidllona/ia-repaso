@@ -1,7 +1,7 @@
 /* Experimento: AdaBoost con stumps. Los puntos mal clasificados ganan peso y el siguiente stump se fija en ellos. */
 Lab.register("curso1/c1m3-adaboost", function (root, api) {
   var D = api.d, M = api.math;
-  var T = 3, MAXT = 12, pts = [], rounds = [], seed = 3, w0;
+  var T = 0, MAXT = 12, pts = [], rounds = [], seed = 3, w0;
   var NAMES = ["acción", "humor"];
 
   function gen() {
@@ -42,13 +42,14 @@ Lab.register("curso1/c1m3-adaboost", function (root, api) {
   function score(p, k) { var s = 0; for (var i = 0; i < k; i++) s += rounds[i].a * hs(rounds[i].st, p); return s; }
   function accEns(k) { var ok = 0; pts.forEach(function (p) { if ((score(p, k) > 0 ? 1 : -1) === p[2]) ok++; }); return ok / pts.length; }
 
+  var ui = api.controls(root), sT;
+  ui.button("Siguiente ronda", function () { T = Math.min(MAXT, T + 1); sT.set(T, true); update(); }, "primary");
+  sT = ui.slider({ label: "Rondas hechas (stumps entrenados)", min: 0, max: MAXT, step: 1, value: T, onInput: function (v) { T = v; update(); } });
+  ui.button("Generar otras películas", function () { seed += 4; gen(); update(); });
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.45, minH: 290, label: "Películas según su nivel de acción y de humor: las que le gustan a Ana y las que no; el tamaño del punto es su peso y el fondo es la decisión del conjunto de stumps" });
   var plot = api.plot(view, { xr: [0, 10], yr: [0, 10], xticks: 5, yticks: 5, grid: false, xlabel: "nivel de acción →", ylabel: "nivel de humor →", pad: { l: 26, r: 10, t: 10, b: 36 }, xfmt: function () { return ""; }, yfmt: function () { return ""; } });
-  var ui = api.controls(root), out = api.readout(root), tb = api.table(root, ["Nº", "Stump", "ε", "α"]), sT;
-  sT = ui.slider({ label: "Rondas de AdaBoost (n_estimators)", min: 0, max: MAXT, step: 1, value: T, onInput: function (v) { T = v; update(); } });
-  ui.button("Siguiente ronda", function () { T = Math.min(MAXT, T + 1); sT.set(T, true); update(); }, "primary");
-  ui.button("Generar otros datos", function () { seed += 4; gen(); update(); });
-  api.legend(root, [[api.colors().cobalto, "no le gusta a Ana (−1)"], [api.colors().terracota, "le gusta a Ana (+1)"], [api.colors().ink, "tamaño = peso; línea = último stump; aro = fallada por ese stump"]]);
+  var tb = api.table(root, ["Ronda", "Pregunta del stump", "Error ε", "Voto α"]);
 
   function draw(ctx, w, h, C) {
     plot.axes(ctx);
@@ -68,18 +69,20 @@ Lab.register("curso1/c1m3-adaboost", function (root, api) {
     ctx.restore();
     D.rect(ctx, b.x, b.y, b.w, b.h, null, C.ink, 1.5);
   }
-  function fmt(x) { return x.toFixed(3); }
+  function fmt(x) { return x.toFixed(3).replace(".", ","); }
   function update() {
     view.redraw();
-    var rows = []; for (var t = 0; t < T; t++) { var r = rounds[t], st = r.st; rows.push([t + 1, NAMES[st.f] + " ≤ " + st.t.toFixed(2) + " ⇒ " + (st.s > 0 ? "+1" : "−1"), fmt(r.e), fmt(r.a)]); }
+    var rows = []; for (var t = 0; t < T; t++) { var r = rounds[t], st = r.st; rows.push([t + 1, "¿" + NAMES[st.f] + " ≤ " + st.t.toFixed(1).replace(".", ",") + "? → sí: " + (st.s > 0 ? "le gusta" : "no le gusta"), fmt(r.e), fmt(r.a)]); }
     tb.set(rows);
     var n = pts.length, txt;
-    if (T === 0) txt = "Ronda 0: ningún stump todavía. Las " + n + " películas pesan lo mismo: 1/" + n + " = <b>" + (1 / n).toFixed(3) + "</b>.";
+    if (T === 0) txt = "Aún no hay ningún stump. Las " + n + " películas pesan lo mismo (1/" + n + " cada una), por eso todos los puntos son iguales. Pulsa <b>Siguiente ronda</b>.";
     else {
-      var r2 = rounds[T - 1], wt = r2.w, mx = Math.max.apply(null, wt), mn = Math.min.apply(null, wt);
-      txt = "Ronda <b>" + T + "</b>: el stump falla con peso ε = <b>" + fmt(r2.e) + "</b> → α = ½·ln((1 − ε)/ε) = <b>" + fmt(r2.a) + "</b>. Tras reponderar, las películas que falló suman <b>" + r2.wrongAfter.toFixed(3) + "</b> del peso total (siempre 0.5).<br>" +
-        "Pesos ahora: el mayor es <b>" + (mx * n).toFixed(1) + "</b> veces el peso inicial (la película más difícil) y el menor <b>" + (mn * n).toFixed(2) + "</b>.<br>" +
-        "Acierto del conjunto de " + T + " stumps sobre estas películas: <b>" + (accEns(T) * 100).toFixed(1) + " %</b>";
+      var r2 = rounds[T - 1], wt = r2.w, mx = Math.max.apply(null, wt), fallos = 0;
+      pts.forEach(function (p) { if (hs(r2.st, p) !== p[2]) fallos++; });
+      txt = "Ronda <b>" + T + "</b>: el stump pregunta <b>¿" + NAMES[r2.st.f] + " ≤ " + r2.st.t.toFixed(1).replace(".", ",") + "?</b> (la línea discontinua) y falla <b>" + fallos + "</b> películas (las del aro). " +
+        "Su error es el peso de esas películas: ε = <b>" + fmt(r2.e) + "</b>, así que su voto vale α = <b>" + fmt(r2.a) + "</b>" + " (cuanto menos falla un stump, más vale su voto)." + "<br>" +
+        "Las falladas <b>engordan</b> para la siguiente ronda: la película más difícil ya pesa <b>" + (mx * n).toFixed(1).replace(".", ",") + " veces</b> lo que pesaba al principio.<br>" +
+        (T === 1 ? "Con este único stump, el conjunto" : "Sumando los votos de los " + T + " stumps, el conjunto") + " acierta el <b>" + (accEns(T) * 100).toFixed(1).replace(".", ",") + " %</b> de estas películas.";
     }
     out.set(txt);
   }

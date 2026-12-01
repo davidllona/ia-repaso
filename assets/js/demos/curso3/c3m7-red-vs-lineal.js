@@ -42,15 +42,16 @@ Lab.register("curso3/c3m7-red-vs-lineal", function (root, api) {
     st = { xs: xs, ys: ys, lin: lin, net: net, r2l: r2(pl, yt), r2n: r2(pn, yt), ceil: vf / (vf + S.noise * S.noise) };
   }
 
-  var view = api.view(root, { aspect: 1.7, minH: 250, maxH: 360, label: "Duración y nota de las películas de entrenamiento, recta ajustada, red neuronal y función verdadera" });
-  var plot = api.plot(view, { xr: [-1, 1], yr: [-3, 3], xticks: 4, yticks: 6, grid: true, pad: { l: 40, r: 12, t: 12, b: 34 }, xlabel: "duración de la película (estandarizada)" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Cuánto se curva la relación duración → nota", min: 0, max: 1, step: 0.05, value: S.a, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.a = v; update(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Cuánto se curva la relación duración → nota (0 = recta)", min: 0, max: 1, step: 0.05, value: S.a, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.a = v; update(); } });
+  ui.slider({ label: "2 · Películas con las que entrena", min: 8, max: 300, step: 4, value: S.n, onInput: function (v) { S.n = v; update(); } });
   ui.slider({ label: "Ruido: gustos impredecibles (σ)", min: 0.05, max: 1.5, step: 0.05, value: S.noise, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.noise = v; update(); } });
-  ui.slider({ label: "Películas con las que entrena", min: 8, max: 300, step: 4, value: S.n, onInput: function (v) { S.n = v; update(); } });
   ui.slider({ label: "Neuronas de la capa oculta", min: 2, max: 24, step: 1, value: S.H, onInput: function (v) { S.H = v; update(); } });
   ui.button("Otra muestra de datos", function () { S.seed = S.seed % 9 + 1; update(); });
-  api.legend(root, [[api.colors().muted, "películas de entrenamiento"], [api.colors().ink2, "función verdadera"], [api.colors().cobalto, "recta (regresión lineal)"], [api.colors().terracota, "red neuronal"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.7, minH: 260, maxH: 360, label: "Duración y nota de las películas de entrenamiento, recta ajustada, red neuronal y función verdadera" });
+  var plot = api.plot(view, { xr: [-1, 1], yr: [-3, 3], xticks: 4, yticks: 6, grid: true, pad: { l: 46, r: 12, t: 12, b: 36 }, xlabel: "duración (estandarizada)", ylabel: "nota",
+    xfmt: function (v) { return String(+v.toFixed(1)).replace(".", ","); } });
 
   view.draw(function (ctx, w, h, C) {
     plot.axes(ctx);
@@ -68,12 +69,12 @@ Lab.register("curso3/c3m7-red-vs-lineal", function (root, api) {
 
   function update() {
     compute();
-    var d = st.r2n - st.r2l, verdict;
-    if (d > 0.02) verdict = "<span class='good'>La red gana</span> (+" + d.toFixed(3).replace(".", ",") + " de R²): la relación no es una recta y hay datos para aprenderla.";
-    else if (d < -0.02) verdict = "<span class='bad'>La red pierde</span> (" + d.toFixed(3).replace(".", ",") + "): con una relación casi recta o muy pocos datos, la flexibilidad extra solo aprende ruido.";
-    else verdict = "<b>Empate técnico</b> (" + (d >= 0 ? "+" : "") + d.toFixed(3).replace(".", ",") + "): elige la recta; es más simple, más rápida y se explica sola.";
-    out.set("<b>R² en test</b> — recta: <b>" + st.r2l.toFixed(3).replace(".", ",") + "</b> · red: <b>" + st.r2n.toFixed(3).replace(".", ",") + "</b> · techo por el ruido: " + st.ceil.toFixed(3).replace(".", ",") +
-      "<br>" + verdict);
+    var d = st.r2n - st.r2l, verdict, f3 = function (v) { return v.toFixed(3).replace(".", ",").replace("-", "−"); };
+    if (d > 0.02) verdict = "<span class='good'>✓ <b>La red gana</b> por " + f3(d) + ": la relación no es una recta y la red puede doblarse para seguirla; la recta no.</span>";
+    else if (d < -0.02) verdict = "<span class='bad'>⚠ <b>La red pierde</b> por " + f3(-d) + ": con tan pocas películas, su flexibilidad extra se dedica a copiar el ruido.</span>";
+    else verdict = "<b>Empate</b> (diferencia de " + f3(Math.abs(d)) + "). Quédate con la recta: es más simple, más rápida y se explica sola.";
+    out.set("Nota de cada modelo en películas nuevas (R²: 1 = perfecto, 0 = como predecir siempre la media): recta <b>" + f3(st.r2l) + "</b>, red <b>" + f3(st.r2n) + "</b>." +
+      " Con este ruido, ni un modelo perfecto pasaría de <b>" + f3(st.ceil) + "</b>.<br>" + verdict);
     view.redraw();
   }
   update();

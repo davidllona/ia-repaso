@@ -90,9 +90,19 @@
 <p>Cuentas: 16·(25 + 1), 32·(16·25 + 1) y 512·10 + 10. Con pósters en color de 100×100 y una capa oculta de 100, la primera Linear se lleva 1.692.900 de 1.698.291 parámetros: <strong>el 99,7 %</strong>.</p>
 </section>
 
-<figure class="demo" data-demo="curso5/c5m3-constructor-cnn" data-titulo="constructor de CNN: forma, parámetros y multiplicaciones capa a capa">
-  <div class="haz">Pulsa «CNN del laboratorio» y luego «Red de papel: póster 100×100×3». Busca la capa que concentra los parámetros.</div>
-  <div class="observa">Los parámetros se amontonan en la primera <code>Linear</code>; las multiplicaciones, en las convoluciones.</div>
+<figure class="demo" data-demo="curso5/c5m3-constructor-cnn" data-titulo="Monta una CNN: ¿dónde están sus parámetros y dónde su cálculo?">
+  <div class="para">Construyes una red capa a capa y la herramienta calcula, como haría <code>torchsummary</code>, la forma que sale de cada capa, sus parámetros y sus multiplicaciones. La pregunta: ¿qué capas <strong>pesan</strong> (muchos parámetros) y qué capas <strong>trabajan</strong> (muchas multiplicaciones)? No suelen ser las mismas.</div>
+  <div class="haz"><ol>
+    <li>Mira la red que viene cargada (<strong>CNN del laboratorio</strong>). <em class="mira">La respuesta dice 18.378 parámetros; en la tabla, la forma va menguando capa a capa hasta (N, 10).</em></li>
+    <li>Pulsa <strong>Red de papel: póster 100×100×3</strong>. <em class="mira">La barra azul de <code>Linear(16928, 100)</code> ocupa todo: tiene el 99,7 % de los 1,7 millones de parámetros. Las barras naranjas más largas son las de las convoluciones.</em></li>
+    <li>Pulsa <strong>Vaciar</strong>, elige <strong>nn.Linear</strong> en «2 · Capa a añadir» y pulsa <strong>Añadir capa</strong>. <em class="mira">La fila sale en rojo con ERROR: falta un <code>nn.Flatten</code> antes, porque Linear espera un vector.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span class="sw azul"></span>Parámetros de cada capa (la barra más larga = la capa con más)</li>
+    <li><span class="sw naranja"></span>Multiplicaciones de cada capa por imagen</li>
+    <li>La tabla repite cada capa con la forma que sale de ella (canales × alto × ancho, o un vector tras aplanar).</li>
+  </ul></div>
+  <div class="observa">Cada fila recalcula la forma con la fórmula del tamaño de salida, y la <code>Linear</code> final toma su entrada del aplanado. Las convoluciones tienen pocos pesos pero los usan en cada posición: concentran las <strong>multiplicaciones</strong>. La primera <code>Linear</code> tras aplanar un mapa grande conecta miles de números con cada neurona: concentra los <strong>parámetros</strong>. Por eso conviene reducir bien el mapa (pooling) antes de aplanar.</div>
 </figure>
 
 <section>
@@ -255,8 +265,8 @@
 <p>En Keras, <code>model.summary()</code> te daba esta tabla. En PyTorch hay paquetes (<code>torchinfo</code>, <code>torchsummary</code>) pero puedes construirla en diez líneas con <strong><em>hooks</em></strong>: un <em>hook</em> es una función que PyTorch llama automáticamente cada vez que un módulo termina su <code>forward</code>. Con <code>modulo.register_forward_hook(f)</code>, la función <code>f(modulo, entrada, salida)</code> recibe la forma de lo que sale de esa capa. El <a href="laboratorio.html#paso-10">paso 10 del laboratorio</a> registra un hook en cada módulo «hoja» (el que no contiene otros módulos), pasa un tensor de ceros <code>torch.zeros(1, *forma_entrada)</code> y escribe una fila por capa; su salida cuadra con la tabla de arriba (18.378 parámetros) y también da 1.898 para la CNN pequeña de dígitos 8×8 y 1.698.291 para la de los pósters. Como el modelo del laboratorio usa <code>torch.relu</code> y <code>view</code>, el resumen no muestra ni ReLU ni aplanado; las otras dos redes, escritas con <code>nn.Sequential</code>, sí.</p>
 
 <div class="callout recuerda">
-  <span class="lbl">Experimento de arriba: «constructor de CNN: forma, parámetros y multiplicaciones capa a capa», con todo detalle</span>
-  <p><strong>Haz esto.</strong> Pulsa «CNN del laboratorio» y comprueba que salen 18.378 parámetros. Después «Red de papel 100×100×3» y busca la capa que concentra los parámetros. Prueba a vaciar la red, elegir la entrada 1×28×28 y añadir tú: Conv2d (16, kernel 3, padding 1), MaxPool2d, otra Conv2d, MaxPool2d, y el aplanado con su Linear. Luego añade una Conv2d con kernel 7 sobre un mapa pequeño, o una Conv2d <em>después</em> de aplanar, para ver los errores.</p>
+  <span class="lbl">Experimento de arriba: «Monta una CNN: ¿dónde están sus parámetros y dónde su cálculo?», con todo detalle</span>
+  <p><strong>Haz esto.</strong> Pulsa «CNN del laboratorio» y comprueba que salen 18.378 parámetros. Después «Red de papel: póster 100×100×3» y busca la capa que concentra los parámetros. Prueba a vaciar la red, elegir la entrada 1×28×28 y añadir tú: Conv2d (16, kernel 3, padding 1), MaxPool2d, otra Conv2d, MaxPool2d, y el aplanado con su Linear. Luego añade una Conv2d con kernel 7 sobre un mapa pequeño, o una Conv2d <em>después</em> de aplanar, para ver los errores.</p>
   <p><strong>Fíjate en.</strong> Cada fila recalcula la forma con la fórmula del tamaño, y la última capa lineal toma sola su <code>in_features</code> del aplanado. El gráfico de barras muestra dónde están los parámetros (casi siempre en la primera <code>Linear</code>) y, aparte, dónde están las multiplicaciones (casi siempre en las convoluciones). El código de PyTorch que escribe es el que tendrías que teclear; si falla una capa (el kernel no cabe, o aplicas <code>Conv2d</code> a un vector), la herramienta lo dice con las mismas palabras que PyTorch.</p>
 </div>
 

@@ -8,10 +8,10 @@ Lab.register("curso3/c3m6-bucle", function (root, api) {
   var rnd = api.rng(7);
   var S = { pos: START.slice(), t: 0, G: 0, Gd: 0, path: [START.slice()], done: false, last: null, hist: [], slip: false, ep: 1 };
 
-  var view = api.view(root, { aspect: 1.5, minH: 230, maxH: 360, label: "Pantalla de inicio de StreamFlix en cuadrícula de 4 por 3: el cursor parte de abajo a la izquierda, tu película da +10 y el botón Salir −10" });
   var ui = api.controls(root);
   var out = api.readout(root);
-  var tbl = api.table(root, ["t", "s", "a", "r", "s′"]);
+  var view = api.view(root, { aspect: 1.5, minH: 230, maxH: 360, label: "Pantalla de inicio de StreamFlix en cuadrícula de 4 por 3: el cursor parte de abajo a la izquierda, tu película da +10 y el botón Salir −10" });
+  var tbl = api.table(root, ["Paso", "Estado s", "Acción a", "Recompensa r", "Estado nuevo s′"]);
 
   function isWall(r, c) { return r === WALL[0] && c === WALL[1]; }
   function move(pos, a) {
@@ -38,7 +38,7 @@ Lab.register("curso3/c3m6-bucle", function (root, api) {
   }
   ["↑ arriba", "→ derecha", "↓ abajo", "← izquierda"].forEach(function (t, i) { ui.button(t, function () { act(i); }, "primary"); });
   ui.button("Nuevo episodio", reset, "warm");
-  ui.toggle({ label: "Mando con fallos (20 % de pulsar otra dirección)", value: false, onChange: function (v) { S.slip = v; reset(); } });
+  ui.toggle({ label: "Mando con fallos (20 % de las veces va a otro lado)", value: false, onChange: function (v) { S.slip = v; reset(); } });
 
   function geom(w, h) {
     var m = 8, cw = (w - 2 * m) / COLS, ch = (h - 2 * m - 16) / ROWS;
@@ -62,17 +62,18 @@ Lab.register("curso3/c3m6-bucle", function (root, api) {
     pts.forEach(function (p, i) { if (i < pts.length - 1) D.circle(ctx, p[0], p[1], 3, C.cobalto); });
     var ap = pts[pts.length - 1], rad = Math.min(g.cw, g.ch) * 0.2;
     D.circle(ctx, ap[0], ap[1], rad, C.terracota, C.ink, 2);
-    D.text(ctx, "naranja = cursor · cada pulsación −1 · casilla (fila,col)", w / 2, h - 5, { align: "center", size: 11, color: C.muted });
+    D.text(ctx, "cada pulsación: −1 · los números son (fila, columna)", w / 2, h - 5, { align: "center", size: 11, color: C.muted });
   }
   function update() {
     var s = "";
-    if (S.t === 0) s = "Episodio <b>" + S.ep + "</b>: el agente (el cursor) está en el estado <b>(2,0)</b>. Elige una acción con los botones.";
+    if (S.t === 0) s = "Episodio <b>" + S.ep + "</b>. Tú eres el agente: el cursor (círculo naranja) está en la casilla <b>(2,0)</b>. Pulsa una flecha.";
     else {
       var L = S.last;
-      s = "Episodio <b>" + S.ep + "</b> · paso <b>" + S.t + "</b>: en (" + L.from + ") hizo <b>" + NAME[L.a] + "</b>" + (L.real !== L.a ? " (el botón falló y fue " + NAME[L.real] + ")" : "") + " → recibió <b>r = " + L.r + "</b> y pasó a (" + L.to + ").";
+      s = "Paso <b>" + S.t + "</b>: estabas en <b>(" + L.from + ")</b>, pulsaste <b>" + NAME[L.a] + "</b>" + (L.real !== L.a ? " <span class='bad'>pero el mando falló y fue " + NAME[L.real] + "</span>" : "") +
+        ", el entorno te dio <b>" + (L.r > 0 ? "+" : "−") + Math.abs(L.r) + "</b>" + (L.r === -1 ? " (cada pulsación cuesta 1)" : "") + " y ahora estás en <b>(" + L.to + ")</b>.";
     }
-    s += "<br>Retorno sin descontar G = <b>" + S.G + "</b> · retorno descontado (γ = 0,9) = <b>" + S.Gd.toFixed(2).replace(".", ",") + "</b>";
-    if (S.done) s += "<br><span class='" + (S.G > 0 ? "good" : "bad") + "'>Episodio terminado: " + (S.pos[0] === GOAL[0] && S.pos[1] === GOAL[1] ? "llegaste a tu película." : "pulsaste «Salir».") + "</span> Pulsa «Nuevo episodio».";
+    s += "<br>Suma de recompensas del episodio (el retorno): <b>" + (S.G > 0 ? "+" : (S.G < 0 ? "−" : "")) + Math.abs(S.G) + "</b>.";
+    if (S.done) s += "<br><span class='" + (S.G > 0 ? "good" : "bad") + "'>" + (S.G > 0 ? "✓ " : "⚠ ") + "Episodio terminado: " + (S.pos[0] === GOAL[0] && S.pos[1] === GOAL[1] ? "llegaste a tu película." : "has caído en «Salir».") + "</span> Pulsa «Nuevo episodio».";
     out.set(s);
     tbl.set(S.hist.slice(-6));
     view.redraw();

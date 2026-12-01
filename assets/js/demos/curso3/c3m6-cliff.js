@@ -56,12 +56,13 @@ Lab.register("curso3/c3m6-cliff", function (root, api) {
     });
     update();
   }
-  var v1 = api.view(root, { aspect: 3.1, minH: 112, maxH: 190, label: "Mundo del acantilado de 4 por 12 (los botones de cancelar suscripción, −100, son la fila de abajo) con los caminos greedy de Q-learning y de SARSA" });
-  var v2 = api.view(root, { aspect: 1.9, minH: 200, maxH: 320, label: "Recompensa por episodio durante el entrenamiento para SARSA y Q-learning" });
-  var p = api.plot(v2, { xr: [0, EPIS], yr: [-140, 20], xticks: 5, yticks: 4, xlabel: "episodio", ylabel: "recompensa del episodio", pad: { l: 54, r: 16, t: 10, b: 36 } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Exploración ε durante el entrenamiento", min: 0, max: 0.3, step: 0.01, value: S.eps, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.eps = v; run(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Exploración ε (despistes al entrenar)", min: 0, max: 0.3, step: 0.01, value: S.eps, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.eps = v; run(); } });
   ui.button("Otro entrenamiento (otras semillas)", function () { S.seed0++; run(); }, "primary");
+  var out = api.readout(root);
+  var v1 = api.view(root, { aspect: 3.1, minH: 120, maxH: 190, label: "Mundo del acantilado de 4 por 12 (los botones de cancelar suscripción, −100, son la fila de abajo) con los caminos aprendidos por Q-learning y por SARSA" });
+  var v2 = api.view(root, { aspect: 1.9, minH: 210, maxH: 320, label: "Recompensa por episodio durante el entrenamiento para SARSA y Q-learning" });
+  var p = api.plot(v2, { xr: [0, EPIS], yr: [-140, 20], xticks: 5, yticks: 4, xlabel: "episodio de entrenamiento", ylabel: "suma del episodio", pad: { l: 54, r: 16, t: 10, b: 36 } });
 
   function smooth(a, w) { return a.map(function (_, i) { var s = 0, n = 0; for (var j = Math.max(0, i - w + 1); j <= i; j++) { s += a[j]; n++; } return s / n; }); }
   function drawGrid(ctx, w, h, C) {
@@ -79,7 +80,7 @@ Lab.register("curso3/c3m6-cliff", function (root, api) {
     function pathPts(p, off) { return p.map(function (s) { return [m + (s % Cn) * cw + cw / 2 + off, m + Math.floor(s / Cn) * ch + ch / 2 + off]; }); }
     D.path(ctx, pathPts(S.res.sarsa.gp.path, -2), C.cobalto, 3.2);
     D.path(ctx, pathPts(S.res.qlearning.gp.path, 2), C.terracota, 3.2);
-    D.text(ctx, "camino greedy:  ■ Q-learning (naranja)   ■ SARSA (azul)", w / 2, h - 2, { align: "center", size: 11, color: C.ink2 });
+    D.text(ctx, w < 420 ? "camino aprendido: naranja = Q-learning · azul = SARSA" : "camino aprendido, sin explorar: naranja = Q-learning · azul = SARSA", w / 2, h - 2, { align: "center", size: 11, color: C.ink2 });
   }
   function drawCurve(ctx, w, h, C) {
     p.axes(ctx);
@@ -94,11 +95,13 @@ Lab.register("curso3/c3m6-cliff", function (root, api) {
   function f(v, k) { return (v < 0 ? "−" : "") + Math.abs(v).toFixed(k === undefined ? 1 : k).replace(".", ","); }
   function update() {
     if (!S.res) return;
-    function row(name, key) {
-      var r = S.res[key], last = M.mean(r.avg.slice(EPIS - 100)), gp = r.gp;
-      return "<b>" + name + "</b>: recompensa media de los últimos 100 episodios (entrenando, con ε = " + S.eps.toFixed(2).replace(".", ",") + ") = <b>" + f(last) + "</b> · camino greedy " + (gp.ok ? "de <b>" + (gp.path.length - 1) + "</b> pasos (recompensa " + f(-(gp.path.length - 1), 0) + ")" : "<span class='bad'>no llega a la meta</span>");
-    }
-    out.set(row("Q-learning", "qlearning") + "<br>" + row("SARSA", "sarsa") + "<br><i>Media de " + SEEDS + " semillas para la curva; el camino dibujado es el de la primera semilla.</i>");
+    var q = S.res.qlearning, sa = S.res.sarsa, mq = M.mean(q.avg.slice(EPIS - 100)), ms = M.mean(sa.avg.slice(EPIS - 100)), e = S.eps.toFixed(2).replace(".", ",");
+    function camino(gp) { return gp.ok ? "<b>" + (gp.path.length - 1) + " pasos</b>" : "<span class='bad'>no llega a la meta</span>"; }
+    var txt = "Mientras entrenan con ε = " + e + " (media de los últimos 100 episodios): Q-learning suma <b>" + f(mq) + "</b> y SARSA <b>" + f(ms) + "</b>. " +
+      (Math.abs(mq - ms) < 1 ? "Prácticamente lo mismo: sin despistes, el borde no es peligroso." : (ms > mq ? "<span class='good'>✓ SARSA cae mucho menos por el acantilado.</span>" : "Esta vez gana Q-learning.")) +
+      "<br>El camino que han aprendido (sin explorar): Q-learning, " + camino(q.gp) + (q.gp.ok && q.gp.path.length - 1 === 13 ? " pegado al borde" : "") + "; SARSA, " + camino(sa.gp) + (sa.gp.ok && sa.gp.path.length - 1 > 13 ? ", dando un rodeo" : "") + "." +
+      "<br><span style='font-size:.85em'>Curvas: media de " + SEEDS + " entrenamientos. Caminos: los del primero.</span>";
+    out.set(txt);
     v1.redraw(); v2.redraw();
   }
   v1.draw(drawGrid); v2.draw(drawCurve); run();

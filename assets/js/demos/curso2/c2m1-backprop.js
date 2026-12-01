@@ -45,19 +45,19 @@ Lab.register("curso2/c2m1-backprop", function (root, api) {
   function resetAll() { S.P = Object.assign({}, P0); S.phase = 0; S.iter = 0; S.before = null; S.hist = [fwd(S.P).L]; }
   S.hist = [fwd(S.P).L];
 
+  var uiPasos = api.controls(root), out = api.readout(root);
   var view = api.view(root, { aspect: 2.0, minH: 290, maxH: 400, label: "Red 2-2-1 que predice si un usuario terminará una película, con los gradientes que viajan hacia atrás" });
   var view2 = api.view(root, { aspect: 4.2, minH: 120, maxH: 170, label: "Pérdida en cada iteración" });
   var plot2 = api.plot(view2, { xr: [0, 20], yr: [0, 1], xticks: 5, yticks: 2, xlabel: "iteraciones (actualizaciones de pesos)", ylabel: "pérdida", pad: { l: 46, r: 12, t: 10, b: 34 }, xfmt: function (v) { return Math.round(v); } });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
+  var ui = api.controls(root);
   function reset2() { S.phase = 0; S.before = null; S.iter = 0; S.hist = [fwd(S.P).L]; }
-  ui.slider({ label: "Learning rate η", min: 0.05, max: 3, step: 0.05, value: S.eta, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.eta = v; update(); } });
+  ui.slider({ label: "Tamaño del paso η (learning rate)", min: 0.05, max: 3, step: 0.05, value: S.eta, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.eta = v; update(); } });
   ui.slider({ label: "x₁ · encaje del género", min: -2, max: 2, step: 0.1, value: S.x1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x1 = v; reset2(); update(); } });
   ui.slider({ label: "x₂ · duración de la peli", min: -2, max: 2, step: 0.1, value: S.x2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x2 = v; reset2(); update(); } });
   ui.select({ label: "Activación de la capa oculta", value: "sigmoid", options: [["sigmoid", "Sigmoide"], ["tanh", "tanh"], ["relu", "ReLU"]], onChange: function (v) { S.act = v; reset2(); update(); } });
-  ui.button("◀ Paso anterior", function () { goBack(); }, null);
-  ui.button("Paso siguiente ▶", function () { goNext(); }, "primary");
-  ui.button("Ejecutar 20 iteraciones", function () {
+  uiPasos.button("◀ Paso anterior", function () { goBack(); }, null);
+  uiPasos.button("Paso siguiente ▶", function () { goNext(); }, "primary");
+  uiPasos.button("Ejecutar 20 iteraciones", function () {
     for (var i = 0; i < 20; i++) { applyUpdate(); S.iter++; }
     S.phase = 0; S.before = null; update();
   });
@@ -127,21 +127,27 @@ Lab.register("curso2/c2m1-backprop", function (root, api) {
 
   function update() {
     var R = fwd(S.P), ph = S.phase, G = (ph >= 1 && ph <= 4) ? bwd(S.P, R) : null, s = "", A = ACT[S.act], P = S.P;
-    var titles = ["Fase 0 · Forward hecho: ya conocemos la predicción (¿la termina?) y la pérdida", "Fase 1 · El error en la salida", "Fase 2 · Gradientes de la capa de salida (v₁, v₂, c)",
-      "Fase 3 · El error viaja hacia atrás hasta las neuronas ocultas", "Fase 4 · Gradientes de la capa oculta (w y b)", "Fase 5 · Actualizar: w ← w − η·g"];
-    s += "<b>" + titles[ph] + "</b> · iteración " + S.iter + "<br>";
-    if (ph === 0) s += "ŷ = " + nk(R.yh, 4) + " · y = " + S.y + " → L = <b>" + nk(R.L, 4) + "</b>. Ahora hay que repartir la «culpa» de ese error entre los 9 parámetros. Pulsa «Paso siguiente».";
-    if (ph === 1) s += "δ_o = ∂L/∂z_o = (∂L/∂ŷ)·(∂ŷ/∂z_o) = ŷ − y<br>&nbsp;&nbsp;&nbsp;&nbsp;= " + nk(R.yh, 4) + " − " + S.y + " = <b>" + nk(G.do, 4) + "</b><br>(Con sigmoide + entropía cruzada la cuenta se simplifica a «predicción − realidad».)";
-    if (ph === 2) s += "∂L/∂v₁ = δ_o·h₁ = " + par(G.do, 4) + "·" + nk(R.h1, 4) + " = <b>" + nk(G.v1, 4) + "</b><br>∂L/∂v₂ = δ_o·h₂ = " + par(G.do, 4) + "·" + nk(R.h2, 4) + " = <b>" + nk(G.v2, 4) + "</b><br>∂L/∂c &nbsp;= δ_o = <b>" + nk(G.c, 4) + "</b>";
-    if (ph === 3) s += "δ₁ = δ_o·v₁·f′(z₁) = " + par(G.do, 4) + "·" + par(P.v1, 2) + "·" + nk(G.a1, 4) + " = <b>" + nk(G.d1, 4) + "</b><br>δ₂ = δ_o·v₂·f′(z₂) = " + par(G.do, 4) + "·" + par(P.v2, 2) + "·" + nk(G.a2, 4) + " = <b>" + nk(G.d2, 4) + "</b><br>con " + A.name;
-    if (ph === 4) s += "∂L/∂w₁₁ = δ₁·x₁ = " + nk(G.d1, 4) + "·" + par(S.x1, 1) + " = <b>" + nk(G.w11, 4) + "</b> · ∂L/∂w₁₂ = δ₁·x₂ = <b>" + nk(G.w12, 4) + "</b> · ∂L/∂b₁ = δ₁ = <b>" + nk(G.b1, 4) + "</b><br>" +
-      "∂L/∂w₂₁ = δ₂·x₁ = " + nk(G.d2, 4) + "·" + par(S.x1, 1) + " = <b>" + nk(G.w21, 4) + "</b> · ∂L/∂w₂₂ = δ₂·x₂ = <b>" + nk(G.w22, 4) + "</b> · ∂L/∂b₂ = δ₂ = <b>" + nk(G.b2, 4) + "</b>";
+    var titles = ["Fase 0 de 5 · La red ya ha hecho su predicción", "Fase 1 de 5 · La culpa de la salida (delta de salida)", "Fase 2 de 5 · Derivadas de los pesos de salida",
+      "Fase 3 de 5 · La culpa viaja hacia atrás, a las neuronas ocultas", "Fase 4 de 5 · Derivadas de los pesos ocultos", "Fase 5 de 5 · El paso: se mueven los 9 parámetros"];
+    s += "<b>" + titles[ph] + "</b>" + (S.iter ? " · iteración " + S.iter : "") + "<br>";
+    if (ph === 0) s += "Predice ŷ = <b>" + nk(R.yh, 4) + "</b> y la respuesta era y = " + S.y + ": pérdida <b>" + nk(R.L, 4) + "</b>. Ahora hay que repartir la culpa de ese error entre los 9 parámetros, empezando por el final. Pulsa «Paso siguiente ▶».";
+    if (ph === 1) s += "Delta de salida = predicción − respuesta = " + nk(R.yh, 4) + " − " + S.y + " = <b>" + nk(G.do, 4) + "</b>. " +
+      (G.do < 0 ? "Negativo: la red <b>se quedó corta</b> y la salida tiene que subir." : "Positivo: la red <b>se pasó</b> y la salida tiene que bajar.");
+    if (ph === 2) s += "Cada peso de salida tiene derivada = delta de salida × lo que entró por él. Salen en naranja sobre las líneas:<br>" +
+      "v₁: " + par(G.do, 4) + " · " + nk(R.h1, 4) + " = <b>" + nk(G.v1, 4) + "</b> · v₂: " + par(G.do, 4) + " · " + nk(R.h2, 4) + " = <b>" + nk(G.v2, 4) + "</b> · bias c: <b>" + nk(G.c, 4) + "</b>";
+    if (ph === 3) s += "Cada neurona oculta recibe su parte de culpa: delta de salida × su peso hacia la salida × su pendiente (" + A.name + "):<br>" +
+      "δ₁ = " + par(G.do, 4) + " · " + par(P.v1, 2) + " · " + nk(G.a1, 4) + " = <b>" + nk(G.d1, 4) + "</b> · δ₂ = " + par(G.do, 4) + " · " + par(P.v2, 2) + " · " + nk(G.a2, 4) + " = <b>" + nk(G.d2, 4) + "</b>";
+    if (ph === 4) s += "Derivada de cada peso oculto = delta de su neurona × la entrada que lleva:<br>" +
+      "w₁₁ = <b>" + nk(G.w11, 4) + "</b> · w₁₂ = <b>" + nk(G.w12, 4) + "</b> · b₁ = <b>" + nk(G.b1, 4) + "</b><br>" +
+      "w₂₁ = <b>" + nk(G.w21, 4) + "</b> · w₂₂ = <b>" + nk(G.w22, 4) + "</b> · b₂ = <b>" + nk(G.b2, 4) + "</b><br>Ya están las 9 derivadas: backpropagation ha terminado.";
     if (ph === 5 && S.before) {
       var B = S.before, e = S.eta, L1 = fwd(S.P).L;
-      s += KEYS.map(function (k) { return PRETTY[k] + ": " + nk(B.P[k], 4) + " − " + nk(e, 2) + "·(" + nk(B.G[k], 4) + ") = <b>" + nk(S.P[k], 4) + "</b>"; }).join("<br>") +
-        "<br>Pérdida: " + nk(B.R.L, 4) + " → <b>" + nk(L1, 4) + "</b> " + (L1 < B.R.L ? "<span class='good'>(ha bajado)</span>" : "<span class='bad'>(¡ha subido! η demasiado grande)</span>");
+      s += "Cada parámetro: nuevo = viejo − η · derivada (η = " + nk(e, 2) + "):<br>" +
+        KEYS.map(function (k) { return PRETTY[k] + " " + nk(B.P[k], 3) + " → <b>" + nk(S.P[k], 3) + "</b>"; }).join(" · ") +
+        "<br>Con los pesos nuevos, ŷ pasa de " + nk(B.R.yh, 4) + " a <b>" + nk(fwd(S.P).yh, 4) + "</b> y la pérdida de " + nk(B.R.L, 4) + " a <b>" + nk(L1, 4) + "</b> " +
+        (L1 < B.R.L ? "<span class='good'>✓ ha bajado.</span>" : "<span class='bad'>⚠ ¡ha subido! El paso η es demasiado grande.</span>");
     }
-    if (ph === 0 && S.iter > 0) s += "<br>Tras " + S.iter + " actualizaciones la pérdida es " + nk(R.L, 4) + " y la predicción ŷ = " + nk(R.yh, 4) + ".";
+    if (ph === 0 && S.iter > 0) s += "<br><span class='good'>✓ Tras " + S.iter + " iteraciones la pérdida ha bajado de " + nk(S.hist[0], 4) + " a <b>" + nk(R.L, 4) + "</b> (mira la gráfica de abajo).</span>";
     out.set(s);
     view.redraw(); view2.redraw();
   }

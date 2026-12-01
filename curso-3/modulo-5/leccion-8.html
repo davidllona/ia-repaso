@@ -46,9 +46,21 @@
 <p><code>prefetch</code> es el <em>buffer</em>: descarga el minuto siguiente mientras ves el actual. <code>cache</code> es tener la película descargada: ayuda desde la segunda época.</p>
 </section>
 
-<figure class="demo" data-demo="curso3/c3m5-tfdata-pipeline" data-titulo="Un pipeline tf.data como una cadena de producción">
-  <div class="haz">Activa uno a uno <code>map</code> paralelo, <code>prefetch</code> y <code>cache</code>. Luego sube el paso de entrenamiento a 120 ms.</div>
-  <div class="observa">Los huecos son esperas. Con un modelo lento ningún truco acelera: mide antes de optimizar.</div>
+<figure class="demo" data-demo="curso3/c3m5-tfdata-pipeline" data-titulo="¿Por qué el modelo se queda esperando a los datos?">
+  <div class="para">Antes de entrenar con un lote hay que leerlo y prepararlo. Si eso se hace en fila, el modelo pasa mucho rato parado, como un vídeo que se queda «cargando…». ¿Qué arregla cada truco de <code>tf.data</code>, y cuándo dejan de servir?</div>
+  <div class="haz"><ol>
+    <li>Mira el dibujo sin tocar nada y pulsa <strong>.prefetch(AUTOTUNE)</strong>. <em class="mira">Antes, las cajas de los dos carriles iban alternadas, con huecos (110 ms por lote, modelo ocupado el 45 %). Con prefetch se solapan: 6,05 s por época y 83 %. La lectura avisa de que ahora el cuello de botella son los datos.</em></li>
+    <li>Pulsa <strong>.cache()</strong>. <em class="mira">La época 1 no cambia, pero en la época 2 desaparecen casi todas las cajas azules y amarillas: los datos ya están en memoria (5,00 s).</em></li>
+    <li>Pulsa <strong>map en paralelo (num_parallel_calls)</strong>. <em class="mira">Las cajas amarillas encogen y la época 1 también baja, a 5,03 s: el modelo trabaja el 99 %. La lectura se pone en verde: el límite ya es el modelo.</em></li>
+    <li>Sube <strong>Paso de entrenamiento del modelo</strong> a 120 ms. <em class="mira">Las cajas naranjas se alargan y la época pasa a 12 s: ningún truco de datos puede bajar eso.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span class="sw azul"></span>Leer el lote del disco</li>
+    <li><span class="sw" style="color:var(--marker);background:var(--marker-wash)"></span><span>Preprocesarlo (el <code>map</code>)</span></li>
+    <li><span class="sw naranja"></span>Entrenar con él (el número es el lote)</li>
+    <li>Carril de arriba: datos; carril de abajo: modelo. Un hueco en el de abajo es el modelo esperando</li>
+  </ul></div>
+  <div class="observa"><code>prefetch</code> <strong>esconde</strong> la espera (prepara el siguiente lote mientras entrenas el actual), <code>map</code> en paralelo la <strong>acorta</strong> y <code>cache</code> la <strong>quita</strong> a partir de la segunda época. Pero todos atacan la parte de los datos: cuando el modelo es lo más lento, ya va al 100 % y ningún truco acelera. Por eso, antes de optimizar, mide qué carril tiene los huecos.</div>
 </figure>
 
 <section>
@@ -76,9 +88,19 @@
 <p>El «cubo» es <code>buffer_size</code>: de cuántos datos a la vez saca uno al azar.</p>
 </section>
 
-<figure class="demo" data-demo="curso3/c3m5-shuffle" data-titulo="¿Qué hace buffer_size en shuffle?">
-  <div class="haz">60 películas ordenadas: 30 de terror y 30 de comedia. Mueve <code>buffer_size</code> de 1 a 60.</div>
-  <div class="observa">Con un cubo pequeño, al principio solo sale terror. Para barajar bien, <code>buffer_size</code> ≥ tamaño del dataset.</div>
+<figure class="demo" data-demo="curso3/c3m5-shuffle" data-titulo="¿Cuánto baraja shuffle con un cubo pequeño?">
+  <div class="para">Tienes 60 películas ordenadas: primero 30 de terror y luego 30 de comedia. <code>shuffle(buffer_size)</code> no baraja la lista entera: va llenando un «cubo» de ese tamaño y saca de él una al azar cada vez. ¿Qué pasa si el cubo es pequeño?</div>
+  <div class="haz"><ol>
+    <li>Mueve <strong>Tamaño del cubo (buffer_size)</strong> a 1. <em class="mira">Los puntos quedan en la diagonal (nadie cambia de puesto) y los lotes de arriba son 5 azules y luego 5 naranjas.</em></li>
+    <li>Súbelo a 10. <em class="mira">Los puntos se separan un poco de la diagonal, pero el primer lote sigue sin comedias y en la primera mitad solo salen 5 de 30: la lectura sigue en rojo.</em></li>
+    <li>Súbelo a 60. <em class="mira">Los puntos se esparcen por todo el cuadro y cada lote mezcla azul y naranja.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span class="sw azul"></span>Película de terror (las 30 primeras de la lista)</li>
+    <li><span class="sw naranja"></span>Comedia (las 30 últimas)</li>
+    <li>Arriba: cada columna es un lote de 6, en el orden en que salen. Abajo: cada punto es una película; en horizontal, su puesto en la lista; en vertical, el puesto en que sale</li>
+  </ul></div>
+  <div class="observa">Con un cubo pequeño, shuffle solo puede elegir entre las películas que <strong>le han entrado ya</strong>, que al principio son todas de terror: cada una se mueve pocos puestos y el modelo ve media época de terror y luego media de comedia. Solo con un cubo del tamaño del dataset (<code>buffer_size</code> ≥ nº de datos) cualquier película puede salir en cualquier puesto.</div>
 </figure>
 
 <section>
@@ -99,9 +121,19 @@
 </div>
 </section>
 
-<figure class="demo" data-demo="curso3/c3m5-reanudar" data-titulo="Se va la luz: reanudar con .keras o solo con los pesos">
-  <div class="haz">Mueve el paso del corte a 100 y luego a 160. Compara la curva azul con la naranja justo después del corte.</div>
-  <div class="observa">Con <code>.keras</code> la curva no nota el corte. Solo con pesos, Adam olvida su historia y la pérdida salta.</div>
+<figure class="demo" data-demo="curso3/c3m5-reanudar" data-titulo="¿Qué se pierde si guardas solo los pesos?">
+  <div class="para">Entrenas con Adam y se va la luz. Puedes reanudar desde un <code>.keras</code> (pesos <strong>y</strong> estado del optimizador) o desde un <code>.weights.h5</code> (solo pesos). ¿Se nota la diferencia al continuar?</div>
+  <div class="haz"><ol>
+    <li>Deja <strong>Se va la luz en el paso</strong> en 100 y mira justo a la derecha de la línea «se va la luz». <em class="mira">La curva azul sigue pegada a la discontinua; la naranja da un salto hacia arriba (unas 33 veces más pérdida) y luego vuelve a bajar.</em></li>
+    <li>Muévelo a 160. <em class="mira">El salto naranja sigue ahí (unas 4 veces más): olvidar al optimizador cuesta en cualquier momento.</em></li>
+    <li>Muévelo a 40. <em class="mira">Casi no hay salto: al principio los pasos de Adam ya eran grandes, así que reiniciarlo apenas cambia nada.</em></li>
+  </ol></div>
+  <div class="leyenda"><ul>
+    <li><span class="sw azul"></span><span>Reanudar con <code>.keras</code> (pesos + optimizador)</span></li>
+    <li><span class="sw naranja"></span>Reanudar solo con los pesos</li>
+    <li>Discontinua, del color del texto: el entrenamiento sin corte. Eje vertical: cada raya es 100 veces más pérdida</li>
+  </ul></div>
+  <div class="observa">Adam no solo tiene pesos: lleva la cuenta de los pasos y unas medias de los gradientes que le dicen <strong>cuánto frenar</strong>. El <code>.keras</code> lo guarda todo, así que la curva no nota el corte. Con solo los pesos, Adam arranca de cero, cree que está empezando, da un paso grande y la pérdida salta. Para <strong>continuar entrenando</strong>, guarda el <code>.keras</code>.</div>
 </figure>
 
 <details class="predice">

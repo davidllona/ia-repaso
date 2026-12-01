@@ -12,15 +12,14 @@ Lab.register("comun/sobreajuste", function (root, api) {
   function err(c, set) { return M.mean(set.map(function (p) { var e = M.polyval(c, p[0]) - p[1]; return e * e; })); }
   function allErrs() { errs = []; for (var d = 1; d <= 12; d++) { var c = fit(d); errs.push([d, err(c, train), err(c, test)]); } }
 
+  var ui = api.controls(root), out = api.readout(root);
   var view = api.view(root, { aspect: 1.7, minH: 260, label: "Puntos de entrenamiento y curva ajustada por un polinomio" });
   var plot = api.plot(view, { xr: [-1, 1], yr: [-1.6, 1.6], xticks: 4, yticks: 4, pad: { l: 40, r: 10, t: 10, b: 24 } });
   var view2 = api.view(root, { aspect: 3.6, minH: 130, label: "Error de entrenamiento y de test según el grado del polinomio" });
   var plot2 = api.plot(view2, { xr: [1, 12], yr: [0, 1], xticks: 11, yticks: 2, xlabel: "grado del polinomio (complejidad)", pad: { l: 40, r: 10, t: 8, b: 34 } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Complejidad del modelo (grado del polinomio)", min: 1, max: 12, step: 1, value: deg, onInput: function (v) { deg = v; update(); } });
-  ui.slider({ label: "Ruido en los datos", min: 0.05, max: 0.5, step: 0.05, value: noise, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { noise = v; gen(); allErrs(); update(); } });
+  ui.slider({ label: "1 · Complejidad: grado del polinomio", min: 1, max: 12, step: 1, value: deg, onInput: function (v) { deg = v; update(); } });
+  ui.slider({ label: "Ruido en los datos", min: 0.05, max: 0.5, step: 0.05, value: noise, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { noise = v; gen(); allErrs(); update(); } });
   ui.button("Generar otros datos de entrenamiento", function () { seed += 7; gen(); allErrs(); update(); });
-  api.legend(root, [[api.colors().cobalto, "datos de entrenamiento (los que el modelo ve)"], [api.colors().muted, "datos de test (nunca vistos)"], [api.colors().terracota, "curva del modelo"]]);
 
   function draw(ctx, w, h, C) {
     var D = api.d, c = fit(deg), i;
@@ -40,16 +39,20 @@ Lab.register("comun/sobreajuste", function (root, api) {
     D.path(ctx, errs.map(function (e) { return [plot2.x(e[0]), plot2.y(Math.min(e[2], ymax))]; }), C.terracota, 2.5);
     ctx.restore();
     D.line(ctx, plot2.x(deg), plot2.box.y, plot2.x(deg), plot2.box.y + plot2.box.h, C.ink, 1.5, [4, 3]);
-    D.text(ctx, "error train", plot2.box.x + 6, plot2.box.y + 13, { size: 11, color: C.cobaltoInk, weight: 600 });
-    D.text(ctx, "error test", plot2.box.x + 82, plot2.box.y + 13, { size: 11, color: C.terracotaInk, weight: 600 });
+    D.text(ctx, "error en train", plot2.box.x + 6, plot2.box.y + 13, { size: 11, color: C.cobaltoInk, weight: 600 });
+    D.text(ctx, "error en test", plot2.box.x + 100, plot2.box.y + 13, { size: 11, color: C.terracotaInk, weight: 600 });
   }
   function update() {
     view.redraw(); view2.redraw();
-    var e = errs[deg - 1], tr = e[1], te = e[2], verdict, cls;
-    if (tr > noise * noise * 2 + 0.03) { verdict = "Infraajuste: el modelo es demasiado simple y falla incluso con los datos que ve."; cls = "bad"; }
-    else if (te > tr * 2.5 + 0.02) { verdict = "Sobreajuste: casi memoriza el entrenamiento, pero con datos nuevos falla mucho más."; cls = "bad"; }
-    else { verdict = "Buen equilibrio: errores parecidos y bajos en train y en test."; cls = "good"; }
-    out.set("grado <b>" + deg + "</b> · error en train = <b>" + tr.toFixed(3) + "</b> · error en test = <b>" + (te > 9 ? ">9" : te.toFixed(3)) + "</b><br><span class='" + cls + "'>" + verdict + "</span>");
+    var e = errs[deg - 1], tr = e[1], te = e[2], verdict, cls, best = 0, k;
+    for (k = 1; k < errs.length; k++) if (errs[k][2] < errs[best][2]) best = k;
+    var bTe = errs[best][2], bDeg = best + 1;
+    function f3(v) { return v > 9 ? "más de 9" : v.toFixed(3).replace(".", ","); }
+    if (deg < bDeg && te > bTe * 1.3) { verdict = "⚠ Infraajuste (underfitting): la curva es demasiado rígida para la forma de los datos y falla en los dos."; cls = "bad"; }
+    else if (deg > bDeg && te > bTe * 1.5 + 0.01) { verdict = "⚠ Sobreajuste (overfitting): pasa muy cerca de los puntos azules, pero se retuerce entre ellos y falla con los datos nuevos."; cls = "bad"; }
+    else { verdict = "✓ Buen equilibrio: sigue la forma real y falla poco también con datos nuevos."; cls = "good"; }
+    out.set("Grado <b>" + deg + "</b>. Error con los datos de entrenamiento (los que el modelo ve): <b>" + f3(tr) + "</b>. Error con los datos de test (nuevos): <b>" + f3(te) + "</b>.<br>" +
+      "<span class='" + cls + "'>" + verdict + "</span>" + (deg !== bDeg ? "<br>El grado con menos error en test es el <b>" + bDeg + "</b> (" + f3(bTe) + ")." : ""));
   }
   gen(); allErrs(); view.draw(draw); view2.draw(draw2); update();
 });

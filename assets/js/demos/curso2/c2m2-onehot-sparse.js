@@ -7,9 +7,9 @@ Lab.register("curso2/c2m2-onehot-sparse", function (root, api) {
 
   var tbl = api.table(root, ["peli", "p (softmax)", "y", "−ln p[y]"]);
   var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Número de clases C (géneros)", min: 3, max: 6, step: 1, value: st.C, onInput: function (v) { st.C = v; gen(); update(); } });
-  ui.segmented({ label: "Formato de las etiquetas y", value: st.fmt, options: [["int", "enteros: 2, 0, 1…"], ["oh", "One-Hot: [0,0,1,0]"]], onChange: function (v) { st.fmt = v; update(); } });
-  ui.select({ label: "loss en compile()", value: st.loss, options: [["sparse", "sparse_categorical_crossentropy"], ["cat", "categorical_crossentropy"]], onChange: function (v) { st.loss = v; update(); } });
+  ui.slider({ label: "Número de géneros (clases)", min: 3, max: 6, step: 1, value: st.C, onInput: function (v) { st.C = v; gen(); update(); } });
+  ui.segmented({ label: "1 · Formato de las etiquetas y", value: st.fmt, options: [["int", "enteros: 2, 0, 1…"], ["oh", "One-Hot: [0,0,1,0]"]], onChange: function (v) { st.fmt = v; update(); } });
+  ui.select({ label: "2 · loss en compile()", value: st.loss, options: [["sparse", "sparse_categorical_crossentropy"], ["cat", "categorical_crossentropy"]], onChange: function (v) { st.loss = v; update(); } });
   ui.select({ label: "Escala real (para el cálculo de memoria)", value: st.real, options: Object.keys(REAL).map(function (k) { return [k, REAL[k][0]]; }), onChange: function (v) { st.real = v; update(); } });
   ui.button("Otras muestras", function () { st.seed += 5; gen(); update(); }, "warm");
 
@@ -41,13 +41,14 @@ Lab.register("curso2/c2m2-onehot-sparse", function (root, api) {
     var ok = (st.fmt === "int" && st.loss === "sparse") || (st.fmt === "oh" && st.loss === "cat");
     var lossName = st.loss === "sparse" ? "sparse_categorical_crossentropy" : "categorical_crossentropy";
     var msg;
-    if (ok) msg = "<span class='good'>✔ model.fit funciona.</span> loss media del lote = (" + rows.map(function (r) { return r[3]; }).join(" + ") + ") / " + N + " = <b>" + (tot / N).toFixed(3) + "</b>";
-    else if (st.fmt === "int") msg = "<span class='bad'>✘ ValueError: Arguments `target` and `output` must have the same rank (ndim). Received: target.shape=(None,), output.shape=(None, " + st.C + ")</span><br>categorical_crossentropy espera un vector One-Hot por muestra y ha recibido un único número.";
-    else msg = "<span class='bad'>✘ ValueError: Argument `output` must have rank (ndim) `target.ndim - 1`. Received: target.shape=(None, " + st.C + "), output.shape=(None, " + st.C + ")</span><br>sparse_categorical_crossentropy espera un número por muestra y ha recibido un vector entero.";
+    if (ok) msg = "<span class='good'>✓ El formato y la pérdida encajan: model.fit funciona.</span> Pérdida media de las " + N + " pelis = (" + rows.map(function (r) { return r[3]; }).join(" + ") + ") / " + N + " = <b>" + (tot / N).toFixed(3) + "</b>.";
+    else if (st.fmt === "int") msg = "<span class='bad'>⚠ No encajan: <code>categorical_crossentropy</code> espera un vector One-Hot por peli y recibe un solo número. Keras se para con un error:</span><br><small><code>ValueError: Arguments `target` and `output` must have the same rank (ndim). Received: target.shape=(None,), output.shape=(None, " + st.C + ")</code></small>";
+    else msg = "<span class='bad'>⚠ No encajan: <code>sparse_categorical_crossentropy</code> espera un número por peli y recibe un vector entero. Keras se para con un error:</span><br><small><code>ValueError: Argument `output` must have rank (ndim) `target.ndim - 1`. Received: target.shape=(None, " + st.C + "), output.shape=(None, " + st.C + ")</code></small>";
     var R = REAL[st.real], nOh = R[1] * R[2], bOh = nOh * 4, bInt = R[1] * 4;
     var conv = st.fmt === "oh" ? "y = keras.utils.to_categorical(y_enteros, num_classes=" + st.C + ")" : "y = y_enteros   # tal cual, sin convertir";
-    out.set("y.shape = <b>" + shape + "</b> · compile(loss=\"" + lossName.replace(/_/g, "_<wbr>") + "\")<br><span style='opacity:.85'>" + conv + "</span><br>" + msg +
-      "<br><br>Memoria de las etiquetas en " + R[0].split(" · ")[0] + ": enteros <b>" + fmtN(R[1]) + "</b> valores ≈ " + bytes(bInt) + " · One-Hot <b>" + fmtN(nOh) + "</b> valores ≈ " + bytes(bOh) + " (" + fmtN(R[2]) + " veces más)");
+    out.set("Etiquetas como <b>" + (st.fmt === "int" ? "enteros" : "vectores One-Hot") + "</b> (forma " + shape + ") y pérdida <b>" + lossName.replace(/_/g, "_<wbr>") + "</b>.<br>" + msg +
+      "<br><small>" + conv + "</small>" +
+      "<br>Memoria de las etiquetas con " + R[0].split(" · ")[0] + ": como enteros, " + fmtN(R[1]) + " números ≈ <b>" + bytes(bInt) + "</b>; como One-Hot, " + fmtN(nOh) + " números ≈ <b>" + bytes(bOh) + "</b> (" + fmtN(R[2]) + " veces más).");
   }
   gen(); update();
 });

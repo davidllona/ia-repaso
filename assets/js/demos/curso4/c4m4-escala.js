@@ -5,13 +5,13 @@ Lab.register("curso4/c4m4-escala", function (root, api) {
   var S = { le: -1, big: 1000, ver: "loss" };
   var data, std, ready = false;
 
+  var ui = api.controls(root), out = api.readout(root);
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
+  ui.slider({ label: "1 · Learning rate (tamaño del paso)", min: -5, max: 0.5, step: 0.25, value: S.le, fmt: function (v) { return Math.pow(10, v).toPrecision(2).replace(".", ","); }, onInput: function (v) { S.le = v; run(); } });
+  ui.segmented({ label: "2 · Rango de la 2.ª variable (segundos de buffering)", options: [[10, "0 a 10"], [100, "0 a 100"], [1000, "0 a 1000"]], value: S.big, onChange: function (v) { S.big = v; gen(); } });
+  ui.button("Datos nuevos", function () { seedN += 1; gen(); });
   var view = api.view(root, { aspect: 2.0, minH: 220, maxH: 340, label: "Pérdida en cada época con las variables sin escalar y estandarizadas" });
   var plot = api.plot(view, { xr: [0, EP], yr: [0, 2], xticks: 6, yticks: 4, xlabel: "época", ylabel: "pérdida BCE", pad: { l: 44, r: 10, t: 12, b: 36 } });
-  api.legend(root, [[api.colors().terracota, "variables sin escalar"], [api.colors().cobalto, "variables estandarizadas"]]);
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Learning rate (escala logarítmica)", min: -5, max: 0.5, step: 0.25, value: S.le, fmt: function (v) { return Math.pow(10, v).toPrecision(2); }, onInput: function (v) { S.le = v; run(); } });
-  ui.segmented({ label: "Rango de la 2.ª variable (buffering)", options: [[10, "0 a 10"], [100, "0 a 100"], [1000, "0 a 1000"]], value: S.big, onChange: function (v) { S.big = v; gen(); } });
-  ui.button("Datos nuevos", function () { seedN += 1; gen(); });
   var seedN = 5, R;
 
   function sig(z) { return 1 / (1 + Math.exp(-z)); }
@@ -51,16 +51,17 @@ Lab.register("curso4/c4m4-escala", function (root, api) {
     D.path(ctx, R.raw.hist.map(function (v, i) { return [plot.x(i), plot.y(Math.min(v, 2.05))]; }), C.terracota, 2.5);
     D.path(ctx, R.std.hist.map(function (v, i) { return [plot.x(i), plot.y(Math.min(v, 2.05))]; }), C.cobalto, 2.5);
     ctx.restore();
-    D.text(ctx, "0.693 = «no sé nada» (50 %)", plot.box.x + plot.box.w - 6, plot.y(0.6931) - 5, { size: 10.5, align: "right", color: C.muted });
+    D.text(ctx, "0,693 = «no sé nada» (50 %)", plot.box.x + plot.box.w - 6, plot.y(0.6931) - 5, { size: 11, align: "right", color: C.muted });
     var big = Math.max(R.raw.loss, R.std.loss) > 2.05;
-    if (big) D.text(ctx, "una curva sale por arriba del gráfico", plot.box.x + plot.box.w - 6, plot.box.y + 15, { size: 10.5, align: "right", color: C.terracotaInk, weight: 600 });
+    if (big) D.text(ctx, "una curva se sale por arriba", plot.box.x + plot.box.w - 6, plot.box.y + 15, { size: 11, align: "right", color: C.terracotaInk, weight: 600 });
   });
   function redraw() {
     view.redraw();
     function f(r) { return r.loss > 100 ? "<span class='bad'>" + r.loss.toExponential(1) + "</span>" : "<b>" + r.loss.toFixed(3) + "</b>"; }
-    out.set("lr = <b>" + R.lr.toPrecision(2) + "</b> · tras " + EP + " épocas:<br>" +
-      "<span style='color:" + api.colors().terracotaInk + "'>sin escalar</span>: pérdida " + f(R.raw) + " · accuracy <b>" + R.raw.acc.toFixed(3) + "</b><br>" +
-      "<span style='color:" + api.colors().cobaltoInk + "'>estandarizadas</span>: pérdida " + f(R.std) + " · accuracy <b>" + R.std.acc.toFixed(3) + "</b>");
+    function g(r) { return r.loss > 100 ? "<span class='bad'>se desborda (" + r.loss.toExponential(1).replace(".", ",") + ")</span>" : "<b>" + fc(r.loss, 3) + "</b>"; }
+    out.set("Con lr = <b>" + R.lr.toPrecision(2).replace(".", ",") + "</b> y " + EP + " épocas:<br>" +
+      "<span style='color:" + api.colors().terracotaInk + "'><b>Sin escalar</b></span>: pérdida " + g(R.raw) + ", acierta el <b>" + Math.round(R.raw.acc * 100) + " %</b>.<br>" +
+      "<span style='color:" + api.colors().cobaltoInk + "'><b>Estandarizadas</b></span>: pérdida " + g(R.std) + ", acierta el <b>" + Math.round(R.std.acc * 100) + " %</b>.");
   }
   ready = true; gen();
 });

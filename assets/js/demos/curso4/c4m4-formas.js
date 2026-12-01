@@ -25,12 +25,11 @@ Lab.register("curso4/c4m4-formas", function (root, api) {
     cols: "El número de columnas de x tiene que ser el primer número de <code>nn.Linear</code>."
   };
   var S = { m: "1", x: "fila" };
-  var view = api.view(root, { aspect: 2.1, minH: 220, maxH: 270, label: "La entrada x como una tabla de filas y columnas, la capa lineal y lo que sale" });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.7rem, 2.6vw, .82rem)";
-  ui.segmented({ label: "capa", value: "1", options: [["1", "nn.Linear(1, 1)"], ["2", "nn.Linear(2, 1)"]], onChange: function (v) { S.m = v; update(); } });
-  ui.select({ label: "entrada x", value: "fila", options: Object.keys(X).map(function (k) { return [k, X[k].n]; }), onChange: function (v) { S.x = v; update(); } });
+    ui.segmented({ label: "1 · Capa", value: "1", options: [["1", "nn.Linear(1, 1)"], ["2", "nn.Linear(2, 1)"]], onChange: function (v) { S.m = v; update(); } });
+  ui.select({ label: "2 · Entrada x", value: "fila", options: Object.keys(X).map(function (k) { return [k, X[k].n]; }), onChange: function (v) { S.x = v; update(); } });
   function res() { return RES[S.m + "|" + S.x]; }
+  var view = api.view(root, { aspect: 2.1, minH: 220, maxH: 270, label: "La entrada x como una tabla de filas y columnas, la capa lineal y lo que sale" });
   view.draw(function (ctx, w, h, C) {
     var x = X[S.x], r = res(), good = r[0] === "ok";
     var cs = Math.max(26, Math.min(40, Math.floor((w - 60) / 9))), x0 = 14, y0 = 46, i, j;
@@ -68,7 +67,7 @@ Lab.register("curso4/c4m4-formas", function (root, api) {
     if (good) fix = "Las " + x.rows + " filas son " + x.rows + " usuarios y la capa recibe " + S.m + " columna" + (S.m === "1" ? "" : "s") + ". Tras la sigmoide salen 3 probabilidades, forma <code>(3, 1)</code>. Aún no ha aprendido nada: los pesos son al azar.";
     else if (S.x === "fila" || S.x === "colint") fix = FIX[S.x];
     else fix = FIX.cols;
-    out.set((good ? "<span class='good'>OK</span>" : "<span class='bad'>RuntimeError: " + r[1] + "</span>") + "<br><span style='font-family:var(--font-sans)'>" + fix + "</span>");
+    out.set((good ? "<span class='good'>✓ Funciona.</span> " : "<span class='bad'>⚠ Error de PyTorch: <code style='white-space:normal'>" + r[1] + "</code></span><br>") + fix);
     view.redraw();
   }
   update();

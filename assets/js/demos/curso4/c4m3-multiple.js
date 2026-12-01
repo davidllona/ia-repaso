@@ -23,16 +23,10 @@ Lab.register("curso4/c4m3-multiple", function (root, api) {
     for (it = 0; it < 60; it++) { var u = [0, 0, 0]; for (p = 0; p < 3; p++) for (q = 0; q < 3; q++) u[p] += H[p][q] * v[q]; lam = Math.sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]); v = u.map(function (t) { return t / lam; }); }
     return lam;
   }
-  var row = api.el("div", { class: "lab-row" }); root.appendChild(row);
-  var p1 = api.el("div", { style: { minWidth: 0 } }), p2 = api.el("div", { style: { minWidth: 0 } }); row.appendChild(p1); row.appendChild(p2);
-  var vA = api.view(p1, { aspect: 1.3, minH: 230, label: "MSE de entrenamiento en cada paso, escala logarítmica" });
-  var pA = api.plot(vA, { xr: [0, 100], yr: [-3, 3], xticks: 5, yticks: 6, xlabel: "paso (época con todo el lote)", yfmt: function (t) { return "1e" + t; }, pad: { l: 46, r: 12, t: 12, b: 36 } });
-  var vB = api.view(p2, { aspect: 1.3, minH: 230, label: "Los tres parámetros aprendidos frente a los óptimos" });
-  var pB = api.plot(vB, { xr: [0, 3], yr: [-4, 4], xticks: 3, yticks: 4, grid: true, xfmt: function (t) { return ""; }, pad: { l: 40, r: 12, t: 12, b: 36 } });
-  api.legend(root, [[api.colors().terracota, "MSE de entrenamiento"], [api.colors().oliva, "MSE mínimo posible (el ruido)"], [api.colors().cobalto, "parámetro actual (barra)"], [api.colors().marker, "óptimo de mínimos cuadrados (raya)"]]);
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
   var ui = api.controls(root);
-  ui.segmented({ label: "Variables de entrada", options: [["igual", "x₁, x₂ misma escala"], ["x10", "x₂ ×10 sin escalar"], ["std", "x₂ ×10 estandarizadas"]], value: mode, onChange: function (v) { mode = v; init(); } });
-  ui.slider({ label: "learning rate", min: 0.002, max: 0.5, step: 0.002, value: lr, fmt: function (v) { return v.toFixed(3); }, onInput: function (v) { lr = v; init(); } });
+  ui.segmented({ label: "1 · Variables de entrada", options: [["igual", "x₁, x₂ misma escala"], ["x10", "x₂ ×10 sin escalar"], ["std", "x₂ ×10 estandarizadas"]], value: mode, onChange: function (v) { mode = v; init(); } });
+  ui.slider({ label: "2 · Learning rate (tamaño del paso)", min: 0.002, max: 0.5, step: 0.002, value: lr, fmt: function (v) { return fc(v, 3); }, onInput: function (v) { lr = v; init(); } });
   ui.button("Un paso", function () { if (!loop.running) { advance(); redraw(); } }, "primary");
   var bPlay = ui.button("Entrenar", function () {
     if (loop.running) { loop.stop(); return; }
@@ -42,6 +36,12 @@ Lab.register("curso4/c4m3-multiple", function (root, api) {
   ui.button("Volver a empezar", function () { init(); });
   var out = api.readout(root);
 
+  var row = api.el("div", { class: "lab-row" }); root.appendChild(row);
+  var p1 = api.el("div", { style: { minWidth: 0 } }), p2 = api.el("div", { style: { minWidth: 0 } }); row.appendChild(p1); row.appendChild(p2);
+  var vA = api.view(p1, { aspect: 1.3, minH: 230, label: "MSE de entrenamiento en cada paso, escala logarítmica" });
+  var pA = api.plot(vA, { xr: [0, 100], yr: [-3, 3], xticks: 5, yticks: 6, xlabel: "paso", ylabel: "error (MSE)", yfmt: function (t) { return t === 0 ? "1" : t > 0 ? "10" + "⁰¹²³⁴⁵⁶"[t] : "10⁻" + "⁰¹²³⁴⁵⁶"[-t]; }, pad: { l: 58, r: 12, t: 12, b: 36 } });
+  var vB = api.view(p2, { aspect: 1.3, minH: 230, label: "Los tres parámetros aprendidos frente a los óptimos" });
+  var pB = api.plot(vB, { xr: [0, 3], yr: [-4, 4], xticks: 3, yticks: 4, grid: true, xfmt: function (t) { return ""; }, pad: { l: 40, r: 12, t: 12, b: 36 } });
   function init() { if (loop) loop.stop(); build(); wopt = optimum(); lossOpt = loss(wopt); w = [0, 0, 0]; k = 0; hist = [loss(w)]; status = "run"; redraw(); }
   function advance() {
     var g = grad(w); for (var q = 0; q < 3; q++) w[q] -= lr * g[q];
@@ -72,16 +72,15 @@ Lab.register("curso4/c4m3-multiple", function (root, api) {
     ctx.restore();
     for (q = 0; q < 3; q++) D.text(ctx, names[q], bx.x + gw * (q + 0.5), bx.y + bx.h + 16, { align: "center", size: 12, color: C.ink2, weight: 600 });
   }
-  function f3(v) { return !isFinite(v) || Math.abs(v) > 1e5 ? "∞" : v.toFixed(3); }
+  function f3(v) { return !isFinite(v) || Math.abs(v) > 1e5 ? "∞" : fc(v, 2); }
   function redraw() {
     vA.redraw(); vB.redraw();
     var lam = lamMax(), msg = "";
-    if (status === "converge") msg = "<br><span class='good'>CONVERGE en " + k + " pasos.</span>";
-    else if (status === "diverge") msg = "<br><span class='bad'>DIVERGE: lr = " + lr.toFixed(3) + " es mayor que el límite 2/λ = " + (2 / lam).toFixed(4) + ".</span>";
-    else if (status === "limit") msg = "<br><span class='bad'>600 pasos y todavía lejos del óptimo: la dirección «lenta» del valle apenas avanza.</span>";
-    out.set("paso <b>" + k + "</b> · MSE = <b>" + (hist[k] > 1e5 ? "enorme" : hist[k].toFixed(4)) + "</b> · (w₁, w₂, b) = <b>(" + w.map(f3).join(", ") + ")</b><br>" +
-      "óptimo (mínimos cuadrados) = (" + wopt.map(function (v) { return v.toFixed(3); }).join(", ") + ") · MSE mínimo ≈ " + lossOpt.toFixed(4) + "<br>" +
-      "mayor curvatura λ ≈ <b>" + lam.toFixed(1) + "</b> → lr estable máximo ≈ 2/λ = <b>" + (2 / lam).toFixed(3) + "</b>" + msg);
+    if (status === "converge") msg = "<br><span class='good'>✓ Llega al mínimo en <b>" + k + " pasos</b>.</span>";
+    else if (status === "diverge") msg = "<br><span class='bad'>⚠ <b>Diverge</b>: lr = " + fc(lr, 3) + " es mayor que el límite " + fc(2 / lam, 4) + ".</span>";
+    else if (status === "limit") msg = "<br><span class='bad'>⚠ 600 pasos y aún lejos: la dirección «lenta» del valle apenas avanza.</span>";
+    out.set("Paso <b>" + k + "</b>: error <b>" + (hist[k] > 1e5 ? "enorme" : fc(hist[k], 4)) + "</b> (el mínimo posible, por el ruido, es " + fc(lossOpt, 4) + "). Parámetros ahora: w₁ = <b>" + f3(w[0]) + "</b>, w₂ = <b>" + f3(w[1]) + "</b>, b = <b>" + f3(w[2]) + "</b>; los buenos son " + wopt.map(function (v) { return fc(v, 2); }).join(", ") + ".<br>" +
+      "Con estos datos, el lr más grande que no se dispara es ≈ <b>" + fc(2 / lam, 4) + "</b> (2/λ, con λ ≈ " + fc(lam, 1) + " la curvatura de la pared más empinada)." + msg);
   }
   init(); vA.draw(drawA); vB.draw(drawB);
   return { destroy: function () { loop.stop(); } };

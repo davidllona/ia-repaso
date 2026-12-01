@@ -32,6 +32,7 @@ Lab.register("curso2/c2m3-convolucion-paso", function (root, api) {
   }
   function fmt(x) { return Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : (Math.round(x * 100) / 100).toString(); }
 
+  var ui = api.controls(root), out = api.readout(root);
   var grid = api.el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,150px),1fr))", gap: "10px", alignItems: "start" } });
   root.appendChild(grid);
   function cellDiv() { var c = api.el("div", { style: { minWidth: "0" } }); grid.appendChild(c); return c; }
@@ -39,12 +40,12 @@ Lab.register("curso2/c2m3-convolucion-paso", function (root, api) {
   var vMul = api.view(cellDiv(), { aspect: 1, minH: 150, maxH: 330, label: "Productos de cada píxel de la ventana por el peso del filtro" });
   var vOut = api.view(cellDiv(), { aspect: 1, minH: 150, maxH: 330, label: "Mapa de salida que se va construyendo" });
 
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Tamaño del fotograma", options: [[5, "5×5"], [6, "6×6"], [7, "7×7"]], value: N, onChange: function (v) { N = v; makeImg(); pos = 0; sl.input.max = outN() * outN() - 1; sl.set(0, true); update(); } });
-  presetSel = ui.select({ label: "Filtro predefinido", options: Object.keys(PRESETS).map(function (k) { return [k, PRESETS[k][0]]; }), value: "vder", onChange: function (v) { if (PRESETS[v][1]) { setFilter(PRESETS[v][1]); } update(); } });
-  var sl = ui.slider({ label: "Paso (posición de la ventana)", min: 0, max: outN() * outN() - 1, step: 1, value: 0, fmt: function (v) { return (v + 1) + " de " + (outN() * outN()); }, onInput: function (v) { pos = v; update(); } });
-  ui.slider({ label: "Bias b (se suma al final)", min: -10, max: 10, step: 1, value: 0, onInput: function (v) { bias = v; update(); } });
-  ui.toggle({ label: "Aplicar ReLU a la salida", value: false, onChange: function (v) { relu = v; update(); } });
+  var ui2 = api.controls(root);
+  ui2.segmented({ label: "Tamaño del fotograma", options: [[5, "5×5"], [6, "6×6"], [7, "7×7"]], value: N, onChange: function (v) { N = v; makeImg(); pos = 0; sl.input.max = outN() * outN() - 1; sl.set(0, true); update(); } });
+  presetSel = ui2.select({ label: "Filtro (qué busca)", options: Object.keys(PRESETS).map(function (k) { return [k, PRESETS[k][0]]; }), value: "vder", onChange: function (v) { if (PRESETS[v][1]) { setFilter(PRESETS[v][1]); } update(); } });
+  var sl = ui.slider({ label: "Posición de la ventana", min: 0, max: outN() * outN() - 1, step: 1, value: 0, fmt: function (v) { return (v + 1) + " de " + (outN() * outN()); }, onInput: function (v) { pos = v; update(); } });
+  ui2.slider({ label: "Bias b (se suma al final)", min: -10, max: 10, step: 1, value: 0, onInput: function (v) { bias = v; update(); } });
+  ui2.toggle({ label: "Aplicar ReLU (negativos → 0)", value: false, onChange: function (v) { relu = v; update(); } });
   ui.button("◀ Anterior", function () { stopPlay(); sl.set(Math.max(0, pos - 1)); });
   ui.button("Siguiente ▶", function () { stopPlay(); sl.set(Math.min(outN() * outN() - 1, pos + 1)); }, "primary");
   var playBtn = ui.button("Reproducir", function () { if (playing) stopPlay(); else startPlay(); });
@@ -53,8 +54,8 @@ Lab.register("curso2/c2m3-convolucion-paso", function (root, api) {
   /* filtro editable: 3x3 cajas numéricas */
   var fbox = api.el("div", { style: { display: "grid", gridTemplateColumns: "repeat(3,64px)", gap: "4px", margin: "2px 0" } });
   var fwrap = api.el("div", { style: { display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" } },
-    api.el("span", { style: { fontSize: ".82rem", fontWeight: "500" }, text: "Filtro editable (3×3):" }), fbox);
-  root.insertBefore(fwrap, root.querySelector(".lab-controls"));
+    api.el("span", { style: { fontSize: ".82rem", fontWeight: "500" }, text: "Pesos del filtro (puedes escribir otros):" }), fbox);
+  root.appendChild(fwrap);
   for (var a = 0; a < 3; a++) fInputs.push([]);
   for (a = 0; a < 3; a++) for (var b = 0; b < 3; b++) (function (a, b) {
     var inp = api.el("input", { type: "number", step: "1", min: "-9", max: "9", "aria-label": "Peso fila " + (a + 1) + " columna " + (b + 1),
@@ -80,16 +81,16 @@ Lab.register("curso2/c2m3-convolucion-paso", function (root, api) {
   var TOP = 22;
   function drawImg(ctx, w, h, C) {
     var D = api.d, g = geom(vImg, N, TOP), wnd = windowAt(pos), i, j;
-    D.text(ctx, "Fotograma " + N + "×" + N + " (toca un píxel)", w / 2, 14, { size: 11, align: "center", weight: 600, color: C.ink2 });
+    D.text(ctx, "Fotograma " + N + "×" + N + " (toca = +1)", w / 2, 14, { size: 11, align: "center", weight: 600, color: C.ink2 });
     for (i = 0; i < N; i++) for (j = 0; j < N; j++) {
       D.rect(ctx, g.x0 + j * g.s, g.y0 + i * g.s, g.s, g.s, gray(img[i][j]), C.line, 1);
       D.text(ctx, String(img[i][j]), g.x0 + (j + 0.5) * g.s, g.y0 + (i + 0.5) * g.s + 4, { size: Math.max(11, Math.min(15, g.s * 0.42)), align: "center", mono: true, color: img[i][j] > 4 ? "#111" : "#f3f3f3" });
     }
-    D.rect(ctx, g.x0 + wnd.j * g.s, g.y0 + wnd.i * g.s, 3 * g.s, 3 * g.s, null, C.terracota, 3.5);
+    D.rect(ctx, g.x0 + wnd.j * g.s, g.y0 + wnd.i * g.s, 3 * g.s, 3 * g.s, null, C.oliva, 3.5);
   }
   function drawMul(ctx, w, h, C) {
     var D = api.d, g = geom(vMul, 3, TOP, 26), wnd = windowAt(pos), c = calc(wnd.i, wnd.j), a, b;
-    D.text(ctx, "Píxel × peso = producto", w / 2, 14, { size: 11, align: "center", weight: 600, color: C.ink2 });
+    D.text(ctx, "Ventana × pesos", w / 2, 14, { size: 11, align: "center", weight: 600, color: C.ink2 });
     var big = g.s >= 52;
     for (a = 0; a < 3; a++) for (b = 0; b < 3; b++) {
       var p = c.terms[a * 3 + b], x = g.x0 + b * g.s, y = g.y0 + a * g.s;
@@ -106,7 +107,7 @@ Lab.register("curso2/c2m3-convolucion-paso", function (root, api) {
   }
   function drawOut(ctx, w, h, C) {
     var D = api.d, m = outN(), g = geom(vOut, m, TOP), i, j, k;
-    D.text(ctx, "Mapa de salida " + m + "×" + m, w / 2, 14, { size: 11, align: "center", weight: 600, color: C.ink2 });
+    D.text(ctx, "Mapa de salida (" + m + "×" + m + ")", w / 2, 14, { size: 11, align: "center", weight: 600, color: C.ink2 });
     for (i = 0; i < m; i++) for (j = 0; j < m; j++) {
       k = i * m + j;
       var x = g.x0 + j * g.s, y = g.y0 + i * g.s;
@@ -120,7 +121,7 @@ Lab.register("curso2/c2m3-convolucion-paso", function (root, api) {
       }
     }
     var cur = windowAt(pos);
-    D.rect(ctx, g.x0 + cur.j * g.s, g.y0 + cur.i * g.s, g.s, g.s, null, C.terracota, 3.5);
+    D.rect(ctx, g.x0 + cur.j * g.s, g.y0 + cur.i * g.s, g.s, g.s, null, C.oliva, 3.5);
   }
   makeImg(); setFilter(PRESETS.vder[1]);
   vImg.draw(drawImg); vMul.draw(drawMul); vOut.draw(drawOut);
@@ -135,10 +136,16 @@ Lab.register("curso2/c2m3-convolucion-paso", function (root, api) {
     vImg.redraw(); vMul.redraw(); vOut.redraw();
     var eq = [], a, b;
     for (a = 0; a < 3; a++) for (b = 0; b < 3; b++) eq.push("(" + img[wnd.i + a][wnd.j + b] + ")(" + fmt(filt[a][b]) + ")");
-    out.set("Paso <b>" + (pos + 1) + "</b> de " + (m * m) + " · ventana con su esquina en fila <b>" + wnd.i + "</b>, columna <b>" + wnd.j + "</b><br>" +
-      eq.join(" + ") + " = <b>" + fmt(c.sum) + "</b>" + (bias ? " &nbsp;+ b (" + bias + ") = <b>" + fmt(c.total) + "</b>" : "") +
-      (relu ? "<br>ReLU: max(0, " + fmt(c.total) + ") = <b>" + fmt(c.out) + "</b>" : "") +
-      "<br>" + (c.out > 0 ? "<span class='good'>Respuesta positiva: aquí hay lo que el filtro busca.</span>" : c.out < 0 ? "<span class='bad'>Respuesta negativa: el patrón aparece al revés.</span>" : "Respuesta 0: no hay nada que detectar en esta ventana."));
+    var ok = c.out > 0, neg = c.out < 0;
+    out.set("Paso <b>" + (pos + 1) + "</b> de " + (m * m) + ". La ventana verde cubre las filas <b>" + wnd.i + "–" + (wnd.i + 2) + "</b> y las columnas <b>" + wnd.j + "–" + (wnd.j + 2) + "</b> del fotograma.<br>" +
+      "Cada píxel por su peso, y todo sumado: " + eq.join(" + ") + " = <b>" + fmt(c.sum) + "</b>" +
+      (bias ? "<br>Se le suma el bias: " + fmt(c.sum) + " + (" + bias + ") = <b>" + fmt(c.total) + "</b>" : "") +
+      (relu ? "<br>ReLU deja los positivos y pone los negativos a 0: max(0, " + fmt(c.total) + ") = <b>" + fmt(c.out) + "</b>" : "") +
+      "<br>Ese número se guarda en la casilla verde del mapa de salida. " +
+      (ok ? "<span class='good'>✓ Positivo (" + fmt(c.out) + "): aquí está lo que busca el filtro.</span>"
+          : neg ? "<span class='bad'>Negativo (" + fmt(c.out) + "): aquí está el patrón contrario al que busca el filtro.</span>"
+                : (relu && c.total < 0) ? "Da <b>0</b> porque ReLU ha apagado un negativo: aquí había el patrón contrario."
+                : "Da <b>0</b>: zona lisa, aquí no hay nada que detectar."));
   }
   update();
   return { destroy: function () { loop.stop(); } };

@@ -16,13 +16,12 @@ Lab.register("curso5/c5m2-capas-parametros", function (root, api) {
     return rows;
   }
 
-  var view = api.view(root, { aspect: 1.3, minH: 330, maxH: 380, label: "Parámetros de cada capa de la red profunda y de la red de una sola capa oculta equivalente" });
   var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Capas ocultas (L)", min: 1, max: 10, step: 1, value: S.L, onInput: function (v) { S.L = v; update(); } });
-  ui.slider({ label: "Neuronas por capa (W)", min: 4, max: 128, step: 4, value: S.W, onInput: function (v) { S.W = v; update(); } });
-  ui.segmented({ label: "Dónde guardas las capas", value: S.cont, options: [["modulelist", "nn.ModuleList"], ["lista", "lista de Python"]], onChange: function (v) { S.cont = v; update(); } });
-  ui.toggle({ label: "BatchNorm tras cada capa oculta", value: S.bn, onChange: function (v) { S.bn = v; update(); } });
-  api.legend(root, [[api.colors().cobalto, "red profunda (L capas de W neuronas)"], [api.colors().terracota, "una sola capa oculta con L·W neuronas"]]);
+  ui.slider({ label: "1 · Capas ocultas", min: 1, max: 10, step: 1, value: S.L, onInput: function (v) { S.L = v; update(); } });
+  ui.slider({ label: "2 · Neuronas por capa", min: 4, max: 128, step: 4, value: S.W, onInput: function (v) { S.W = v; update(); } });
+  ui.segmented({ label: "3 · Dónde guardas las capas", value: S.cont, options: [["modulelist", "nn.ModuleList"], ["lista", "lista de Python"]], onChange: function (v) { S.cont = v; update(); } });
+  ui.toggle({ label: "4 · Añadir BatchNorm tras cada capa oculta", value: S.bn, onChange: function (v) { S.bn = v; update(); } });
+  var view = api.view(root, { aspect: 1.7, minH: 240, maxH: 360, label: "Parámetros de cada capa de la red profunda y de la red de una sola capa oculta equivalente" });
 
   function draw(ctx, w, h, C) {
     var rows = layers(S.L, S.W, S.bn), tot = rows.reduce(function (a, r) { return a + r.p; }, 0);
@@ -35,14 +34,14 @@ Lab.register("curso5/c5m2-capas-parametros", function (root, api) {
       var r = all[i], y = top + rowH * (i + (r.wide ? 0.6 : 0)), bh = Math.min(18, rowH * 0.66);
       var col = r.wide ? C.terracota : (dead ? C.muted : C.cobalto);
       D.text(ctx, r.name, 4, y + bh * 0.5 + 4, { size: 11.5, mono: true, color: C.ink2 });
-      if (w > 330 && !r.wide) D.text(ctx, r.shape, labW - 2, y + bh * 0.5 + 4, { size: 10.5, mono: true, color: C.muted, align: "right" });
+      if (w > 330 && !r.wide) D.text(ctx, r.shape, labW - 2, y + bh * 0.5 + 4, { size: 11, mono: true, color: C.muted, align: "right" });
       var bw = Math.max(2, barW * r.p / maxp);
       D.rect(ctx, barX, y, bw, bh, col, null);
       var txt = fmt(r.p), tw = txt.length * 6.6 + 8, inside = bw > tw + 6;
       D.text(ctx, txt, inside ? barX + bw - 4 : barX + bw + 4, y + bh * 0.5 + 4, { size: 11, mono: true, color: inside ? C.paper : C.ink, align: inside ? "right" : "left", weight: 500 });
     }
     D.line(ctx, 4, top + rowH * (all.length - 1 + 0.3), w - 4, top + rowH * (all.length - 1 + 0.3), C.line, 1, [3, 3]);
-    if (dead) D.text(ctx, "model.parameters() no las ve", w - 6, h - 4, { size: 11, color: C.terracotaInk, align: "right", weight: 600 });
+    if (dead) D.text(ctx, "gris = PyTorch no ve estas capas", w - 6, h - 4, { size: 11, color: C.terracotaInk, align: "right", weight: 600 });
   }
   view.draw(draw);
 
@@ -50,11 +49,12 @@ Lab.register("curso5/c5m2-capas-parametros", function (root, api) {
     var rows = layers(S.L, S.W, S.bn), tot = rows.reduce(function (a, r) { return a + r.p; }, 0);
     var wide = S.L * S.W, pw = 64 * wide + wide + wide * 10 + 10, buf = S.bn ? 2 * S.W * S.L : 0;
     var masUna = S.W * S.W + (S.bn ? 2 * S.W : S.W), dobleW = layers(S.L, Math.min(2 * S.W, 256), S.bn).reduce(function (a, r) { return a + r.p; }, 0);
-    var s = "Entrada: carátula de 8×8 píxeles (64 valores) → 10 géneros.<br>Red profunda: <b>" + fmt(tot) + "</b> parámetros (" + fmt(tot * 4) + " bytes en float32) · una sola capa oculta de <b>" + wide + "</b> neuronas: <b>" + fmt(pw) + "</b> (<b>" + (pw / tot).toFixed(2) + "×</b> los de la profunda)" +
-      "<br>Añadir <b>una capa más</b> de " + S.W + " neuronas cuesta <b>+" + fmt(masUna) + "</b>; <b>duplicar el ancho</b> a " + Math.min(2 * S.W, 256) + " lleva el total a <b>" + fmt(dobleW) + "</b> (" + (dobleW / tot).toFixed(1) + "×).";
-    if (S.bn) s += "<br>Además hay " + fmt(buf) + " valores en buffers (running_mean y running_var): se guardan en state_dict pero <b>no</b> son parámetros.";
-    if (S.cont === "lista") s += "<br><span class='bad'>Con una lista normal de Python: <b>len(list(model.parameters())) = 0</b>. torch.optim.SGD(...) lanza ValueError: optimizer got an empty parameter list, y state_dict() sale vacío.</span>";
-    else s += "<br><span class='good'>Con nn.ModuleList: model.parameters() devuelve <b>" + (2 * (S.L + 1) + (S.bn ? 2 * S.L : 0)) + "</b> tensores (peso y bias, o peso y bias de BatchNorm, de cada capa) y el optimizador los actualiza.</span>";
+    var s = "Tu red: carátula de 8×8 píxeles (<b>64</b> valores) → <b>" + S.L + "</b> capa" + (S.L > 1 ? "s" : "") + " de <b>" + S.W + "</b> neuronas → <b>10</b> géneros. Tiene <b>" + fmt(tot) + "</b> números que aprender (parámetros: pesos y sesgos), la suma de las barras azules." +
+      "<br>Si añades <b>una capa más</b> de " + S.W + ", ganas <b>+" + fmt(masUna) + "</b>. Si en vez de eso <b>duplicas el ancho</b> a " + Math.min(2 * S.W, 256) + " neuronas, el total pasa a <b>" + fmt(dobleW) + "</b> (×" + (dobleW / tot).toFixed(1).replace(".", ",") + "): más capas suman, más anchura multiplica." +
+      "<br>La barra naranja pone esas mismas " + wide + " neuronas en <b>una sola capa ancha</b>: " + fmt(pw) + " parámetros, " + (pw / tot).toFixed(1).replace(".", ",") + " veces los de la red profunda.";
+    if (S.bn) s += "<br>BatchNorm añade 2 parámetros por neurona (γ y β). También guarda " + fmt(buf) + " medias y varianzas de apoyo (running_mean, running_var), que se guardan con el modelo pero <b>no</b> se entrenan.";
+    if (S.cont === "lista") s += "<br><span class='bad'>⚠ Con una lista normal de Python, la red <b>no sabe</b> que esas capas son suyas: model.parameters() devuelve <b>0</b> tensores. El forward funciona, pero al crear el optimizador sale <b>ValueError: optimizer got an empty parameter list</b>.</span>";
+    else s += "<br><span class='good'>✓ Con nn.ModuleList la red registra sus capas: model.parameters() le da al optimizador <b>" + (2 * (S.L + 1) + (S.bn ? 2 * S.L : 0)) + "</b> tensores (peso y sesgo de cada capa" + (S.bn ? ", más γ y β de cada BatchNorm" : "") + ").</span>";
     out.set(s); view.redraw();
   }
   update();

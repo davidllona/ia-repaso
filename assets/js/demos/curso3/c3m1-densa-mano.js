@@ -10,17 +10,19 @@ Lab.register("curso3/c3m1-densa-mano", function (root, api) {
     sigmoid: { f: M.sigmoid, d: function (z) { var s = M.sigmoid(z); return s * (1 - s); }, n: "sigmoid" },
     tanh: { f: Math.tanh, d: function (z) { var t = Math.tanh(z); return 1 - t * t; }, n: "tanh" }
   };
-  var view = api.view(root, { aspect: 2.0, minH: 250, maxH: 330, label: "Capa Dense con 2 entradas y 2 neuronas, con pesos, sesgos y salidas" });
-  var view2 = api.view(root, { aspect: 5, minH: 90, maxH: 120, label: "Pérdida en cada paso de descenso" });
-  var ui = api.controls(root), out = api.readout(root);
-  function sl(l, a, i, mn, mx) { return ui.slider({ label: l, min: mn, max: mx, step: 0.1, value: S[a][i], fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S[a][i] = v; S.hist = [loss()]; update(); } }); }
-  sl("x₁ (comedias vistas)", "x", 0, -3, 3); sl("x₂ (películas de acción vistas)", "x", 1, -3, 3); sl("objetivo t₁ (Toy Story: 1 sí, 0 no)", "t", 0, -1, 2); sl("objetivo t₂ (Matrix: 1 sí, 0 no)", "t", 1, -1, 2);
-  ui.select({ label: "activación f", value: "relu", options: [["linear", "linear (ninguna)"], ["relu", "relu"], ["sigmoid", "sigmoid"], ["tanh", "tanh"]], onChange: function (v) { S.act = v; S.hist = [loss()]; update(); } });
-  ui.slider({ label: "learning rate", min: 0.01, max: 0.5, step: 0.01, value: S.lr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.lr = v; update(); } });
+  var ui = api.controls(root);
   ui.button("Un paso: W ← W − lr·∂L/∂W", function () { step(1); }, "primary");
   ui.button("20 pasos", function () { step(20); });
-  ui.button("Pesos al azar", function () { var r = api.rng(S.seed++); for (var i = 0; i < 2; i++) { S.b[i] = Math.round(r.normal(0, 0.5) * 10) / 10; for (var j = 0; j < 2; j++) S.W[i][j] = Math.round(r.normal(0, 0.8) * 10) / 10; } S.hist = [loss()]; update(); });
-  ui.button("Pesos del ejemplo", function () { S.W = [[0.5, -0.3], [0.2, 0.8]]; S.b = [0.1, -0.2]; S.hist = [loss()]; S.steps = 0; update(); }, "warm");
+  ui.button("Pesos al azar", function () { var r = api.rng(S.seed++); for (var i = 0; i < 2; i++) { S.b[i] = Math.round(r.normal(0, 0.5) * 10) / 10; for (var j = 0; j < 2; j++) S.W[i][j] = Math.round(r.normal(0, 0.8) * 10) / 10; } S.hist = [loss()]; S.last = null; update(); });
+  ui.button("Pesos del ejemplo", function () { S.W = [[0.5, -0.3], [0.2, 0.8]]; S.b = [0.1, -0.2]; S.hist = [loss()]; S.steps = 0; S.last = null; update(); }, "warm");
+  ui.select({ label: "Activación f", value: "relu", options: [["linear", "linear (ninguna)"], ["relu", "relu"], ["sigmoid", "sigmoid"], ["tanh", "tanh"]], onChange: function (v) { S.act = v; S.hist = [loss()]; S.last = null; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.0, minH: 260, maxH: 330, label: "Capa Dense con 2 entradas y 2 neuronas, con pesos, sesgos y salidas" });
+  var view2 = api.view(root, { aspect: 5, minH: 90, maxH: 120, label: "Pérdida en cada paso de descenso" });
+  var ui2 = api.controls(root);
+  function sl(l, a, i, mn, mx) { return ui2.slider({ label: l, min: mn, max: mx, step: 0.1, value: S[a][i], fmt: function (v) { return v.toFixed(1).replace(".", ","); }, onInput: function (v) { S[a][i] = v; S.hist = [loss()]; S.last = null; update(); } }); }
+  sl("x₁ (comedias vistas)", "x", 0, -3, 3); sl("x₂ (películas de acción vistas)", "x", 1, -3, 3); sl("Objetivo t₁ (¿le gustará Toy Story? 1 sí, 0 no)", "t", 0, -1, 2); sl("Objetivo t₂ (¿le gustará Matrix? 1 sí, 0 no)", "t", 1, -1, 2);
+  ui2.slider({ label: "Tamaño del paso (learning rate)", min: 0.01, max: 0.5, step: 0.01, value: S.lr, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.lr = v; update(); } });
 
   function fwd() {
     var A = ACT[S.act], z = [], a = [], j;
@@ -35,6 +37,7 @@ Lab.register("curso3/c3m1-densa-mano", function (root, api) {
     return { f: f, dl: dl, dz: dz, dW: dW, db: dz.slice() };
   }
   function step(n) {
+    S.last = { L: loss(), n: n };
     for (var k = 0; k < n; k++) {
       var g = grad();
       for (var i = 0; i < 2; i++) { S.b[i] -= S.lr * g.db[i]; for (var j = 0; j < 2; j++) S.W[i][j] -= S.lr * g.dW[i][j]; }
@@ -42,7 +45,7 @@ Lab.register("curso3/c3m1-densa-mano", function (root, api) {
     }
     update();
   }
-  function n2(v, k) { return (Math.abs(v) < 0.0005 ? 0 : v).toFixed(k || 3).replace("-", "−"); }
+  function n2(v, k) { return (Math.abs(v) < 0.0005 ? 0 : v).toFixed(k || 3).replace("-", "−").replace(".", ","); }
   S.hist = [loss()];
 
   function draw(ctx, w, h, C) {
@@ -84,18 +87,20 @@ Lab.register("curso3/c3m1-densa-mano", function (root, api) {
     var x0 = 38, y0 = 8, pw = w - x0 - 10, ph = h - y0 - 20;
     D.rect(ctx, x0, y0, pw, ph, C.surface, C.ink, 1.2);
     D.text(ctx, "L", x0 - 8, y0 + 10, { align: "right", size: 11, color: C.muted, mono: true }); D.text(ctx, "0", x0 - 8, y0 + ph, { align: "right", size: 11, color: C.muted, mono: true });
-    D.text(ctx, "pasos →  (" + (n - 1) + ")", x0 + pw / 2, h - 4, { align: "center", size: 11, color: C.muted });
+    D.text(ctx, "pérdida L en cada paso → (" + (n - 1) + " pasos)", x0 + pw / 2, h - 4, { align: "center", size: 11, color: C.muted });
     if (n > 1) D.path(ctx, H.map(function (v, k) { return [x0 + pw * k / Math.max(n - 1, 20), y0 + ph - ph * v / mx]; }), C.terracota, 2.2);
     D.circle(ctx, x0 + pw * (n - 1) / Math.max(n - 1, 20), y0 + ph - ph * H[n - 1] / mx, 3.5, C.terracota, C.paper, 1);
   }
   function update() {
     var g = grad(), f = g.f, s = "";
-    s += "<b>Forward:</b> z₁ = " + n2(S.x[0], 1) + "·" + n2(S.W[0][0], 2) + " + " + n2(S.x[1], 1) + "·" + n2(S.W[1][0], 2) + " + " + n2(S.b[0], 2) + " = " + n2(f.z[0]) + " → a₁ = " + S.act + "(z₁) = <b>" + n2(f.a[0]) + "</b> · " +
-      "z₂ = " + n2(f.z[1]) + " → a₂ = <b>" + n2(f.a[1]) + "</b><br>";
-    s += "<b>Pérdida:</b> L = ½[(" + n2(f.a[0]) + " − " + n2(S.t[0], 1) + ")² + (" + n2(f.a[1]) + " − " + n2(S.t[1], 1) + ")²] = <b>" + n2(f.L, 4) + "</b><br>";
-    s += "<b>Gradiente:</b> δⱼ = (aⱼ − tⱼ)·f′(zⱼ) → δ₁ = " + n2(g.dz[0]) + ", δ₂ = " + n2(g.dz[1]) + "<br>";
-    s += "∂L/∂W = xᵀ·δ → [[" + n2(g.dW[0][0]) + ", " + n2(g.dW[0][1]) + "], [" + n2(g.dW[1][0]) + ", " + n2(g.dW[1][1]) + "]] · ∂L/∂b = δ = [" + n2(g.db[0]) + ", " + n2(g.db[1]) + "]";
-    if (S.act === "relu" && (f.z[0] <= 0 || f.z[1] <= 0)) s += "<br><span class='bad'>Una neurona tiene z ≤ 0: su ReLU vale 0 y su derivada también, así que sus pesos no reciben gradiente («neurona muerta» por ahora).</span>";
+    if (S.last) s += (f.L < S.last.L ? "<span class='good'>✓ " : "<span class='bad'>⚠ ") + (S.last.n === 1 ? "Tras un paso" : "Tras " + S.last.n + " pasos") + ", la pérdida pasa de " + n2(S.last.L, 4) + " a <b>" + n2(f.L, 4) + "</b>.</span><br>";
+    s += "<b>1 · Hacia delante.</b> Neurona 1: z₁ = " + n2(S.x[0], 1) + "·" + n2(S.W[0][0], 2) + " + " + n2(S.x[1], 1) + "·" + n2(S.W[1][0], 2) + " + " + n2(S.b[0], 2) + " = " + n2(f.z[0], 2) + ", y sale a₁ = " + S.act + "(z₁) = <b>" + n2(f.a[0], 2) + "</b>. " +
+      "Neurona 2: z₂ = " + n2(f.z[1], 2) + " → a₂ = <b>" + n2(f.a[1], 2) + "</b>.<br>";
+    s += "<b>2 · Cuánto falla.</b> L = ½[(" + n2(f.a[0], 2) + " − " + n2(S.t[0], 1) + ")² + (" + n2(f.a[1], 2) + " − " + n2(S.t[1], 1) + ")²] = <b>" + n2(f.L, 4) + "</b>.<br>";
+    s += "<b>3 · Hacia atrás.</b> La «culpa» de cada neurona es δ = (lo que sale − lo correcto) × f′(z): δ₁ = " + n2(g.dz[0]) + ", δ₂ = " + n2(g.dz[1]) + ". " +
+      "El gradiente de cada peso es su entrada × la δ de su neurona: ∂L/∂W = [[" + n2(g.dW[0][0]) + ", " + n2(g.dW[0][1]) + "], [" + n2(g.dW[1][0]) + ", " + n2(g.dW[1][1]) + "]].";
+    if (Math.abs(g.dz[0]) < 0.0005 && Math.abs(g.dz[1]) >= 0.0005 && !(S.act === "relu" && f.z[0] <= 0)) s += " Como δ₁ = 0, los pesos de la neurona 1 no se mueven.";
+    if (S.act === "relu" && (f.z[0] <= 0 || f.z[1] <= 0)) s += "<br><span class='bad'>⚠ " + (f.z[0] <= 0 && f.z[1] <= 0 ? "Las dos neuronas tienen" : "La neurona " + (f.z[0] <= 0 ? "1" : "2") + " tiene") + " z ≤ 0: ReLU da 0 y su pendiente también es 0, así que sus pesos <b>no reciben gradiente</b> y no aprenden con este dato.</span>";
     out.set(s + "<br>Pasos dados: " + S.steps);
     view.redraw(); view2.redraw();
   }

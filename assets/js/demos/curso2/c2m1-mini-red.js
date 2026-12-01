@@ -109,14 +109,13 @@ Lab.register("curso2/c2m1-mini-red", function (root, api) {
   var viewL = api.view(colB, { aspect: 2.3, minH: 130, maxH: 200, label: "Pérdida de entrenamiento y de test durante el entrenamiento" });
   var plotL = api.plot(viewL, { xr: [0, 100], yr: [0, 1], xticks: 4, yticks: 2, xlabel: "pasos de entrenamiento", pad: { l: 40, r: 10, t: 22, b: 32 }, xfmt: function (v) { return Math.round(v); } });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
   function rebuild() { stop(); Xtr = toX(train); buildNet(); update(); }
-  ui.select({ label: "Datos", value: S.data, options: Object.keys(DATASETS).map(function (k) { return [k, DATASETS[k]]; }), onChange: function (v) { S.data = v; genData(); rebuild(); } });
-  ui.slider({ label: "Capas ocultas", min: 0, max: 4, step: 1, value: S.layers, fmt: function (v) { return v; }, onInput: function (v) { S.layers = v; rebuild(); } });
-  ui.slider({ label: "Neuronas por capa", min: 1, max: 12, step: 1, value: S.width, fmt: function (v) { return v; }, onInput: function (v) { S.width = v; rebuild(); } });
+  ui.select({ label: "1 · Datos", value: S.data, options: Object.keys(DATASETS).map(function (k) { return [k, DATASETS[k]]; }), onChange: function (v) { S.data = v; genData(); rebuild(); } });
+  ui.slider({ label: "2 · Capas ocultas", min: 0, max: 4, step: 1, value: S.layers, fmt: function (v) { return v; }, onInput: function (v) { S.layers = v; rebuild(); } });
+  ui.slider({ label: "3 · Neuronas por capa", min: 1, max: 12, step: 1, value: S.width, fmt: function (v) { return v; }, onInput: function (v) { S.width = v; rebuild(); } });
   ui.select({ label: "Activación de las capas ocultas", value: S.act, options: Object.keys(ACT).map(function (k) { return [k, ACT[k].name]; }), onChange: function (v) { S.act = v; rebuild(); } });
   ui.select({ label: "Optimizador", value: S.opt, options: [["adam", "Adam"], ["sgd", "SGD (descenso de gradiente simple)"]], onChange: function (v) { S.opt = v; rebuild(); } });
-  ui.slider({ label: "Learning rate (escala logarítmica)", min: -4, max: 0, step: 0.1, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toPrecision(2); }, onInput: function (v) { S.lrExp = v; updateText(); } });
+  ui.slider({ label: "Tamaño del paso (learning rate)", min: -4, max: 0, step: 0.1, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toPrecision(2); }, onInput: function (v) { S.lrExp = v; updateText(); } });
   var btn = ui.button("▶ Entrenar", function () {
     if (S.run) { stop(); return; }
     if (api.reduceMotion) { for (var i = 0; i < 1500; i++) trainStep(); update(); return; }
@@ -125,7 +124,6 @@ Lab.register("curso2/c2m1-mini-red", function (root, api) {
   ui.button("Dar 100 pasos", function () { stop(); for (var i = 0; i < 100; i++) trainStep(); update(); });
   ui.button("Reiniciar pesos", function () { S.seed++; rebuild(); });
   ui.button("Otros datos", function () { S.dseed++; genData(); rebuild(); });
-  api.legend(root, [[C0.cobalto, "le gusta la peli (clase 1)"], [C0.terracota, "no le gusta (clase 0)"], [C0.muted, "punto lleno = usuario de entrenamiento · aro = usuario de test (la red no lo ve)"]]);
   var loop = api.loop(function () { for (var i = 0; i < STEPS_PER_FRAME; i++) trainStep(); update(); if (S.step > 40000) { stop(); return false; } }, { fps: 30 });
   function stop() { S.run = false; if (loop) loop.stop(); btn.textContent = "▶ Entrenar"; }
 
@@ -183,7 +181,7 @@ Lab.register("curso2/c2m1-mini-red", function (root, api) {
     D.path(ctx, H.map(function (q) { return [plotL.x(q[0]), plotL.y(Math.min(q[1], ymax))]; }), C.cobalto, 2.5);
     ctx.restore();
     D.line(ctx, plotL.box.x, 11, plotL.box.x + 22, 11, C.cobalto, 2.5);
-    D.text(ctx, "pérdida train", plotL.box.x + 27, 15, { size: 11, color: C.cobaltoInk, weight: 600 });
+    D.text(ctx, "entrenamiento", plotL.box.x + 27, 15, { size: 11, color: C.cobaltoInk, weight: 600 });
     D.line(ctx, plotL.box.x + plotL.box.w * 0.55, 11, plotL.box.x + plotL.box.w * 0.55 + 22, 11, C.terracota, 2.5, [5, 3]);
     D.text(ctx, "test", plotL.box.x + plotL.box.w * 0.55 + 27, 15, { size: 11, color: C.terracotaInk, weight: 600 });
   }
@@ -191,14 +189,15 @@ Lab.register("curso2/c2m1-mini-red", function (root, api) {
   function updateText() {
     var np = net.p.length, ltr = evalLoss(train), lte = evalLoss(test), atr = evalAcc(train), ate = evalAcc(test), msg = "";
     var gap = atr - ate;
-    if (S.step === 0) msg = "Pulsa «Entrenar». La red empieza con pesos al azar: la frontera no significa nada todavía.";
-    else if (S.layers === 0 && S.data !== "moons" && ate < 0.8) msg = "Sin capas ocultas la red es UNA neurona (una regresión logística): solo sabe dibujar una recta. Añade capas ocultas.";
-    else if (atr >= 0.9 && ate >= 0.9 && gap < 0.07) msg = "<span class='good'>La red ha aprendido el patrón y generaliza: acierta casi igual en train y en test.</span>";
-    else if (atr >= 0.9 && gap >= 0.08) msg = "<span class='bad'>Sobreajuste: acierta mucho más en train que en test (está memorizando ruido).</span>";
-    else if (atr < 0.85) msg = "Todavía no ha aprendido (acierto de train " + (atr * 100).toFixed(0) + " %): entrena más pasos, o prueba más neuronas / capas, otra activación o un learning rate distinto.";
+    if (S.step === 0) msg = "Pulsa «▶ Entrenar» o «Dar 100 pasos». La red empieza con pesos al azar: el fondo de colores aún no significa nada.";
+    else if (S.layers === 0 && S.data !== "moons" && ate < 0.8) msg = "<span class='bad'>⚠ Sin capas ocultas la red es una sola neurona (como la de la lección 1): solo sabe partir el plano con una recta, y estos datos no se separan así. Añade capas ocultas.</span>";
+    else if (atr >= 0.9 && ate >= 0.9 && gap < 0.07) msg = "<span class='good'>✓ Ha aprendido el patrón y generaliza: acierta casi igual con los usuarios que ha visto y con los nuevos.</span>";
+    else if (atr >= 0.9 && gap >= 0.08) msg = "<span class='bad'>⚠ Sobreajuste: acierta mucho más con los usuarios que ha visto que con los nuevos (está memorizando).</span>";
+    else if (atr < 0.85) msg = "Todavía no ha aprendido: entrena más pasos, o prueba más neuronas o capas, otra activación u otro tamaño de paso.";
     else msg = "Casi: sigue entrenando un poco más.";
-    out.set("Paso <b>" + S.step + "</b> · parámetros: <b>" + np + "</b> · learning rate = <b>" + Math.pow(10, S.lrExp).toPrecision(2) + "</b><br>" +
-      "Pérdida train = <b>" + ltr.toFixed(3) + "</b> · test = <b>" + lte.toFixed(3) + "</b> · acierto train = <b>" + (atr * 100).toFixed(0) + " %</b> · test = <b>" + (ate * 100).toFixed(0) + " %</b><br>" + msg);
+    out.set("Llevas <b>" + S.step + "</b> pasos de entrenamiento con una red de <b>" + np + "</b> parámetros.<br>" +
+      "Acierta el <b>" + (atr * 100).toFixed(0) + " %</b> de los usuarios con los que entrena y el <b>" + (ate * 100).toFixed(0) + " %</b> de los de test, que nunca ha visto " +
+      "(pérdida " + ltr.toFixed(3) + " y " + lte.toFixed(3) + ").<br>" + msg);
   }
   function update() { updateText(); view.redraw(); viewN.redraw(); viewL.redraw(); }
 

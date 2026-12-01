@@ -54,9 +54,8 @@ Lab.register("curso2/c2m4-generacion", function (root, api) {
     R = { items: items, via: base.via, H: H, nkeep: items.filter(function (o) { return o.keep; }).length };
   }
 
-  var view = api.view(root, { aspect: 2.3, minH: 270, maxH: 310, label: "Probabilidad de cada palabra candidata para el siguiente token, antes y después de aplicar temperatura, top-k y top-p" });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
+  var view = api.view(root, { aspect: 2.3, minH: 270, maxH: 310, label: "Probabilidad de cada palabra candidata para el siguiente token, antes y después de aplicar temperatura, top-k y top-p" });
   ui.select({ label: "Empezar con…", value: "el", options: [["el", "el"], ["el capitán", "el capitán"], ["el loro", "el loro"], ["la sirena", "la sirena"], ["la luna", "la luna"]], onChange: function (v) { reset(v); } });
   ui.segmented({ label: "Contexto que mira el modelo", value: 1, options: [[1, "1 palabra"], [2, "2 palabras"]], onChange: function (v) { S.order = v; update(); } });
   ui.slider({ label: "Temperatura T", min: 0.1, max: 3, step: 0.05, value: S.T, fmt: function (v) { return n(v, 2); }, onInput: function (v) { S.T = v; update(); } });
@@ -66,7 +65,6 @@ Lab.register("curso2/c2m4-generacion", function (root, api) {
   ui.button("Generar hasta el punto", function () { var g = 0; while (S.ctx[S.ctx.length - 1] !== "." && g++ < 14) step(true); update(); });
   ui.button("Borrar y volver a empezar", function () { reset(S.start || "el"); });
   S.start = "el";
-  api.legend(root, [[C0.line, "probabilidad original del corpus (T = 1)"], [C0.cobalto, "probabilidad final con tus ajustes"], [C0.muted, "candidata descartada"]]);
 
   function reset(v) { S.start = v; S.ctx = v.split(" "); S.last = null; update(); }
   function step(quiet) {
@@ -81,7 +79,7 @@ Lab.register("curso2/c2m4-generacion", function (root, api) {
 
   function draw(ctx, w, h, C) {
     var items = R.items.slice(0, 9), rowH = Math.min(26, (h - 36) / Math.max(items.length, 1)), L = 62, Rr = 64, bw = w - L - Rr - 8, i;
-    D.text(ctx, "Siguiente palabra tras " + R.via + " (" + R.items.length + " candidatas en el corpus)", 8, 15, { size: 11.5, color: C.ink2, weight: 500 });
+    D.text(ctx, "Candidatas para seguir tras " + R.via + " (" + R.items.length + ")", 8, 15, { size: 11.5, color: C.ink2, weight: 500 });
     items.forEach(function (o, k) {
       var y = 28 + k * rowH;
       D.text(ctx, o.t, L - 8, y + rowH * 0.62, { size: 12, align: "right", weight: o.keep ? 600 : 400, color: o.keep ? C.ink : C.muted });
@@ -89,7 +87,6 @@ Lab.register("curso2/c2m4-generacion", function (root, api) {
       if (o.keep) D.rect(ctx, L, y + rowH * 0.28, bw * o.p2, rowH * 0.44, C.cobalto);
       else D.text(ctx, "descartada", L + bw * Math.max(o.p0, 0.02) + 6, y + rowH * 0.62, { size: 11, color: C.muted });
       D.text(ctx, o.keep ? n(o.p2 * 100, 1) + " %" : n(o.p1 * 100, 1) + " %", w - 6, y + rowH * 0.62, { size: 11, mono: true, align: "right", color: o.keep ? C.cobaltoInk : C.muted });
-      if (S.last && S.ctx.length > 1 && o.t === S.last.t) D.rect(ctx, 4, y + 1, w - 8, rowH - 2, null, C.terracota, 2);
     });
     if (R.items.length > 9) D.text(ctx, "… y " + (R.items.length - 9) + " candidatas más (menos probables)", 8, h - 6, { size: 11, color: C.muted });
   }
@@ -98,11 +95,15 @@ Lab.register("curso2/c2m4-generacion", function (root, api) {
 
   function update() {
     compute(); view.redraw();
-    var txt = S.ctx.join(" ");
-    out.set("Texto: <b>" + txt + "</b>" + (S.ctx[S.ctx.length - 1] === "." ? " <span class='good'>(fin de frase)</span>" : "") + "<br>" +
-      "Candidatas: " + R.items.length + " → se quedan <b>" + R.nkeep + "</b> · entropía de la distribución final: <b>" + n(R.H, 2) + "</b> bits" +
-      (S.last ? "<br>Última elegida: «<b>" + S.last.t + "</b>» (probabilidad " + n(S.last.p * 100, 1) + " %)" : "") +
-      (R.nkeep === 1 ? "<br><span class='bad'>Una sola candidata: es decodificación voraz (greedy), siempre sale lo mismo.</span>" : S.T > 2 ? "<br><span class='bad'>T alta: las poco probables ganan peso.</span>" : ""));
+    var txt = S.ctx.join(" "), fin = S.ctx[S.ctx.length - 1] === ".", top = R.items.filter(function (o) { return o.keep; })[0];
+    out.set("Texto hasta ahora: <b>" + txt + "</b>" + (fin ? " <span class='good'>✓ frase terminada</span>" : "") +
+      (S.last ? "<br>La última palabra, «<b>" + S.last.t + "</b>», salió en un sorteo en el que tenía un <b>" + n(S.last.p * 100, 1) + " %</b> de probabilidad." : "") +
+      (fin ? "" : "<br>Para seguir tras " + R.via + ", el corpus tiene " + R.items.length + " candidata" + (R.items.length > 1 ? "s" : "") + "; con tus ajustes quedan <b>" + R.nkeep + "</b>. La favorita ahora es «<b>" + top.t + "</b>» (" + n(top.p2 * 100, 1) + " %).") +
+      (fin ? "<br>Pulsa «Borrar y volver a empezar» para otra frase." :
+       R.items.length === 1 ? "<br>Tras " + R.via + " el corpus solo conoce una continuación: no hay nada que sortear." :
+       R.nkeep === 1 ? "<br><span class='bad'>⚠ Solo queda una candidata: saldrá siempre la misma frase (decodificación voraz o <i>greedy</i>).</span>" :
+       S.T > 2 ? "<br><span class='bad'>⚠ T alta: las palabras raras ganan peso y el texto se vuelve más imprevisible.</span>" :
+       S.T < 0.5 ? "<br>T baja: las favoritas ganan todavía más peso; el texto será seguro y repetitivo." : ""));
   }
   update();
 });

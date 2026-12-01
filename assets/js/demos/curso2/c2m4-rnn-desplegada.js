@@ -40,18 +40,16 @@ Lab.register("curso2/c2m4-rnn-desplegada", function (root, api) {
     if (S.sel > S.T) S.sel = S.T;
   }
 
-  var view = api.view(root, { aspect: 2.5, minH: 230, maxH: 330, label: "RNN desplegada en el tiempo: una caja por paso, con la entrada x, el estado oculto h y las flechas de memoria" });
-  var view2 = api.view(root, { aspect: 4.2, minH: 120, maxH: 190, label: "Cuánto cambia el estado h de cada paso si se cambia el primer valor x1" });
   var ui = api.controls(root);
   var out = api.readout(root);
-  var tab = api.table(root, ["t", "x", "z1", "z2", "h1", "h2"]);
+  var view = api.view(root, { aspect: 2.5, minH: 230, maxH: 330, label: "RNN desplegada en el tiempo: una caja por paso, con la entrada x, el estado oculto h y las flechas de memoria" });
+  var view2 = api.view(root, { aspect: 4.2, minH: 120, maxH: 190, label: "Cuánto cambia el estado h de cada paso si se cambia el primer valor x1" });
+  var tab = api.table(root, ["Paso", "Acción x", "Memoria h"]);
 
-  ui.slider({ label: "Capítulos vistos (pasos)", min: 1, max: 8, step: 1, value: S.T, fmt: function (v) { return v; }, onInput: function (v) { S.T = v; S.sel = v; update(); } });
-  ui.slider({ label: "Acción del capítulo 1 (x₁)", min: -2, max: 2, step: 0.1, value: S.x1, fmt: function (v) { return n(v, 1); }, onInput: function (v) { S.x1 = v; update(); } });
-  ui.segmented({ label: "Acción del resto de capítulos", value: S.preset, options: [["texto", "2, 0, 0…"], ["pulso", "todo 0"], ["escalon", "= x₁"], ["azar", "al azar"]], onChange: function (v) { S.preset = v; update(); } });
+  ui.slider({ label: "1 · Capítulos vistos (pasos)", min: 1, max: 8, step: 1, value: S.T, fmt: function (v) { return v; }, onInput: function (v) { S.T = v; S.sel = v; update(); } });
+  ui.slider({ label: "2 · Acción del capítulo 1 (x₁)", min: -2, max: 2, step: 0.1, value: S.x1, fmt: function (v) { return n(v, 1); }, onInput: function (v) { S.x1 = v; update(); } });
+  ui.segmented({ label: "3 · Acción del resto de capítulos", value: S.preset, options: [["texto", "2, 0, 0…"], ["pulso", "todo 0"], ["escalon", "= x₁"], ["azar", "al azar"]], onChange: function (v) { S.preset = v; update(); } });
 
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "neurona 1 (h₁)"], [C0.terracota, "neurona 2 (h₂)"]]);
 
   var BARS = 26;
   function cellGeom(w, T) {
@@ -61,7 +59,7 @@ Lab.register("curso2/c2m4-rnn-desplegada", function (root, api) {
   function draw(ctx, w, h, C) {
     var T = S.T, g = cellGeom(w, T), t, wide = g.cw >= 62;
     var yBars = 52, yBox = h * 0.5, bh = 44, yIn = h - 38;
-    D.text(ctx, "mismas matrices Wₓ, Wₕ, b en todos los pasos", w / 2, 16, { size: 11.5, color: C.muted, align: "center" });
+    D.text(ctx, "la misma neurona (mismos pesos) en todos los pasos", w / 2, 16, { size: 11.5, color: C.muted, align: "center" });
     for (t = 0; t < T; t++) {
       var cx = g.padL + g.cw * (t + 0.5), bx = cx - g.bw / 2, s = A[t], on = (t + 1 === S.sel);
       if (on) D.rect(ctx, g.padL + g.cw * t + 1, 26, g.cw - 2, h - 30, C.markerWash || C.cobaltoWash);
@@ -91,11 +89,10 @@ Lab.register("curso2/c2m4-rnn-desplegada", function (root, api) {
     }
     var bx0 = g.padL + g.cw * 0.5 - g.bw / 2;
     if (bx0 - g.padL >= 64) D.text(ctx, "h₀ = 0", g.padL + 2, yBox + 10 + 44 / 2 + 4, { size: 11, color: C.muted });
-    else D.text(ctx, "h₀ = 0", g.padL, yBox + 4, { size: 11, color: C.muted });
   }
   function draw2(ctx, w, h, C) {
     var T = S.T, g = cellGeom(w, T), t, mx = Math.max.apply(null, dh.concat([0.05])), base = h - 26, top = 24;
-    D.text(ctx, w < 440 ? "Cuánto cambia hₜ si x₁ sube 0,5 (distancia entre h)" : "Cuánto cambia hₜ si cambio x₁ en +0,5 (distancia entre los dos h)", 14, 14, { size: w < 440 ? 11 : 11.5, color: C.ink2, weight: 500 });
+    D.text(ctx, w < 440 ? "¿Recuerda aún el capítulo 1? (cambio si x₁ sube 0,5)" : "¿Recuerda aún el capítulo 1? Cuánto cambia cada memoria h si x₁ sube 0,5", 14, 14, { size: w < 440 ? 11 : 11.5, color: C.ink2, weight: 500 });
     D.line(ctx, g.padL, base, w - 14, base, C.line, 1);
     for (t = 0; t < T; t++) {
       var cx = g.padL + g.cw * (t + 0.5), bh2 = (base - top - 4) * dh[t] / mx;
@@ -116,14 +113,17 @@ Lab.register("curso2/c2m4-rnn-desplegada", function (root, api) {
     compute();
     view.redraw(); view2.redraw();
     var s = A[S.sel - 1], t = S.sel;
-    var rows = A.map(function (q, k) { return [k + 1, n(q.x, 2), n(q.z[0], 3), n(q.z[1], 3), n(q.h[0], 3), n(q.h[1], 3)]; });
-    tab.set(rows);
-    var last = dh[S.T - 1], first = dh[0];
-    out.set("Paso seleccionado (haz clic en una caja): <b>t = " + t + "</b><br>" +
-      "z₁ = 1·" + n(s.x, 1) + " + 0,5·" + n(s.hPrev[0], 3) + " + 0,5·" + n(s.hPrev[1], 3) + " = <b>" + n(s.z[0], 3) + "</b> → h₁ = tanh(z₁) = <b>" + n(s.h[0], 3) + "</b><br>" +
-      "z₂ = −1·" + n(s.x, 1) + " − 0,5·" + n(s.hPrev[0], 3) + " + 0,5·" + n(s.hPrev[1], 3) + " = <b>" + n(s.z[1], 3) + "</b> → h₂ = tanh(z₂) = <b>" + n(s.h[1], 3) + "</b><br>" +
-      "Efecto de x₁ en el último estado: <b>" + n(last, 3) + "</b> (en h₁ era " + n(first, 3) + ")" +
-      (S.T >= 4 ? (last < first * 0.5 ? "<br><span class='bad'>La primera entrada casi se ha olvidado: la memoria se desvanece paso a paso.</span>" : "<br><span class='good'>Todavía se nota la primera entrada.</span>") : ""));
+    tab.set(A.map(function (q, k) { return [k + 1, n(q.x, 1), "(" + n(q.h[0]) + "; " + n(q.h[1]) + ")"]; }));
+    var last = dh[S.T - 1], first = dh[0], hp = s.hPrev;
+    function par(v) { return v < 0 ? "(" + n(v) + ")" : n(v); }
+    out.set("<b>Paso " + t + "</b> (toca otra caja para ver otra): la acción de este capítulo es <b>" + n(s.x, 1) + "</b> y la memoria que trae es " +
+      (t === 1 ? "h₀ = (0; 0): vacía, así que solo cuenta la entrada." : "h" + (t - 1) + " = (" + n(hp[0]) + "; " + n(hp[1]) + ").") +
+      "<br>Neurona 1: 1 × " + par(s.x) + " + 0,5 × " + par(hp[0]) + " + 0,5 × " + par(hp[1]) + " = " + n(s.z[0]) + " → tanh → <b>" + n(s.h[0]) + "</b>" +
+      "<br>Neurona 2: −1 × " + par(s.x) + " − 0,5 × " + par(hp[0]) + " + 0,5 × " + par(hp[1]) + " = " + n(s.z[1]) + " → tanh → <b>" + n(s.h[1]) + "</b>" +
+      "<br>Nueva memoria h" + t + " = <b>(" + n(s.h[0]) + "; " + n(s.h[1]) + ")</b>." +
+      (Math.abs(s.x) < 1e-9 && t > 1 ? " <span class='good'>✓ La acción de hoy es 0, pero la memoria no: es lo que recuerda de los capítulos anteriores.</span>" : "") +
+      (S.T >= 2 ? "<br>¿Recuerda aún el capítulo 1? Si x₁ fuera 0,5 más alto, la última memoria cambiaría <b>" + n(last, 3) + "</b> (justo después cambiaba " + n(first, 3) + "). " +
+        (last < first * 0.2 ? "<span class='bad'>⚠ Casi lo ha olvidado.</span>" : last < first * 0.5 ? "<span class='bad'>⚠ Se va olvidando.</span>" : "<span class='good'>✓ Todavía se nota.</span>") : ""));
   }
   update();
 });

@@ -156,6 +156,7 @@ Lab.register("curso5/c5m2-laboratorio", function (root, api) {
   })();
   /* ===== fin del motor ===== */
 
+  function pot(e) { var m = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" }; return "10" + String(e).split("").map(function (c) { return m[c]; }).join(""); }
   var S = { kind: "moons", depth: 6, width: 16, act: "sigmoid", init: "default", drop: 0, bn: false, opt: "sgd", lrExp: -1, seed: 1, run: false };
   var DS = { moons: "Dos lunas (dos géneros)", circles: "Círculos (un género rodea al otro)", spiral: "Espiral (géneros entrelazados)", xor: "XOR (géneros en diagonal)" };
   var INIT = { small: "Pequeños N(0; 0,05)", default: "Por defecto de nn.Linear", xavier: "Xavier (uniforme)", he: "He (normal)", big: "Grandes N(0; 1)" };
@@ -171,30 +172,28 @@ Lab.register("curso5/c5m2-laboratorio", function (root, api) {
   }
   function setAll(o) { Object.keys(o).forEach(function (k) { S[k] = o[k]; }); build(); syncers.forEach(function (f) { f(); }); }
 
-  var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
-  row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
-  var vM = api.view(colA, { aspect: 1.1, minH: 230, maxH: 350, label: "Frontera de decisión de tu red entre dos géneros y películas de entrenamiento" });
-  var pM = api.plot(vM, { xr: [-2, 2], yr: [-2, 2], xticks: 4, yticks: 4, pad: { l: 30, r: 8, t: 14, b: 24 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
-  var vL = api.view(colB, { aspect: 1.1, minH: 230, maxH: 350, label: "Pérdida de entrenamiento y de test a lo largo del entrenamiento" });
-  var pL = api.plot(vL, { xr: [0, 500], yr: [-3, 1], xticks: 4, yticks: 4, xlabel: "pasos", pad: { l: 42, r: 18, t: 14, b: 32 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return "1e" + Math.round(v); } });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
   var cK = ui.select({ label: "Datos", value: S.kind, options: Object.keys(DS).map(function (k) { return [k, DS[k]]; }), onChange: function (v) { S.kind = v; build(); } });
   var cD = ui.slider({ label: "Capas ocultas", min: 1, max: 10, step: 1, value: S.depth, onInput: function (v) { S.depth = v; build(); } });
   var cW = ui.slider({ label: "Neuronas por capa", min: 4, max: 32, step: 4, value: S.width, onInput: function (v) { S.width = v; build(); } });
   var cA = ui.select({ label: "Activación", value: S.act, options: [["sigmoid", "Sigmoide"], ["tanh", "tanh"], ["relu", "ReLU"]], onChange: function (v) { S.act = v; build(); } });
-  var cI = ui.select({ label: "Inicialización", value: S.init, options: Object.keys(INIT).map(function (k) { return [k, INIT[k]]; }), onChange: function (v) { S.init = v; build(); } });
-  var cDr = ui.slider({ label: "Dropout p (prob. de apagar)", min: 0, max: 0.6, step: 0.1, value: S.drop, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.drop = v; build(); } });
-  var cB = ui.toggle({ label: "BatchNorm antes de cada activación", value: S.bn, onChange: function (v) { S.bn = v; build(); } });
+  var cI = ui.select({ label: "Pesos de partida (inicialización)", value: S.init, options: Object.keys(INIT).map(function (k) { return [k, INIT[k]]; }), onChange: function (v) { S.init = v; build(); } });
+  var cDr = ui.slider({ label: "Dropout: probabilidad de apagar (p)", min: 0, max: 0.6, step: 0.1, value: S.drop, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.drop = v; build(); } });
   var cO = ui.select({ label: "Optimizador", value: S.opt, options: Object.keys(OPT).map(function (k) { return [k, OPT[k]]; }), onChange: function (v) { S.opt = v; build(); } });
-  var cL = ui.slider({ label: "Learning rate (escala log)", min: -4, max: 0, step: 0.25, value: S.lrExp, fmt: function (v) { return Math.pow(10, v).toPrecision(2); }, onInput: function (v) { S.lrExp = v; net.cfg.lr = Math.pow(10, v); update(); } });
+  var cL = ui.slider({ label: "Tamaño del paso (learning rate)", min: -4, max: 0, step: 0.25, value: S.lrExp, fmt: function (v) { return String(+Math.pow(10, v).toPrecision(2)).replace(".", ","); }, onInput: function (v) { S.lrExp = v; net.cfg.lr = Math.pow(10, v); update(); } });
+  var cB = ui.toggle({ label: "BatchNorm antes de cada activación", value: S.bn, onChange: function (v) { S.bn = v; build(); } });
   var btn = ui.button("▶ Entrenar", function () { if (S.run) { stop(); return; } if (api.reduceMotion) { for (var i = 0; i < 500; i++) one(); update(); return; } S.run = true; btn.textContent = "❚❚ Pausa"; loop.start(); }, "primary");
   ui.button("Dar 100 pasos", function () { stop(); for (var i = 0; i < 100; i++) one(); update(); });
   ui.button("Receta mala", function () { setAll({ depth: 6, width: 16, act: "sigmoid", init: "default", drop: 0, bn: false, opt: "sgd", lrExp: -1 }); });
   ui.button("Receta buena", function () { setAll({ depth: 6, width: 16, act: "relu", init: "he", drop: 0.2, bn: true, opt: "adam", lrExp: -2 }); });
   ui.button("Otros pesos", function () { S.seed++; build(); });
   syncers.push(function () { [[cK, S.kind], [cD, S.depth], [cW, S.width], [cA, S.act], [cI, S.init], [cDr, S.drop], [cB, S.bn], [cO, S.opt], [cL, S.lrExp]].forEach(function (p) { if (p[0] && p[0].set) p[0].set(p[1], true); }); });
-  api.legend(root, [[C0.cobalto, "pérdida de entrenamiento"], [C0.terracota, "pérdida de test (300 películas nuevas)"]]);
+  var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
+  row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
+  var vM = api.view(colA, { aspect: 1.1, minH: 230, maxH: 350, label: "Frontera de decisión de tu red entre dos géneros y películas de entrenamiento" });
+  var pM = api.plot(vM, { xr: [-2, 2], yr: [-2, 2], xticks: 4, yticks: 4, pad: { l: 30, r: 8, t: 14, b: 24 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
+  var vL = api.view(colB, { aspect: 1.1, minH: 230, maxH: 350, label: "Pérdida de entrenamiento y de test a lo largo del entrenamiento" });
+  var pL = api.plot(vL, { xr: [0, 500], yr: [-3, 1], xticks: 4, yticks: 4, xlabel: "pasos", ylabel: "pérdida", pad: { l: 50, r: 18, t: 14, b: 32 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return pot(Math.round(v)); } });
   var loop = api.loop(function () { for (var i = 0; i < 5; i++) one(); update(); if (net.t >= MAXT) { stop(); return false; } }, { fps: 30 });
   function stop() { S.run = false; if (loop) loop.stop(); if (btn) btn.textContent = "▶ Entrenar"; }
   function one() { if (net.broken || net.t >= MAXT) return; net.step(); if (net.t % 5 === 0 || net.t < 10) { hist.tr.push([net.t, net.loss]); hist.te.push([net.t, net.evalSet(data.te).loss]); } }
@@ -207,7 +206,7 @@ Lab.register("curso5/c5m2-laboratorio", function (root, api) {
     D.path(ctx, hist.te.map(function (q) { return [pL.x(q[0]), pL.y(lg(q[1]))]; }), C.terracota, 2.4);
     D.path(ctx, hist.tr.map(function (q) { return [pL.x(q[0]), pL.y(lg(q[1]))]; }), C.cobalto, 2.4);
     ctx.restore();
-    D.text(ctx, "0,693 = moneda", pL.box.x + pL.box.w - 4, pL.y(Math.log10(Math.LN2)) - 5, { size: 10.5, align: "right", color: C.muted });
+    D.text(ctx, "0,693 = no aprende", pL.box.x + pL.box.w - 4, pL.y(Math.log10(Math.LN2)) - 5, { size: 11, align: "right", color: C.muted });
   }
   function drawM(ctx, w, h, C) {
     pM.axes(ctx); var b = pM.box, G = 32, X = [], i, j;
@@ -218,19 +217,26 @@ Lab.register("curso5/c5m2-laboratorio", function (root, api) {
     data.tr.forEach(function (p) { D.circle(ctx, pM.x(p.x), pM.y(p.y), 3.8, p.l ? C.terracota : C.cobalto, C.paper, 1); });
     ctx.restore();
     D.text(ctx, "paso " + net.t + " de " + MAXT, b.x + 2, 11, { size: 11, color: C.ink2, weight: 600 });
-    D.text(ctx, "→ humor · ↑ tensión", b.x + b.w - 2, b.y + b.h - 5, { size: 10, color: C.muted, align: "right" });
+    D.text(ctx, "→ humor · ↑ tensión", b.x + b.w - 2, b.y + b.h - 5, { size: 11, color: C.muted, align: "right" });
   }
   build();
   vM.draw(drawM); vL.draw(drawL);
-  function sci(v) { if (!isFinite(v)) return "—"; var e = v.toExponential(1).split("e"); return e[0] + "·10<sup>" + String(parseInt(e[1], 10)).replace("-", "−") + "</sup>"; }
+  function sci(v) { if (!isFinite(v)) return "—"; var e = v.toExponential(1).split("e"); return e[0].replace(".", ",") + "·10<sup>" + String(parseInt(e[1], 10)).replace("-", "−") + "</sup>"; }
+  function c3(v) { return v.toFixed(3).replace(".", ","); }
   function update() {
-    var ev = net.t ? net.evalSet(data.te) : null, g = net.gn, n = g.length, v;
-    if (net.broken) v = "<span class='bad'>Los pesos se han vuelto infinitos (NaN). Baja el learning rate o cambia de activación.</span>";
-    else if (net.t < 2) v = "Pulsa «Receta mala» y luego «Entrenar»; después «Receta buena» y compara.";
-    else if (net.loss > 0.68 && net.t > 200) v = "<span class='bad'>Pérdida ≈ 0,693: la red no aprende. Mira el cociente de gradientes: probablemente las primeras capas no reciben señal.</span>";
-    else if (ev && ev.acc > 0.9) v = "<span class='good'>Buena red: " + (100 * ev.acc).toFixed(0) + " % de acierto en películas que no ha visto.</span>";
+    var ev = net.t ? net.evalSet(data.te) : null, g = net.gn, n = g.length, v, txt;
+    txt = "Tu red tiene <b>" + net.nParams.toLocaleString("es-ES") + "</b> parámetros. ";
+    if (!net.t) txt += "Aún no ha entrenado: pulsa <b>Receta mala</b> y luego <b>Dar 100 pasos</b> (o <b>▶ Entrenar</b>).";
+    else {
+      txt += "Paso <b>" + net.t + "</b>. Pérdida con las películas de entreno: <b>" + c3(net.loss) + "</b> (azul); con 300 películas nuevas: <b>" + c3(ev.loss) + "</b> (naranja). Acierta el <b>" + (100 * ev.acc).toFixed(0) + " %</b> de las nuevas." +
+        "<br>Señal (gradiente) que llega a la capa 1: <b>" + sci(g[0]) + "</b>; a la última: <b>" + sci(g[n - 1]) + "</b>.";
+    }
+    if (net.broken) v = "<span class='bad'>⚠ Los pesos se han vuelto infinitos: el gradiente explotó. Baja el tamaño del paso o cambia de activación.</span>";
+    else if (!net.t) v = "";
+    else if (net.loss > 0.68 && net.t > 200) v = "<span class='bad'>⚠ La pérdida sigue en 0,693: la red no aprende nada. Mira la señal de la capa 1: casi no le llega gradiente.</span>";
+    else if (ev && ev.acc > 0.9) v = "<span class='good'>✓ Buena red: acierta el " + (100 * ev.acc).toFixed(0) + " % de las películas que no ha visto nunca.</span>";
     else v = "Entrenando…";
-    out.set("Parámetros entrenables: <b>" + net.nParams.toLocaleString("de-DE") + "</b> · paso <b>" + net.t + "</b> · pérdida train = <b>" + (net.t ? net.loss.toFixed(3) : "—") + "</b> · test = <b>" + (ev ? ev.loss.toFixed(3) : "—") + "</b> · acierto test = <b>" + (ev ? (100 * ev.acc).toFixed(0) + " %" : "—") + "</b><br>Gradiente capa 1 = <b>" + (net.t ? sci(g[0]) : "—") + "</b> · última capa = <b>" + (net.t ? sci(g[n - 1]) : "—") + "</b> · cociente = <b>" + (net.t ? sci(g[0] / g[n - 1]) : "—") + "</b><br>" + v);
+    out.set(txt + (v ? "<br>" + v : ""));
     vM.redraw(); vL.redraw();
   }
   update();

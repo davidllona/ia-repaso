@@ -11,11 +11,10 @@ Lab.register("curso5/c5m1-forward-red", function (root, api) {
     leaky: { n: "LeakyReLU (0.1)", f: function (z) { return z > 0 ? z : 0.1 * z; } },
     id: { n: "ninguna (identidad)", f: function (z) { return z; } }
   };
-  var NAMES = { w11: "W1[0,0]  (x1 → h1)", w12: "W1[0,1]  (x2 → h1)", w21: "W1[1,0]  (x1 → h2)", w22: "W1[1,1]  (x2 → h2)",
-    b1: "b1[0]  (bias de h1)", b2: "b1[1]  (bias de h2)", v1: "W2[0,0]  (h1 → salida)", v2: "W2[0,1]  (h2 → salida)", c: "b2[0]  (bias de la salida)" };
+  var NAMES = { w11: "peso x1 → h1  (W1[0,0])", w12: "peso x2 → h1  (W1[0,1])", w21: "peso x1 → h2  (W1[1,0])", w22: "peso x2 → h2  (W1[1,1])",
+    b1: "sesgo de h1  (b1[0])", b2: "sesgo de h2  (b1[1])", v1: "peso h1 → salida  (W2[0,0])", v2: "peso h2 → salida  (W2[0,1])", c: "sesgo de la salida  (b2[0])" };
   var DEFAULTS = JSON.parse(JSON.stringify(W));
 
-  var view = api.view(root, { aspect: 1.75, minH: 300, maxH: 400, label: "Red 2-2-1 que calcula la probabilidad de que un usuario termine la serie, con el valor de cada neurona y el peso de cada conexión" });
   var ui = api.controls(root), out = api.readout(root);
   var sel = "w11";
 
@@ -27,14 +26,15 @@ Lab.register("curso5/c5m1-forward-red", function (root, api) {
   }
   function n2(v) { var s = (Math.abs(v) < 0.005 ? 0 : v).toFixed(2); return s.replace("-", "−"); }
 
-  ui.slider({ label: "x1 · gusto por la acción", min: -3, max: 3, step: 0.1, value: S.x1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x1 = v; update(); } });
-  ui.slider({ label: "x2 · gusto por la comedia", min: -3, max: 3, step: 0.1, value: S.x2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x2 = v; update(); } });
-  ui.select({ label: "Activación de la capa oculta", value: S.act, options: Object.keys(ACT).map(function (k) { return [k, ACT[k].n]; }), onChange: function (v) { S.act = v; update(); } });
-  var selW = ui.select({ label: "Parámetro que quieres cambiar", value: sel, options: Object.keys(NAMES).map(function (k) { return [k, NAMES[k]]; }),
+  ui.slider({ label: "1 · Gusto por la acción (x1)", min: -3, max: 3, step: 0.1, value: S.x1, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x1 = v; update(); } });
+  ui.slider({ label: "2 · Gusto por la comedia (x2)", min: -3, max: 3, step: 0.1, value: S.x2, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x2 = v; update(); } });
+  ui.select({ label: "3 · Activación de la capa oculta", value: S.act, options: Object.keys(ACT).map(function (k) { return [k, ACT[k].n]; }), onChange: function (v) { S.act = v; update(); } });
+  var selW = ui.select({ label: "Peso o sesgo que quieres cambiar", value: sel, options: Object.keys(NAMES).map(function (k) { return [k, NAMES[k]]; }),
     onChange: function (v) { sel = v; sW.set(W[v], true); } });
-  var sW = ui.slider({ label: "valor de ese parámetro", min: -3, max: 3, step: 0.1, value: W[sel], fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { W[sel] = v; update(); } });
+  var sW = ui.slider({ label: "Su valor", min: -3, max: 3, step: 0.1, value: W[sel], fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { W[sel] = v; update(); } });
   ui.button("Restaurar los pesos del ejemplo", function () { Object.keys(DEFAULTS).forEach(function (k) { W[k] = DEFAULTS[k]; }); sW.set(W[sel], true); update(); });
 
+  var view = api.view(root, { aspect: 1.75, minH: 300, maxH: 400, label: "Red 2-2-1 que calcula la probabilidad de que un usuario termine la serie, con el valor de cada neurona y el peso de cada conexión" });
   view.draw(function (ctx, w, h, C) {
     var r = Math.max(17, Math.min(23, w / 17)), cx = [w * 0.13, w * 0.5, w * 0.87];
     var yIn = [h * 0.27, h * 0.7], yOut = [h * 0.5];
@@ -65,9 +65,9 @@ Lab.register("curso5/c5m1-forward-red", function (root, api) {
       }
     }
     node("x1", "x1 acción", S.x1, C.paper); node("x2", "x2 comedia", S.x2, C.paper);
-    node("h1", "h1", c.h1, C.cobaltoWash, "z=" + n2(c.z1) + "  b=" + n2(W.b1));
-    node("h2", "h2", c.h2, C.cobaltoWash, "z=" + n2(c.z2) + "  b=" + n2(W.b2));
-    node("o", "p (termina)", c.p, C.terracotaWash, "z=" + n2(c.z3) + "  b=" + n2(W.c));
+    node("h1", "h1", c.h1, C.surface, "z=" + n2(c.z1) + "  b=" + n2(W.b1));
+    node("h2", "h2", c.h2, C.surface, "z=" + n2(c.z2) + "  b=" + n2(W.b2));
+    node("o", "p (termina)", c.p, C.surface, "z=" + n2(c.z3) + "  b=" + n2(W.c));
     var corto = w < 480;
     D.text(ctx, corto ? "entrada" : "capa de entrada", cx[0], h - 5, { size: 11, align: "center", color: C.muted });
     D.text(ctx, (corto ? "oculta: " : "capa oculta: ") + ACT[S.act].n.replace(" (identidad)", ""), cx[1], h - 5, { size: 11, align: "center", color: C.muted });
@@ -76,11 +76,15 @@ Lab.register("curso5/c5m1-forward-red", function (root, api) {
 
   function update() {
     var c = calc(), a = ACT[S.act].n;
-    out.set(
-      "z(h1) = " + n2(W.w11) + "·" + n2(S.x1) + " + " + n2(W.w12) + "·" + n2(S.x2) + " + " + n2(W.b1) + " = <b>" + n2(c.z1) + "</b> → " + a + " → <b>h1 = " + n2(c.h1) + "</b><br>" +
-      "z(h2) = " + n2(W.w21) + "·" + n2(S.x1) + " + " + n2(W.w22) + "·" + n2(S.x2) + " + " + n2(W.b2) + " = <b>" + n2(c.z2) + "</b> → " + a + " → <b>h2 = " + n2(c.h2) + "</b><br>" +
-      "z(salida) = " + n2(W.v1) + "·" + n2(c.h1) + " + " + n2(W.v2) + "·" + n2(c.h2) + " + " + n2(W.c) + " = <b>" + n2(c.z3) + "</b> → σ → <b>p = " + c.p.toFixed(4) + "</b> (prob. de que termine la serie)" +
-      (S.act === "sigmoid" && S.x1 === 1 && S.x2 === 2 && Object.keys(DEFAULTS).every(function (k) { return W[k] === DEFAULTS[k]; }) ? "<br><span class='good'>Con estos valores coincide con el ejemplo a mano (p = 0.4125: un 41 % de que termine la serie).</span>" : ""));
+    var tras = S.act === "id" ? "sin activación se queda igual" : "tras la " + a;
+    function k(v) { return n2(v).replace(".", ","); }
+    function m(v) { return v < -0.005 ? "(" + k(v) + ")" : k(v); }
+    function apag(z, hn) { return (S.act === "relu" && z < 0) ? " <span class='bad'>⚠ z es negativo y ReLU da 0: " + hn + " está apagada y no aporta nada a la salida.</span>" : ""; }
+    var txt = "<b>Neurona oculta h1:</b> z = " + m(W.w11) + "·" + m(S.x1) + " + " + m(W.w12) + "·" + m(S.x2) + " + " + m(W.b1) + " = " + k(c.z1) + "; " + tras + ", <b>h1 = " + k(c.h1) + "</b>." + apag(c.z1, "h1") + "<br>" +
+      "<b>Neurona oculta h2:</b> z = " + m(W.w21) + "·" + m(S.x1) + " + " + m(W.w22) + "·" + m(S.x2) + " + " + m(W.b2) + " = " + k(c.z2) + "; " + tras + ", <b>h2 = " + k(c.h2) + "</b>." + apag(c.z2, "h2") + "<br>" +
+      "<b>Salida:</b> z = " + m(W.v1) + "·" + m(c.h1) + " + " + m(W.v2) + "·" + m(c.h2) + " + " + m(W.c) + " = " + k(c.z3) + "; tras la sigmoide, <b>p = " + c.p.toFixed(4).replace(".", ",") + "</b>: un <b>" + Math.round(c.p * 100) + " %</b> de probabilidad de que termine la serie.";
+    if (S.act === "sigmoid" && S.x1 === 1 && S.x2 === 2 && Object.keys(DEFAULTS).every(function (q) { return W[q] === DEFAULTS[q]; })) txt += "<br><span class='good'>✓ Son los valores del ejemplo a mano: sale el mismo p = 0,4125.</span>";
+    out.set(txt);
     view.redraw();
   }
   update();

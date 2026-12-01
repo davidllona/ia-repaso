@@ -25,14 +25,12 @@ Lab.register("curso2/c2m4-posicional", function (root, api) {
   }
   function heat(v, C) { return v >= 0 ? mix(C.surface, C.terracota, v) : mix(C.surface, C.cobalto, -v); }
 
+  var ui = api.controls(root), out = api.readout(root);
   var view = api.view(root, { aspect: 1.9, minH: 250, maxH: 400, drag: true, label: "Mapa de calor de la codificación posicional: filas = posiciones, columnas = dimensiones" });
   var view2 = api.view(root, { aspect: 2.4, minH: 220, maxH: 300, label: "Una dimensión de la codificación posicional a lo largo de las posiciones, y su similitud con la posición elegida" });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  var sd = ui.slider({ label: "Tamaño del vector d_model (dimensiones)", min: 4, max: 64, step: 2, value: S.d, fmt: function (v) { return v; }, onInput: function (v) { S.d = v; if (S.dim >= v) { S.dim = v - 1; sdim.set(S.dim, true); } sdim.input.max = v - 1; update(); } });
+  var sd = ui.slider({ label: "Tamaño del sello d_model (números por posición)", min: 4, max: 64, step: 2, value: S.d, fmt: function (v) { return v; }, onInput: function (v) { S.d = v; if (S.dim >= v) { S.dim = v - 1; sdim.set(S.dim, true); } sdim.input.max = v - 1; update(); } });
   var sp = ui.slider({ label: "Posición elegida (fila)", min: 0, max: NP - 1, step: 1, value: S.pos, fmt: function (v) { return v; }, onInput: function (v) { S.pos = v; update(); } });
   var sdim = ui.slider({ label: "Dimensión elegida (columna)", min: 0, max: S.d - 1, step: 1, value: S.dim, fmt: function (v) { return v; }, onInput: function (v) { S.dim = v; update(); } });
-  api.legend(root, [[C0.terracota, "valor +1"], [C0.line, "valor 0"], [C0.cobalto, "valor −1"]]);
 
   var box1 = { l: 40, r: 10, t: 22, b: 8 };
   function drawHeat(ctx, w, h, C) {
@@ -59,8 +57,8 @@ Lab.register("curso2/c2m4-posicional", function (root, api) {
     for (p = 0; p < NP; p++) D.circle(ctx, ptsW[p][0], ptsW[p][1], 2.6, C.cobalto);
     D.line(ctx, plot2.x(S.pos), plot2.box.y, plot2.x(S.pos), plot2.box.y + plot2.box.h, C.ink, 1.2, [4, 3]);
     D.circle(ctx, plot2.x(S.pos), plot2.y(pe(S.pos, S.dim, S.d)), 5.5, C.cobalto, C.ink, 2);
-    D.text(ctx, "azul: onda de la dimensión " + S.dim, plot2.box.x, 14, { size: 11, color: C.cobaltoInk, weight: 600 });
-    D.text(ctx, "naranja: similitud de la posición " + S.pos + " con cada posición", plot2.box.x, 29, { size: 11, color: C.terracotaInk, weight: 600 });
+    D.text(ctx, "azul: la columna " + S.dim + " como onda", plot2.box.x, 14, { size: 11, color: C.cobaltoInk, weight: 600 });
+    D.text(ctx, "naranja: parecido de la posición " + S.pos + " con cada posición", plot2.box.x, 29, { size: 11, color: C.terracotaInk, weight: 600 });
   }
   view.draw(drawHeat); view2.draw(draw2);
   view.pointer({
@@ -76,10 +74,12 @@ Lab.register("curso2/c2m4-posicional", function (root, api) {
     var i = Math.floor(S.dim / 2), wl = 2 * Math.PI * Math.pow(10000, 2 * i / S.d), kind = S.dim % 2 === 0 ? "seno" : "coseno";
     var first = [0, 1, 2, 3].filter(function (j) { return j < S.d; }).map(function (j) { return n(pe(S.pos, j, S.d), 3); });
     function otro(k) { return S.pos + k <= NP - 1 ? S.pos + k : S.pos - k; }
-    out.set("Posición <b>" + S.pos + "</b>, vector PE = (<b>" + first.join("</b>, <b>") + "</b>, …) con d_model = " + S.d + "<br>" +
-      "Dimensión <b>" + S.dim + "</b> = " + kind + "(pos / 10000<sup>" + n(2 * i / S.d, 2) + "</sup>) \u2192 una onda que se repite cada <b>" + (wl > 1e6 ? n(wl, 0) : n(wl, 1)) + "</b> posiciones<br>" +
-      "Similitud entre dos posiciones a distancia 1: <b>" + n(simil(S.pos, otro(1)), 3) + "</b> · a distancia 5: <b>" + n(simil(S.pos, otro(5)), 3) + "</b> · a distancia 20: <b>" + n(simil(S.pos, otro(20)), 3) + "</b><br>" +
-      "<span class='good'>Solo depende de la distancia, no de la posición concreta: la red puede aprender «el token anterior» o «dos tokens más allá».</span>");
+    var rapida = wl < NP;
+    out.set("La posición <b>" + S.pos + "</b> recibe un sello de " + S.d + " números; los primeros son (" + first.join("; ") + "; …)." +
+      "<br>La columna <b>" + S.dim + "</b> es un " + kind + " que se repite cada <b>" + (wl > 1e5 ? "muchísimas" : wl >= 100 ? String(Math.round(wl)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") : n(wl, 1)) + "</b> posiciones: " +
+      (rapida ? "una manecilla <b>rápida</b>, que distingue posiciones vecinas." : "una manecilla <b>lenta</b>: en estas 40 posiciones casi no se mueve; sirve para distinguir zonas lejanas.") +
+      "<br>Parecido del sello de la posición " + S.pos + " con el de la posición a distancia 1: <b>" + n(simil(S.pos, otro(1)), 2) + "</b> · a distancia 5: <b>" + n(simil(S.pos, otro(5)), 2) + "</b> · a distancia 20: <b>" + n(simil(S.pos, otro(20)), 2) + "</b>." +
+      "<br><span class='good'>✓ Mueve la posición y verás que estos tres números no cambian: el parecido solo depende de la distancia.</span>");
   }
   update();
 });

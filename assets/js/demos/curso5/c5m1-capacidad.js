@@ -113,12 +113,11 @@ Lab.register("curso5/c5m1-capacidad", function (root, api) {
     nets = HS.map(function (H) { return new Net(H, 2, 1, S.act, api.rng(11 + H), false); });
     update();
   }
-  var view = api.view(root, { aspect: 1.55, minH: 250, maxH: 460, label: "Seis redes con distinto número de neuronas ocultas sobre el mismo mapa de gustos de usuarios" });
-  var ui = api.controls(root), tb = api.table(root, ["H", "parámetros", "% train", "% test"]), out = api.readout(root);
-  ui.select({ label: "Datos", value: S.data, options: Object.keys(DATASETS).map(function (k) { return [k, DATASETS[k]]; }), onChange: function (v) { S.data = v; genData(); build(); } });
-  ui.select({ label: "Activación oculta", value: S.act, options: [["relu", "ReLU"], ["tanh", "tanh"], ["sigmoid", "sigmoide"]], onChange: function (v) { S.act = v; build(); } });
-  ui.slider({ label: "Ruido de los datos", min: 0.5, max: 3, step: 0.1, value: S.noise, fmt: function (v) { return "×" + v.toFixed(1); }, onInput: function (v) { S.noise = v; genData(); build(); } });
-  ui.slider({ label: "Pasos de entrenamiento (Adam, lr 0.03)", min: 200, max: 4000, step: 100, value: S.epochs, fmt: function (v) { return v; }, onInput: function (v) { S.epochs = v; } });
+  var ui = api.controls(root), out = api.readout(root);
+  ui.select({ label: "1 · Datos", value: S.data, options: Object.keys(DATASETS).map(function (k) { return [k, DATASETS[k]]; }), onChange: function (v) { S.data = v; genData(); build(); } });
+  ui.select({ label: "Activación de la capa oculta", value: S.act, options: [["relu", "ReLU"], ["tanh", "tanh"], ["sigmoid", "sigmoide"]], onChange: function (v) { S.act = v; build(); } });
+  ui.slider({ label: "2 · Ruido de los datos", min: 0.5, max: 3, step: 0.1, value: S.noise, fmt: function (v) { return "×" + v.toFixed(1); }, onInput: function (v) { S.noise = v; genData(); build(); } });
+  ui.slider({ label: "Pasos de entrenamiento", min: 200, max: 4000, step: 100, value: S.epochs, fmt: function (v) { return v; }, onInput: function (v) { S.epochs = v; } });
   var btn = ui.button("▶ Entrenar las seis", function () {
     if (S.run) { stop(); return; }
     if (S.step >= S.epochs) build();
@@ -127,7 +126,8 @@ Lab.register("curso5/c5m1-capacidad", function (root, api) {
   }, "primary");
   ui.button("Otros datos", function () { S.dseed++; genData(); build(); });
   ui.button("Reiniciar pesos", function () { build(); });
-  api.legend(root, [[api.colors().cobalto, "termina la serie"], [api.colors().terracota, "la abandona"], [api.colors().muted, "cada punto es un usuario · lleno = entrenamiento · aro = test"]]);
+  var view = api.view(root, { aspect: 1.55, minH: 250, maxH: 460, label: "Seis redes con distinto número de neuronas ocultas sobre el mismo mapa de gustos de usuarios" });
+  var tb = api.table(root, ["H", "parámetros", "acierto train", "acierto test"]);
 
   function tick() { nets.forEach(function (n) { n.step(Xtr, Ytr, 0.03, "adam"); }); S.step++; }
   var loop = api.loop(function () { for (var i = 0; i < STEPS && S.step < S.epochs; i++) tick(); update(); if (S.step >= S.epochs) { stop(); return false; } }, { fps: 30 });
@@ -169,9 +169,12 @@ Lab.register("curso5/c5m1-capacidad", function (root, api) {
     });
     tb.set(rows);
     var best = 0, bk = 0; nets.forEach(function (n, k) { var a = n.lossAcc(Xte, Yte).acc; if (a > best + 1e-9) { best = a; bk = k; } });
-    out.set("Paso <b>" + S.step + " / " + S.epochs + "</b> · datos: " + Xtr.length + " de entrenamiento y " + Xte.length + " de test.<br>" +
-      (S.step === 0 ? "Pulsa «Entrenar las seis». Todas parten de pesos al azar distintos pero ven exactamente los mismos puntos." :
-        "Mejor en test: <b>H = " + HS[bk] + "</b> (" + (best * 100).toFixed(0) + " %). Si una red acierta mucho más en train que en test, está memorizando a los usuarios que ya vio en lugar de entender sus gustos."));
+    var over = nets.map(function (n, k) { var a = n.lossAcc(Xtr, Ytr).acc, g = a - n.lossAcc(Xte, Yte).acc; return (g > 0.1 || (a >= 0.97 && g > 0.07)) ? "H = " + HS[k] + " (" + Math.round(a * 100) + " % en train, " + Math.round((a - g) * 100) + " % en test)" : null; }).filter(Boolean);
+    var txt = S.step === 0 ? "Seis redes, de 1 a 30 neuronas ocultas, con los mismos " + Xtr.length + " usuarios de entrenamiento (y " + Xte.length + " de test). Pulsa <b>▶ Entrenar las seis</b>."
+      : "Paso <b>" + S.step + "</b> de " + S.epochs + ". La que mejor acierta con usuarios nuevos (test) es <b>H = " + HS[bk] + "</b>, con un <b>" + (best * 100).toFixed(0) + " %</b>.";
+    if (S.step > 0 && over.length) txt += "<br><span class='bad'>⚠ " + over.join(", ") + (over.length > 1 ? " aciertan" : " acierta") + " mucho más con los usuarios que ha visto que con los nuevos: se los está aprendiendo de memoria (sobreajuste).</span>";
+    else if (S.step > 0) txt += "<br>Ninguna red acierta mucho más en train que en test: de momento no hay sobreajuste.";
+    out.set(txt);
     view.redraw();
   }
   genData(); build();

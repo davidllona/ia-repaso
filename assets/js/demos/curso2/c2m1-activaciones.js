@@ -24,15 +24,13 @@ Lab.register("curso2/c2m1-activaciones", function (root, api) {
   row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
   var v1 = api.view(colA, { aspect: 1.15, minH: 230, maxH: 400, drag: !coarse, label: "Función de activación f(z) con el punto z elegido" });
   var v2 = api.view(colB, { aspect: 1.15, minH: 230, maxH: 400, drag: !coarse, label: "Derivada f'(z) con la zona de saturación sombreada" });
-  var po1 = { xr: [-8, 8], yr: [-0.25, 1.25], xticks: 8, yticks: 6, xlabel: "z", ylabel: "f(z)", pad: { l: 58, r: 12, t: 12, b: 36 }, xfmt: function (v) { return Math.round(v); } };
-  var po2 = { xr: [-8, 8], yr: [-0.05, 0.3], xticks: 8, yticks: 7, xlabel: "z", ylabel: "f′(z)", pad: { l: 58, r: 12, t: 12, b: 36 }, xfmt: function (v) { return Math.round(v); } };
+  var po1 = { xr: [-8, 8], yr: [-0.25, 1.25], xticks: 8, yticks: 6, xlabel: "z · lo que entra", ylabel: "f(z) · lo que sale", pad: { l: 58, r: 12, t: 12, b: 36 }, xfmt: function (v) { return Math.round(v); } };
+  var po2 = { xr: [-8, 8], yr: [-0.05, 0.3], xticks: 8, yticks: 7, xlabel: "z · lo que entra", ylabel: "f′(z) · pendiente", pad: { l: 58, r: 12, t: 12, b: 36 }, xfmt: function (v) { return Math.round(v); } };
   var p1 = api.plot(v1, po1), p2 = api.plot(v2, po2);
 
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.select({ label: "Función de activación", value: S.act, options: Object.keys(ACT).map(function (k) { return [k, ACT[k].name]; }), onChange: function (v) { S.act = v; update(); } });
-  var sl = ui.slider({ label: "z = ganas sin procesar de ver la peli (también puedes arrastrar en los gráficos)", min: -8, max: 8, step: 0.1, value: S.z, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.z = v; update(); } });
-  api.legend(root, [[api.colors().cobalto, "f(z): lo que sale de la neurona (sus «ganas»)"], [api.colors().terracota, "f′(z): cuánto gradiente la atraviesa"], [api.colors().marker, "zona saturada: f′ < 0,02"]]);
+  ui.select({ label: "1 · Función de activación", value: S.act, options: Object.keys(ACT).map(function (k) { return [k, ACT[k].name]; }), onChange: function (v) { S.act = v; update(); } });
+  var sl = ui.slider({ label: "2 · z: lo que entra en la neurona (también puedes arrastrar sobre las gráficas)", min: -8, max: 8, step: 0.1, value: S.z, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.z = v; update(); } });
 
   function satBands(ctx, p, C) {
     var A = ACT[S.act], b = p.box, x, run = null, i, N = Math.max(60, Math.floor(b.w / 3));
@@ -60,7 +58,7 @@ Lab.register("curso2/c2m1-activaciones", function (root, api) {
     ctx.restore();
     D.circle(ctx, px, py, 7, C.cobalto, C.ink, 2);
     var right = zc < 2;
-    D.text(ctx, "f = " + A.f(zc).toFixed(3), right ? px + 12 : px - 12, M.clamp(py - 12, p1.box.y + 14, p1.box.y + p1.box.h - 8), { size: 12, mono: true, weight: 600, color: C.cobaltoInk, align: right ? "left" : "right" });
+    D.text(ctx, "sale " + A.f(zc).toFixed(3), right ? px + 12 : px - 12, M.clamp(py - 12, p1.box.y + 14, p1.box.y + p1.box.h - 8), { size: 12, mono: true, weight: 600, color: C.cobaltoInk, align: right ? "left" : "right" });
   }
   function drawD(ctx, w, h, C) {
     var A = ACT[S.act], pts = [], i, zc = S.z;
@@ -75,19 +73,22 @@ Lab.register("curso2/c2m1-activaciones", function (root, api) {
     ctx.restore();
     D.circle(ctx, px, py, 7, C.terracota, C.ink, 2);
     var right = zc < 2;
-    D.text(ctx, "f′ = " + A.df(zc).toFixed(4), right ? px + 12 : px - 12, M.clamp(py - 12, p2.box.y + 14, p2.box.y + p2.box.h - 8), { size: 12, mono: true, weight: 600, color: C.terracotaInk, align: right ? "left" : "right" });
+    D.text(ctx, "pendiente " + A.df(zc).toFixed(4), right ? px + 12 : px - 12, M.clamp(py - 12, p2.box.y + 14, p2.box.y + p2.box.h - 8), { size: 12, mono: true, weight: 600, color: C.terracotaInk, align: right ? "left" : "right" });
   }
 
   function sci(x) { if (x === 0) return "0"; if (Math.abs(x) < 1e-3) return x.toExponential(1); return x.toFixed(4); }
   function update() {
     var A = ACT[S.act], f = A.f(S.z), d = A.df(S.z), sat = d < THR;
     var n5 = Math.pow(d, 5);
+    var RANGO = { sigmoid: "entre 0 y 1", tanh: "entre −1 y 1", relu: "de 0 hacia arriba, sin techo", leaky: "cualquier número (lo negativo, encogido ×0,1)", step: "solo 0 o 1" };
     out.set(
-      A.txt + "<br>Rango de salida: " + A.rango + "<br>" +
-      "z = <b>" + S.z.toFixed(1) + "</b> → f(z) = <b>" + f.toFixed(4) + "</b> · f′(z) = <b>" + sci(d) + "</b><br>" +
-      (sat ? "<span class='bad'>Zona SATURADA: el gradiente se multiplica por " + sci(d) + " y casi no llega a las capas anteriores.</span>"
-           : "<span class='good'>Zona activa: el gradiente pasa multiplicado por " + sci(d) + ".</span>") +
-      "<br>Si 5 neuronas seguidas (cinco críticos que se pasan el recado) estuvieran en este z: " + sci(d) + "<sup>5</sup> = <b>" + (n5 === 0 ? "0" : n5.toExponential(1)) + "</b>"
+      "Con la <b>" + A.name + "</b>, si entra z = <b>" + S.z.toFixed(1) + "</b> sale <b>" + f.toFixed(4) + "</b> (esta función da " + RANGO[S.act] + "). " +
+      "La pendiente de la curva en ese punto es <b>" + sci(d) + "</b>: la señal de aprendizaje atraviesa la neurona multiplicada por ese número.<br>" +
+      (sat ? "<span class='bad'>⚠ Zona saturada (franja amarilla): la curva está plana, la pendiente es casi 0 y la neurona <b>casi no aprende</b>.</span>"
+           : "<span class='good'>✓ Zona activa: la curva aún sube, así que la neurona aprende.</span>") +
+      "<br>Si 5 capas seguidas estuvieran en este z, la señal llegaría multiplicada por " + sci(d) + "<sup>5</sup> = <b>" + (n5 === 0 ? "0" : n5.toExponential(1)) + "</b>" +
+      (n5 < 1e-3 ? ": prácticamente nada." : ".") +
+      "<br><small>Fórmula: " + A.txt + "</small>"
     );
     v1.redraw(); v2.redraw();
   }

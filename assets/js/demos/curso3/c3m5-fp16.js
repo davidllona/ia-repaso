@@ -25,17 +25,18 @@ Lab.register("curso3/c3m5-fp16", function (root, api) {
     return { under: under / N, over: over / N, err: ok ? errSum / ok : 0, ok: ok / N };
   }
   make();
-  var view = api.view(root, { aspect: 2.3, minH: 220, maxH: 330, label: "Histograma de magnitudes de gradientes frente al rango representable en float16" });
-  var pl = api.plot(view, { xr: [-12, 6], yr: [0, 1], xticks: 6, yticks: 1, xlabel: "log10 de la magnitud guardada en float16 (g · S)", pad: { l: 12, r: 12, t: 14, b: 36 }, xfmt: function (v) { return Math.round(v); }, yfmt: function () { return ""; } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Gradientes típicos: log10 de su magnitud media", min: -10, max: -2, step: 0.5, value: S.mu, fmt: function (v) { return "10^" + v.toFixed(1); }, onInput: function (v) { S.mu = v; update(); } });
-  var se = ui.slider({ label: "Loss scale S (potencia de 2)", min: 0, max: 24, step: 1, value: S.e, fmt: function (v) { return "2^" + v + " = " + Math.pow(2, v); }, onInput: function (v) { S.e = v; update(); } });
-  ui.button("Dinámico: empezar en 2^15 y bajar mientras haya overflow", function () {
+  var ui = api.controls(root);
+  var se = ui.slider({ label: "1 · Loss scale S (cuánto se multiplica la pérdida)", min: 0, max: 24, step: 1, value: S.e, fmt: function (v) { return "2^" + v + " = " + Math.pow(2, v).toLocaleString("es-ES"); }, onInput: function (v) { S.e = v; update(); } });
+  ui.slider({ label: "2 · Tamaño típico de los gradientes", min: -10, max: -2, step: 0.5, value: S.mu, fmt: function (v) { return "10^" + fc(v, 1); }, onInput: function (v) { S.mu = v; update(); } });
+  ui.button("Sin escalar (S = 1)", function () { S.e = 0; se.set(0, true); update(); });
+  ui.button("Escalado dinámico (como Keras)", function () {
     var e = 15; while (e > 0 && stats(e).over > 0) e--;
     S.e = e; se.set(e, true); update();
   }, "primary");
-  ui.button("Sin escalar (S = 1)", function () { S.e = 0; se.set(0, true); update(); });
-  api.legend(root, [[api.colors().cobalto, "se representa bien"], [api.colors().terracota, "underflow: se pierde (0)"], [api.colors().marker, "overflow: inf"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.3, minH: 230, maxH: 330, label: "Histograma del tamaño de los gradientes frente a lo que cabe en float16" });
+  var pl = api.plot(view, { xr: [-12, 6], yr: [0, 1], xticks: 6, yticks: 1, xlabel: "tamaño de gradiente × S (10 elevado a…)", pad: { l: 12, r: 12, t: 16, b: 36 }, xfmt: function (v) { return Math.round(v); }, yfmt: function () { return ""; } });
+  function fc(v, k) { return v.toFixed(k).replace(".", ",").replace("-", "−"); }
 
   function draw(ctx, w, h, C) {
     pl.axes(ctx);
@@ -54,18 +55,23 @@ Lab.register("curso3/c3m5-fp16", function (root, api) {
     }
     D.line(ctx, pl.x(lo), b.y, pl.x(lo), b.y + b.h, C.ink, 1.8, [5, 3]); D.line(ctx, pl.x(nlo), b.y, pl.x(nlo), b.y + b.h, C.ink2, 1.2, [2, 3]); D.line(ctx, pl.x(hi), b.y, pl.x(hi), b.y + b.h, C.ink, 1.8, [5, 3]);
     ctx.restore();
-    D.text(ctx, "mín. 6·10⁻⁸", pl.x(lo) + 4, b.y + 12, { size: 11, weight: 600, color: C.ink });
-    D.text(ctx, "máx. 65504", pl.x(hi) - 4, b.y + 12, { align: "right", size: 11, weight: 600, color: C.ink });
-    D.text(ctx, "underflow", pl.x(-12) + 6, b.y + b.h - 6, { size: 11, color: C.terracotaInk, weight: 600 });
+    D.text(ctx, "mínimo 6·10⁻⁸", pl.x(lo) + 4, b.y + 12, { size: 11, weight: 600, color: C.ink });
+    D.text(ctx, "máximo 65504", pl.x(hi) - 4, b.y + 12, { align: "right", size: 11, weight: 600, color: C.ink });
+    D.text(ctx, "← se vuelve 0", pl.x(-12) + 6, b.y + 44, { size: 11, color: C.terracotaInk, weight: 700 });
+    D.text(ctx, "inf →", pl.x(6) - 6, b.y + 44, { align: "right", size: 11, color: C.ink, weight: 700 });
   }
   view.draw(draw);
 
   function update() {
     var a = stats(0), c = stats(S.e), sc = Math.pow(2, S.e);
-    function pct(v) { return (100 * v).toFixed(1) + " %"; }
-    out.set("Sin escalar (S = 1): <b class='" + (a.under > 0.05 ? "bad" : "good") + "'>" + pct(a.under) + "</b> de los gradientes se convierten en 0 · " + pct(a.over) + " en inf" +
-      "<br>Con S = 2^" + S.e + " (" + sc + "): <b class='" + (c.under > 0.05 ? "bad" : "good") + "'>" + pct(c.under) + "</b> en 0 · <b class='" + (c.over > 0 ? "bad" : "good") + "'>" + pct(c.over) + "</b> en inf · error relativo medio de los que sobreviven: <b>" + (100 * c.err).toFixed(3) + " %</b>" +
-      (c.over > 0 ? "<br><span class='bad'>Hay overflow: un solo inf o nan estropea el paso entero. El loss scaling dinámico de Keras salta ese paso y reduce S a la mitad.</span>" : ""));
+    function pct(v) { return fc(100 * v, 1) + " %"; }
+    var txt = "Sin escalar, <b>" + pct(a.under) + "</b> de los gradientes son tan pequeños que float16 los redondea a <b>0</b>" +
+      (a.under > 0.05 ? ": <span class='bad'>⚠ esos pesos no aprenden nada.</span>" : ".");
+    if (S.e === 0) txt += "<br>Sube <b>Loss scale S</b>: multiplicar la pérdida por S multiplica todos los gradientes por S y las barras se desplazan a la derecha.";
+    else txt += "<br>Con S = 2^" + S.e + " (" + sc.toLocaleString("es-ES") + "): se vuelven 0 el <b>" + pct(c.under) + "</b> y se pasan de 65504 (inf) el <b>" + pct(c.over) + "</b>. " +
+      (c.over > 0 ? "<span class='bad'>⚠ Te has pasado: un solo inf estropea el paso entero. Keras, en ese caso, se salta el paso y divide S entre 2.</span>"
+        : (c.under < 0.005 ? "<span class='good'>✓ Todos caben. Al dividir otra vez entre S (en float32) el error medio es solo " + fc(100 * c.err, 3) + " %: el valor real queda rescatado.</span>" : "Aún se pierden algunos: sube más S."));
+    out.set(txt);
     view.redraw();
   }
   update();

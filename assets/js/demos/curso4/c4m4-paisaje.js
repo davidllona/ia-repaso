@@ -32,6 +32,14 @@ Lab.register("curso4/c4m4-paisaje", function (root, api) {
     G[k] = { v: g, min: mn };
   });
 
+  var ui = api.controls(root), out = api.readout(root);
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
+  ui.slider({ label: "1 · Learning rate (tamaño del paso)", min: 0.05, max: 2, step: 0.05, value: S.lr, fmt: function (v) { return fc(v, 2); }, onInput: function (v) { S.lr = v; reset(); } });
+  ui.select({ label: "2 · Punto de partida (o haz clic en un mapa)", value: "malo", options: [["malo", "Confiado y equivocado (−2, 8)"], ["neutro", "Neutro (0, 0)"], ["lejos", "Lejos (3,5, −9)"], ["inv", "Al revés (−2,5, 5)"]],
+    onChange: function (v) { var s = { malo: [-2, 8], neutro: [0, 0], lejos: [3.5, -9], inv: [-2.5, 5] }[v]; S.w0 = s[0]; S.b0 = s[1]; reset(); } });
+  var bPlay = ui.button("Descender", function () { if (loop.running) loop.stop(); else { if (S.n >= S.max) reset(); if (api.reduceMotion) { advance(S.max - S.n); redraw(); } else loop.start(); } }, "primary");
+  ui.button("+ 50 pasos", function () { advance(50); redraw(); });
+  ui.button("Volver al inicio", function () { reset(); });
   var grid = api.el("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(280px,1fr))", gap: "10px" } });
   root.appendChild(grid);
   ["mse", "bce"].forEach(function (k) {
@@ -42,13 +50,6 @@ Lab.register("curso4/c4m4-paisaje", function (root, api) {
     P[k] = { v: v, p: p, trail: [] };
     v.pointer({ down: function (px, py) { pick(k, px, py); }, drag: function (px, py) { pick(k, px, py); } });
   });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Learning rate", min: 0.05, max: 2, step: 0.05, value: S.lr, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.lr = v; reset(); } });
-  ui.select({ label: "Punto de partida (o haz clic en cualquiera de los mapas)", value: "malo", options: [["malo", "Confiado y equivocado (−2, 8)"], ["neutro", "Neutro (0, 0)"], ["lejos", "Lejos (3.5, −9)"], ["inv", "Al revés (−2.5, 5)"]],
-    onChange: function (v) { var s = { malo: [-2, 8], neutro: [0, 0], lejos: [3.5, -9], inv: [-2.5, 5] }[v]; S.w0 = s[0]; S.b0 = s[1]; reset(); } });
-  var bPlay = ui.button("Descender", function () { if (loop.running) loop.stop(); else { if (S.n >= S.max) reset(); if (api.reduceMotion) { advance(S.max - S.n); redraw(); } else loop.start(); } }, "primary");
-  ui.button("+ 50 pasos", function () { advance(50); redraw(); });
-  ui.button("Volver al inicio", function () { reset(); });
 
   function pick(k, px, py) {
     var p = P[k].p; if (!p.inside(px, py)) return;
@@ -114,8 +115,8 @@ Lab.register("curso4/c4m4-paisaje", function (root, api) {
       ctx.restore();
       D.rect(ctx, bx.x, bx.y, bx.w, bx.h, null, C.ink, 1.5);
       var i2, tv;
-      for (i2 = 0; i2 <= 7; i2++) { tv = WR[0] + (WR[1] - WR[0]) * i2 / 7; D.text(ctx, String(+tv.toFixed(1)), p.x(tv), bx.y + bx.h + 14, { align: "center", size: 10.5, color: C.muted, mono: true }); }
-      for (i2 = 0; i2 <= 4; i2++) { tv = BR[0] + (BR[1] - BR[0]) * i2 / 4; D.text(ctx, String(tv), bx.x - 5, p.y(tv) + 4, { align: "right", size: 10.5, color: C.muted, mono: true }); }
+      for (i2 = 0; i2 <= 7; i2++) { tv = WR[0] + (WR[1] - WR[0]) * i2 / 7; D.text(ctx, String(+tv.toFixed(1)), p.x(tv), bx.y + bx.h + 14, { align: "center", size: 11, color: C.muted, mono: true }); }
+      for (i2 = 0; i2 <= 4; i2++) { tv = BR[0] + (BR[1] - BR[0]) * i2 / 4; D.text(ctx, String(tv), bx.x - 5, p.y(tv) + 4, { align: "right", size: 11, color: C.muted, mono: true }); }
       D.text(ctx, "w", bx.x + bx.w / 2, h - 4, { align: "center", size: 12, color: C.ink2, weight: 500 });
       D.text(ctx, "b", 11, bx.y + bx.h / 2, { align: "center", size: 12, color: C.ink2, weight: 500, rotate: -Math.PI / 2 });
       D.text(ctx, k === "mse" ? "Pérdida MSE" : "Pérdida BCE (entropía cruzada)", bx.x, 14, { size: 12, weight: 600, color: k === "mse" ? C.terracotaInk : C.cobaltoInk });
@@ -127,9 +128,10 @@ Lab.register("curso4/c4m4-paisaje", function (root, api) {
     P.mse.v.redraw(); P.bce.v.redraw();
     var gm = gradAt("mse", cur.mse.w, cur.mse.b), gb = gradAt("bce", cur.bce.w, cur.bce.b);
     function nrm(g) { return Math.sqrt(g[0] * g[0] + g[1] * g[1]); }
-    out.set("inicio (w, b) = (<b>" + S.w0.toFixed(2) + "</b>, <b>" + S.b0.toFixed(1) + "</b>) · paso <b>" + S.n + "</b> de " + S.max + "<br>" +
-      "<span style='color:" + api.colors().terracotaInk + "'>MSE</span>: (w, b) = (" + cur.mse.w.toFixed(2) + ", " + cur.mse.b.toFixed(2) + ") · pérdida " + lossAt("mse", cur.mse.w, cur.mse.b).toFixed(4) + " · |gradiente| = <b>" + nrm(gm).toFixed(4) + "</b><br>" +
-      "<span style='color:" + api.colors().cobaltoInk + "'>BCE</span>: (w, b) = (" + cur.bce.w.toFixed(2) + ", " + cur.bce.b.toFixed(2) + ") · pérdida " + lossAt("bce", cur.bce.w, cur.bce.b).toFixed(4) + " · |gradiente| = <b>" + nrm(gb).toFixed(4) + "</b>");
+    function est(k, g) { var n = nrm(g); return n < 0.005 ? "<span class='bad'>casi plano: apenas se mueve</span>" : "pendiente " + fc(n, 3); }
+    out.set("Paso <b>" + S.n + "</b> de " + S.max + ", saliendo de (w, b) = (" + fc(S.w0, 2) + ", " + fc(S.b0, 1) + ") (punto amarillo).<br>" +
+      "<span style='color:" + api.colors().terracotaInk + "'><b>MSE</b></span>: va por (" + fc(cur.mse.w, 2) + ", " + fc(cur.mse.b, 2) + "), pérdida " + fc(lossAt("mse", cur.mse.w, cur.mse.b), 3) + ", " + est("mse", gm) + ".<br>" +
+      "<span style='color:" + api.colors().cobaltoInk + "'><b>Entropía cruzada</b></span>: va por (" + fc(cur.bce.w, 2) + ", " + fc(cur.bce.b, 2) + "), pérdida " + fc(lossAt("bce", cur.bce.w, cur.bce.b), 3) + ", " + est("bce", gb) + ".");
   }
   ready = true; reset();
   return { destroy: function () { loop.stop(); } };

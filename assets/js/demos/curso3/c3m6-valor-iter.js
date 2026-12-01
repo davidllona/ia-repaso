@@ -26,12 +26,13 @@ Lab.register("curso3/c3m6-valor-iter", function (root, api) {
     }
     S.V = NV; S.sweeps++; S.delta = delta; return delta;
   }
-  var view = api.view(root, { aspect: 1.5, minH: 230, maxH: 360, label: "Pantalla de inicio de StreamFlix en cuadrícula con el valor V de cada casilla y la mejor acción según Bellman" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Factor de descuento γ", min: 0.5, max: 0.99, step: 0.01, value: S.g, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.g = v; S.V = zeros(); S.sweeps = 0; S.delta = null; update(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "Descuento γ", min: 0.5, max: 0.99, step: 0.01, value: S.g, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.g = v; S.V = zeros(); S.sweeps = 0; S.delta = null; update(); } });
   ui.button("Un barrido", function () { sweep(); update(); }, "primary");
   ui.button("Barrer hasta converger", function () { var k = 0; while (sweep() > 1e-4 && k++ < 500); update(); });
   ui.button("Volver a V = 0", function () { S.V = zeros(); S.sweeps = 0; S.delta = null; update(); }, "warm");
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.5, minH: 230, maxH: 360, label: "Pantalla de inicio de StreamFlix en cuadrícula con el valor V de cada casilla y la mejor acción según Bellman" });
 
   function geom(w, h) { var m = 8; return { m: m, cw: (w - 2 * m) / COLS, ch: (h - 2 * m) / ROWS }; }
   view.pointer({ down: function (x, y) {
@@ -64,14 +65,15 @@ Lab.register("curso3/c3m6-valor-iter", function (root, api) {
   function f(v) { return (v < 0 ? "−" : "") + Math.abs(v).toFixed(2).replace(".", ","); }
   function update() {
     var r = S.sel[0], c = S.sel[1], q = qvals(S.V, r, c), best = Math.max.apply(null, q), s = "";
-    s += "Barridos: <b>" + S.sweeps + "</b>" + (S.delta !== null ? " · cambio máximo en el último barrido: <b>" + (S.delta < 1e-4 ? "0" : f(S.delta)) + "</b>" + (S.delta < 1e-4 ? " <span class='good'>(convergido: V = V*)</span>" : "") : "") + "<br>";
-    s += "Casilla seleccionada <b>(" + r + "," + c + ")</b>: ";
+    if (!S.sweeps) s += "Todas las casillas empiezan valiendo 0. Pulsa <b>Un barrido</b>: cada casilla se recalcula a la vez con la ecuación de Bellman.<br>";
+    else s += "Barridos hechos: <b>" + S.sweeps + "</b>. " + (S.delta < 1e-4 ? "<span class='good'>✓ El último barrido ya no cambió nada: estos son los valores óptimos.</span>" : "En el último barrido, el valor que más cambió se movió <b>" + f(S.delta) + "</b>.") + "<br>";
+    s += "Casilla elegida <b>(" + r + "," + c + ")</b> (borde azul; toca otra para cambiar). Sus cuatro opciones, «premio + γ × valor del destino»: ";
     s += [0, 1, 2, 3].map(function (a) {
       var n = next(r, c, a), rew = reward(n), vn = term(n[0], n[1]) ? 0 : S.V[n[0]][n[1]];
-      var txt = ARROW[a] + " " + (rew < 0 ? "−" : "") + Math.abs(rew) + " + " + S.g.toFixed(2).replace(".", ",") + "·" + f(vn) + " = " + f(q[a]);
+      var txt = ARROW[a] + " " + (rew < 0 ? "−" : "+") + Math.abs(rew) + " + " + S.g.toFixed(2).replace(".", ",") + "·" + (vn < 0 ? "(" + f(vn) + ")" : f(vn)) + " = " + f(q[a]);
       return q[a] === best ? "<b>" + txt + "</b>" : txt;
     }).join(" · ");
-    s += "<br>Ahora V(s) = <b>" + f(S.V[r][c]) + "</b>. El máximo de esas cuatro opciones es <b>" + f(best) + "</b> (acción " + NAME[q.indexOf(best)] + "): eso es lo que escribirá el próximo barrido" + (Math.abs(S.V[r][c] - best) < 1e-4 ? " (ya coincide: aquí V no cambia)." : ".");
+    s += "<br>La mejor es <b>" + NAME[q.indexOf(best)] + "</b> (" + f(best) + "): " + (Math.abs(S.V[r][c] - best) < 1e-4 ? "coincide con lo que ya vale la casilla, así que aquí V no cambiará." : "eso es lo que escribirá el próximo barrido en esta casilla (ahora vale " + f(S.V[r][c]) + ").");
     out.set(s); view.redraw();
   }
   view.draw(draw); update();

@@ -156,6 +156,8 @@ Lab.register("curso5/c5m2-carrera-red", function (root, api) {
   })();
   /* ===== fin del motor ===== */
 
+  function pot(e) { var m = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" }; return "10" + String(e).split("").map(function (c) { return m[c]; }).join(""); }
+  function sci(v) { if (!isFinite(v)) return "—"; if (v >= 0.01) return v.toFixed(3).replace(".", ","); var e = v.toExponential(1).split("e"); return e[0].replace(".", ",") + "·10<sup>" + String(parseInt(e[1], 10)).replace("-", "−") + "</sup>"; }
   var BASE = { sgd: 0.3, momentum: 0.03, rmsprop: 0.003, adam: 0.01 };
   var KEYS = ["sgd", "momentum", "rmsprop", "adam"];
   var NAME = { sgd: "SGD", momentum: "SGD + momentum", rmsprop: "RMSprop", adam: "Adam" };
@@ -173,23 +175,21 @@ Lab.register("curso5/c5m2-carrera-red", function (root, api) {
     });
     update();
   }
+  var ui = api.controls(root), out = api.readout(root);
+  ui.select({ label: "1 · Datos", value: S.kind, options: Object.keys(DS).map(function (k) { return [k, DS[k]]; }), onChange: function (v) { S.kind = v; build(); } });
+  ui.select({ label: "2 · Ver la frontera de", value: S.show, options: KEYS.map(function (k) { return [k, NAME[k]]; }), onChange: function (v) { S.show = v; update(); } });
+  ui.slider({ label: "Capas ocultas (de 12 neuronas)", min: 2, max: 6, step: 1, value: S.depth, onInput: function (v) { S.depth = v; build(); } });
+  ui.slider({ label: "3 · Multiplicar el tamaño de paso de los cuatro por", min: -1, max: 1, step: 0.1, value: S.multExp, fmt: function (v) { return "×" + String(+Math.pow(10, v).toPrecision(2)).replace(".", ","); }, onInput: function (v) { S.multExp = v; KEYS.forEach(function (k) { nets[k].cfg.lr = BASE[k] * Math.pow(10, v); }); update(); } });
+  var btn = ui.button("▶ Carrera", function () { if (S.run) { stop(); return; } if (api.reduceMotion) { for (var i = 0; i < 400; i++) one(); update(); return; } S.run = true; btn.textContent = "❚❚ Pausa"; loop.start(); }, "primary");
+  ui.button("Dar 50 pasos", function () { stop(); for (var i = 0; i < 50; i++) one(); update(); });
+  ui.button("↺ Empezar de nuevo", function () { build(); });
   var row = api.el("div", { class: "lab-row" }), colA = api.el("div"), colB = api.el("div");
   row.appendChild(colA); row.appendChild(colB); root.appendChild(row);
   var vL = api.view(colA, { aspect: 1.15, minH: 230, maxH: 340, label: "Pérdida de entrenamiento de los cuatro optimizadores, en escala logarítmica" });
-  var pL = api.plot(vL, { xr: [0, 300], yr: [-4, 1], xticks: 3, yticks: 5, xlabel: "pasos", pad: { l: 42, r: 8, t: 14, b: 32 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return "1e" + Math.round(v); } });
+  var pL = api.plot(vL, { xr: [0, 300], yr: [-4, 1], xticks: 3, yticks: 5, xlabel: "pasos", ylabel: "pérdida (entreno)", pad: { l: 50, r: 8, t: 14, b: 32 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return pot(Math.round(v)); } });
   var vM = api.view(colB, { aspect: 1.15, minH: 230, maxH: 340, label: "Frontera de decisión de la red elegida entre dos géneros de películas y datos de entrenamiento" });
   var pM = api.plot(vM, { xr: [-2, 2], yr: [-2, 2], xticks: 4, yticks: 4, pad: { l: 30, r: 8, t: 14, b: 24 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  var tb = api.table(root, ["optimizador", "train", "test", "acc test"]);
-  ui.select({ label: "Datos", value: S.kind, options: Object.keys(DS).map(function (k) { return [k, DS[k]]; }), onChange: function (v) { S.kind = v; build(); } });
-  ui.select({ label: "Frontera de", value: S.show, options: KEYS.map(function (k) { return [k, NAME[k]]; }), onChange: function (v) { S.show = v; update(); } });
-  ui.slider({ label: "Capas ocultas (de 12 neuronas, ReLU + He)", min: 2, max: 6, step: 1, value: S.depth, onInput: function (v) { S.depth = v; build(); } });
-  ui.slider({ label: "Multiplicador del lr de los cuatro (escala log)", min: -1, max: 1, step: 0.1, value: S.multExp, fmt: function (v) { return "×" + Math.pow(10, v).toPrecision(2).replace(/\.0$/, ""); }, onInput: function (v) { S.multExp = v; KEYS.forEach(function (k) { nets[k].cfg.lr = BASE[k] * Math.pow(10, v); }); update(); } });
-  var btn = ui.button("▶ Carrera", function () { if (S.run) { stop(); return; } if (api.reduceMotion) { for (var i = 0; i < 400; i++) one(); update(); return; } S.run = true; btn.textContent = "❚❚ Pausa"; loop.start(); }, "primary");
-  ui.button("Dar 50 pasos", function () { stop(); for (var i = 0; i < 50; i++) one(); update(); });
-  ui.button("Reiniciar", function () { build(); });
-  api.legend(root, [[C0.muted, "SGD"], [C0.cobalto, "SGD + momentum"], [C0.terracota, "RMSprop"], [C0.oliva, "Adam"]]);
+  var tb = api.table(root, ["Optimizador", "Pérdida entreno", "Pérdida test", "Aciertos test"]);
   var loop = api.loop(function () { for (var i = 0; i < 5; i++) one(); update(); if (nets.sgd.t >= MAXT) { stop(); return false; } }, { fps: 30 });
   function stop() { S.run = false; if (loop) loop.stop(); btn.textContent = "▶ Carrera"; }
   function one() { KEYS.forEach(function (k) { var n = nets[k]; if (n.broken || n.t >= MAXT) return; n.step(); hist[k].push([n.t, n.loss]); }); }
@@ -212,8 +212,8 @@ Lab.register("curso5/c5m2-carrera-red", function (root, api) {
     if (o) { ctx.globalAlpha = 0.28; for (j = 0; j < G; j++) for (i = 0; i < G; i++) { ctx.fillStyle = o[j * G + i] > 0.5 ? C.terracota : C.cobalto; ctx.fillRect(b.x + i * b.w / G, b.y + j * b.h / G, b.w / G + 0.6, b.h / G + 0.6); } ctx.globalAlpha = 1; }
     data.tr.forEach(function (p) { D.circle(ctx, pM.x(p.x), pM.y(p.y), 3.4, p.l ? C.terracota : C.cobalto, C.paper, 1); });
     ctx.restore();
-    D.text(ctx, NAME[S.show] + " tras " + net.t + " pasos", b.x + 2, 11, { size: 11, color: C.ink2, weight: 600 });
-    D.text(ctx, "→ humor · ↑ tensión", b.x + b.w - 2, b.y + b.h - 5, { size: 10, color: C.muted, align: "right" });
+    D.text(ctx, "Frontera de " + NAME[S.show] + " (" + net.t + " pasos)", b.x + 2, 11, { size: 11, color: C.ink2, weight: 600 });
+    D.text(ctx, "→ humor · ↑ tensión", b.x + b.w - 2, b.y + b.h - 5, { size: 11, color: C.muted, align: "right" });
   }
   build();
   vL.draw(drawL); vM.draw(drawM);
@@ -222,13 +222,20 @@ Lab.register("curso5/c5m2-carrera-red", function (root, api) {
     var rows = [], best = null;
     KEYS.forEach(function (k) {
       var n = nets[k], ev = n.t ? n.evalSet(data.te) : null;
-      rows.push(["<b>" + (k === "momentum" ? "Mom." : k === "rmsprop" ? "RMS" : NAME[k]) + "</b>", n.broken ? "NaN" : n.t ? n.loss.toExponential(1).replace("e-", "e−") : "—", ev ? ev.loss.toFixed(2) : "—", ev ? pct(ev.acc) : "—"]);
+      rows.push(["<b>" + (k === "momentum" ? "Momentum" : NAME[k]) + "</b>", n.broken ? "rota" : n.t ? sci(n.loss) : "—", ev ? ev.loss.toFixed(2).replace(".", ",") : "—", ev ? pct(ev.acc) : "—"]);
       if (n.t && !n.broken && (best === null || n.loss < nets[best].loss)) best = k;
     });
     tb.set(rows);
     var t = nets.sgd.t;
-    out.set(t < 2 ? "Pulsa «Carrera»: las cuatro redes parten de los mismos pesos y ven las mismas 100 películas. Solo cambia la regla de actualización." :
-      "Paso <b>" + t + "</b> (pérdida en train y test = entropía cruzada binaria) · la pérdida de entrenamiento más baja es la de <b>" + NAME[best] + "</b> (" + nets[best].loss.toExponential(1).replace("e-", "e−") + ").<br>Fíjate en la pérdida de test: hundir la de entrenamiento no garantiza que la de test baje (con 100 puntos hay sobreajuste).");
+    var stuck = KEYS.filter(function (k) { return nets[k].t > 200 && Math.abs(nets[k].loss - Math.LN2) < 0.01; });
+    var txt;
+    if (t < 2) txt = "Cuatro redes idénticas (mismos pesos de partida, mismas 100 películas). Solo cambia la regla con la que corrigen sus pesos. Pulsa <b>▶ Carrera</b>.";
+    else {
+      txt = "Paso <b>" + t + "</b>. La pérdida de entrenamiento más baja la tiene <b>" + NAME[best] + "</b> (" + sci(nets[best].loss) + ").";
+      txt += "<br>Pero compara las columnas de la tabla: la pérdida de <b>test</b> (con 300 películas que la red no ha visto) no baja al mismo ritmo. Con solo 100 películas de entreno, la red acaba memorizándolas.";
+      if (stuck.length) txt += "<br><span class='bad'>⚠ " + stuck.map(function (k) { return NAME[k]; }).join(" y ") + " se ha" + (stuck.length > 1 ? "n" : "") + " quedado en 0,693 (no aprende): con este tamaño de paso sus neuronas ReLU se han apagado.</span>";
+    }
+    out.set(txt);
     vL.redraw(); vM.redraw();
   }
   update();

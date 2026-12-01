@@ -6,13 +6,14 @@ Lab.register("curso4/c4m4-no-lineal", function (root, api) {
   var S = { data: "circulos", feats: "xy", seed: 4 };
   var pts, R, wts, mu, sd, ready = false;
 
+  var ui = api.controls(root), out = api.readout(root);
+  function fc(v, d) { return v.toFixed(d).replace(".", ",").replace("-", "−"); }
+  ui.select({ label: "1 · Datos", value: S.data, options: [["circulos", "Un grupo dentro de otro (círculos)"], ["cuadrantes", "Esquinas opuestas (como XOR)"], ["rectos", "Separables con una recta"]], onChange: function (v) { S.data = v; gen(); } });
+  ui.select({ label: "2 · Columnas que ve el modelo", value: S.feats, options: [["xy", "x1, x2"], ["sq", "x1, x2, x1², x2²"], ["prod", "x1, x2, x1·x2"], ["r2", "x1, x2, x1² + x2²"]], onChange: function (v) { S.feats = v; train(); } });
+  ui.button("Datos nuevos", function () { S.seed += 3; gen(); });
   var wrap = api.el("div", { style: { maxWidth: "560px", margin: "0 auto" } }); root.appendChild(wrap);
   var view = api.view(wrap, { aspect: 1.1, minH: 280, maxH: 520, label: "Dos grupos de puntos, el mapa de probabilidad del modelo y la frontera p = 0.5" });
   var plot = api.plot(view, { xr: [-1.6, 1.6], yr: [-1.6, 1.6], xticks: 4, yticks: 4, xlabel: "x1", ylabel: "x2", pad: { l: 40, r: 10, t: 10, b: 36 }, grid: false, xfmt: function (v) { return +v.toFixed(1); }, yfmt: function (v) { return +v.toFixed(1); } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "Datos", value: S.data, options: [["circulos", "Un grupo dentro de otro (círculos)"], ["cuadrantes", "Esquinas opuestas (como XOR)"], ["rectos", "Separables con una recta"]], onChange: function (v) { S.data = v; gen(); } });
-  ui.select({ label: "Variables que ve el modelo", value: S.feats, options: [["xy", "x1, x2"], ["sq", "x1, x2, x1², x2²"], ["prod", "x1, x2, x1·x2"], ["r2", "x1, x2, x1² + x2²"]], onChange: function (v) { S.feats = v; train(); } });
-  ui.button("Datos nuevos", function () { S.seed += 3; gen(); });
 
   function sig(z) { return 1 / (1 + Math.exp(-z)); }
   function feat(x, y) {
@@ -71,8 +72,8 @@ Lab.register("curso4/c4m4-no-lineal", function (root, api) {
   function redraw() {
     view.redraw();
     var np = R.d + 1;
-    out.set("variables: <b>" + R.d + "</b> → parámetros del modelo: <b>" + np + "</b> (" + R.d + " pesos + 1 sesgo)<br>" +
-      "pérdida BCE = <b>" + R.loss.toFixed(3) + "</b> · accuracy = <b>" + R.acc.toFixed(3) + "</b>" + (R.acc < 0.7 ? " <span class='bad'>← casi como lanzar una moneda: una recta no puede separar estos grupos</span>" : R.acc > 0.95 ? " <span class='good'>← la frontera ya no es una recta en (x1, x2)</span>" : ""));
+    out.set("El modelo ve <b>" + R.d + "</b> columnas, así que aprende <b>" + np + "</b> números (" + R.d + " pesos + 1 sesgo). Acierta el <b>" + Math.round(R.acc * 100) + " %</b> (pérdida " + fc(R.loss, 3) + ").<br>" +
+      (R.acc < 0.7 ? "<span class='bad'>⚠ Casi como lanzar una moneda: una recta no puede separar estos grupos.</span>" : R.acc > 0.95 ? "<span class='good'>✓ Con estas columnas, la frontera ya no es una recta en el dibujo (x1, x2).</span>" : "Mejor que una moneda, pero aún falla bastante."));
   }
   ready = true; gen();
 });

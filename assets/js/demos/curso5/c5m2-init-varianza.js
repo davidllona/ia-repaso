@@ -2,6 +2,7 @@
    x ~ N(0, 1) con 100 valores; cada capa es Linear(100, 100) con pesos N(0, σ²) y bias 0. */
 Lab.register("curso5/c5m2-init-varianza", function (root, api) {
   var D = api.d, C0 = api.colors(), N = 100, B = 120, LMAX = 20;
+  function pot(e) { var m = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" }; return "10" + String(e).split("").map(function (c) { return m[c]; }).join(""); }
   var S = { act: "tanh", sigma: 0.1, depth: 10 };
   var r = api.rng(11), X0 = new Float64Array(B * N), Z = [], i, l;
   for (i = 0; i < B * N; i++) X0[i] = r.normal(0, 1);
@@ -24,17 +25,16 @@ Lab.register("curso5/c5m2-init-varianza", function (root, api) {
     return res;
   }
 
-  var vA = api.view(root, { aspect: 2.2, minH: 210, maxH: 300, label: "Desviación típica de las activaciones en cada capa, en escala logarítmica" });
-  var po = { xr: [0.5, 20.5], yr: [-12, 12], xticks: 1, yticks: 6, xlabel: "capa", pad: { l: 50, r: 10, t: 12, b: 36 }, xfmt: function () { return ""; }, yfmt: function (v) { return "1e" + Math.round(v); } };
-  var pA = api.plot(vA, po);
-  var vH = api.view(root, { aspect: 3.0, minH: 150, maxH: 210, label: "Histogramas de las activaciones en la primera capa, en una capa intermedia y en la última" });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.select({ label: "Activación", value: S.act, options: [["tanh", "tanh"], ["relu", "ReLU"]], onChange: function (v) { S.act = v; update(); } });
-  var sl = ui.slider({ label: "Desviación σ de los pesos (escala log)", min: -2, max: 0.5, step: 0.01, value: Math.log10(S.sigma), fmt: function (v) { return Math.pow(10, v).toFixed(3); }, onInput: function (v) { S.sigma = Math.pow(10, v); update(); } });
-  ui.slider({ label: "Capas", min: 1, max: LMAX, step: 1, value: S.depth, onInput: function (v) { S.depth = v; update(); } });
+  ui.select({ label: "1 · Activación", value: S.act, options: [["tanh", "tanh"], ["relu", "ReLU"]], onChange: function (v) { S.act = v; update(); } });
+  var sl = ui.slider({ label: "2 · Tamaño de los pesos de partida (σ)", min: -2, max: 0.5, step: 0.01, value: Math.log10(S.sigma), fmt: function (v) { return Math.pow(10, v).toFixed(3); }, onInput: function (v) { S.sigma = Math.pow(10, v); update(); } });
+  ui.slider({ label: "3 · Capas", min: 1, max: LMAX, step: 1, value: S.depth, onInput: function (v) { S.depth = v; update(); } });
   Object.keys(PRE).forEach(function (k) { ui.button(PRE[k][0], function () { S.sigma = PRE[k][1]; sl.set(Math.log10(S.sigma), true); update(); }); });
   var R;
+  var vA = api.view(root, { aspect: 2.2, minH: 210, maxH: 300, label: "Desviación típica de las activaciones en cada capa, en escala logarítmica" });
+  var po = { xr: [0.5, 20.5], yr: [-12, 12], xticks: 1, yticks: 6, xlabel: "capa", ylabel: "dispersión", pad: { l: 56, r: 10, t: 12, b: 36 }, xfmt: function () { return ""; }, yfmt: function (v) { return pot(Math.round(v)); } };
+  var pA = api.plot(vA, po);
+  var vH = api.view(root, { aspect: 3.0, minH: 150, maxH: 210, label: "Histogramas de las activaciones en la primera capa, en una capa intermedia y en la última" });
 
   function drawA(ctx, w, h, C) {
     pA.xr = [0.5, S.depth + 0.5];
@@ -57,8 +57,8 @@ Lab.register("curso5/c5m2-init-varianza", function (root, api) {
     ctx.restore();
     var step = S.depth > 12 ? 2 : 1;
     for (i = 1; i <= S.depth; i += step) D.text(ctx, String(i), pA.x(i), pA.box.y + pA.box.h + 14, { size: 11, mono: true, align: "center", color: C.muted });
-    D.text(ctx, "medida", pA.box.x + 8, pA.box.y + 14, { size: 11, color: C.cobaltoInk, weight: 600 });
-    D.text(ctx, "cuenta lineal: σ·√n" + (S.act === "relu" ? "/√2" : "") + " por capa", pA.box.x + 62, pA.box.y + 14, { size: 11, color: C.terracotaInk, weight: 600 });
+    D.text(ctx, "real", pA.box.x + 8, pA.box.y + 14, { size: 11, color: C.cobaltoInk, weight: 600 });
+    D.text(ctx, "- - cuenta: ×σ·√n" + (S.act === "relu" ? "/√2" : "") + " por capa", pA.box.x + 44, pA.box.y + 14, { size: 11, color: C.terracotaInk, weight: 600 });
   }
   function drawH(ctx, w, h, C) {
     var idx = [0, Math.floor((S.depth - 1) / 2), S.depth - 1], names = ["capa 1", "capa " + (idx[1] + 1), "capa " + S.depth];
@@ -72,19 +72,25 @@ Lab.register("curso5/c5m2-init-varianza", function (root, api) {
       D.line(ctx, x0, y0, x0 + bw, y0, C.ink2, 1.2);
       for (b = 0; b < nb; b++) { var bh = hh * cnt[b] / mx; D.rect(ctx, x0 + bw * b / nb + 0.5, y0 - bh, bw / nb - 1, bh, S.act === "tanh" && (b === 0 || b === nb - 1) && cnt[b] / a.length > 0.2 ? C.terracota : C.cobalto, null); }
       D.text(ctx, names[p], x0 + bw / 2, 14, { size: 11.5, align: "center", weight: 600, color: C.ink2 });
-      D.text(ctx, S.act === "tanh" ? "−1" : "0", x0, y0 + 13, { size: 10.5, mono: true, color: C.muted });
-      D.text(ctx, S.act === "tanh" ? "1" : (hi < 100 ? hi.toFixed(1) : hi.toExponential(0)), x0 + bw, y0 + 13, { size: 10.5, mono: true, color: C.muted, align: "right" });
-      D.text(ctx, S.act === "tanh" ? "|h|>0,99: " + (100 * sat / a.length).toFixed(0) + " %" : "std " + R.std[li].toExponential(1), x0 + bw / 2, y0 + 27, { size: 10.5, mono: true, color: C.ink2, align: "center" });
+      D.text(ctx, S.act === "tanh" ? "−1" : "0", x0, y0 + 13, { size: 11, mono: true, color: C.muted });
+      D.text(ctx, S.act === "tanh" ? "1" : (hi < 100 ? hi.toFixed(1) : hi.toExponential(0)), x0 + bw, y0 + 13, { size: 11, mono: true, color: C.muted, align: "right" });
+      D.text(ctx, S.act === "tanh" ? "en ±1: " + (100 * sat / a.length).toFixed(0) + " %" : "disp. " + R.std[li].toExponential(1).replace(".", ","), x0 + bw / 2, y0 + 27, { size: 11, mono: true, color: C.ink2, align: "center" });
     });
   }
-  function sci(v) { if (v === 0) return "0"; var e = v.toExponential(1).split("e"); return e[0] + "·10<sup>" + String(parseInt(e[1], 10)).replace("-", "−") + "</sup>"; }
+  function sci(v) { if (v === 0) return "0"; var e = v.toExponential(1).split("e"); return e[0].replace(".", ",") + "·10<sup>" + String(parseInt(e[1], 10)).replace("-", "−") + "</sup>"; }
+  function satFrac(a) { var c = 0; for (var k = 0; k < a.length; k++) if (Math.abs(a[k]) > 0.99) c++; return c / a.length; }
   function update() {
     R = run(); vA.draw(drawA); vH.draw(drawH);
-    var fac = S.sigma * Math.sqrt(N) / (S.act === "relu" ? Math.SQRT2 : 1), last = R.std[R.std.length - 1], v;
-    if (last < 1e-3) v = "<span class='bad'>La señal se APAGA: tras " + S.depth + " capas la desviación es " + sci(last) + ". Las capas finales casi no reciben información de la entrada.</span>";
-    else if (last > 1e3 || (S.act === "tanh" && S.sigma > 0.5)) v = "<span class='bad'>" + (S.act === "tanh" ? "Las tanh se SATURAN (casi todas valen ±1): su derivada es ≈ 0 y no hay gradiente." : "La señal EXPLOTA: desviación " + sci(last) + " en la última capa.") + "</span>";
-    else v = "<span class='good'>La señal conserva su escala de capa a capa (desviación " + last.toFixed(2) + " al final).</span>";
-    out.set("σ = <b>" + S.sigma.toFixed(3) + "</b> · factor teórico por capa σ·√n" + (S.act === "relu" ? "/√2" : "") + " = <b>" + fac.toFixed(3) + "</b> · desviación en la capa 1: <b>" + R.std[0].toFixed(3) + "</b>, en la última: <b>" + sci(last) + "</b><br>" + v);
+    var fac = S.sigma * Math.sqrt(N) / (S.act === "relu" ? Math.SQRT2 : 1), first = R.std[0], last = R.std[R.std.length - 1], rr = last / first, v;
+    var sat = S.act === "tanh" ? satFrac(R.layers[R.layers.length - 1]) : 0;
+    function c(x, k) { return x.toFixed(k).replace(".", ","); }
+    var s = "Pesos de partida con σ = <b>" + c(S.sigma, 3) + "</b>. Según la cuenta, cada capa multiplica la señal por σ·√100" + (S.act === "relu" ? "/√2 (la ReLU tira la mitad)" : "") + " = <b>" + c(fac, 2) + "</b>. " +
+      "La dispersión de la señal es <b>" + c(first, 2) + "</b> en la capa 1 y <b>" + (last < 0.01 || last > 1e3 ? sci(last) : c(last, 2)) + "</b> en la capa " + S.depth + ".";
+    if (S.act === "tanh" && sat > 0.3) v = "<span class='bad'>⚠ La señal se <b>satura</b>: el " + Math.round(100 * sat) + " % de las neuronas de la última capa están pegadas a ±1. Ahí la tanh es plana (derivada ≈ 0) y el gradiente no pasa.</span>";
+    else if (last < 1e-3 || (S.depth > 2 && rr < 0.1)) v = "<span class='bad'>⚠ La señal se <b>apaga</b>: cada capa la encoge, y las últimas casi no reciben nada de la entrada.</span>";
+    else if (last > 1e3 || (S.depth > 2 && rr > 10)) v = "<span class='bad'>⚠ La señal <b>explota</b>: cada capa la agranda y los números se disparan.</span>";
+    else v = "<span class='good'>✓ La señal mantiene su tamaño de capa a capa: llega viva hasta el final.</span>";
+    out.set(s + "<br>" + v);
   }
   update();
 });

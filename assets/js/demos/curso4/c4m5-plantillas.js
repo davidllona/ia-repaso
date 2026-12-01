@@ -15,23 +15,22 @@ Lab.register("curso4/c4m5-plantillas", function (root, api) {
   var rng = api.rng(7);
   var S = { idx: 12, mode: "test", img: testImg(12), sel: -1 };
   var wideMode = (root.clientWidth || window.innerWidth) >= 560;
-  var vAC = api.view(root, { aspect: 1.9, minH: 225, maxH: 340, drag: true, label: "A la izquierda la imagen de 8 por 8 píxeles que entra al modelo; a la derecha el aporte de cada píxel a la puntuación de la clase elegida" });
-  var vB = api.view(root, { aspect: 1.0, minH: wideMode ? 150 : 232, maxH: wideMode ? 150 : 232, label: "Las diez plantillas de pesos con su puntuación z y su probabilidad" });
   var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.68rem, 2.5vw, .8rem)";
   var btns = {};
   function setMode(m) {
     S.mode = m; if (m === "test") S.img = testImg(S.idx);
     Object.keys(btns).forEach(function (k) { btns[k].setAttribute("aria-pressed", String(k === m)); });
     update();
   }
-  var sl = ui.slider({ label: "dígito de test nº", min: 0, max: NT - 1, step: 1, value: S.idx, fmt: function (v) { return v; }, onInput: function (v) { S.idx = v; setMode("test"); } });
+  var sl = ui.slider({ label: "Dígito de test nº", min: 0, max: NT - 1, step: 1, value: S.idx, fmt: function (v) { return v; }, onInput: function (v) { S.idx = v; setMode("test"); } });
   btns.test = ui.button("Ver dígito de test", function () { setMode("test"); });
   btns.pincel = ui.button("Pincel", function () { setMode("pincel"); });
   btns.goma = ui.button("Goma", function () { setMode("goma"); });
   ui.button("Otro dígito al azar", function () { S.idx = rng.int(0, NT - 1); sl.set(S.idx, true); setMode("test"); });
   ui.button("Borrar la imagen", function () { S.img = new Array(64).fill(0); setMode("pincel"); });
   btns.test.setAttribute("aria-pressed", "true");
+  var vAC = api.view(root, { aspect: 1.9, minH: 225, maxH: 340, drag: true, label: "A la izquierda la imagen de 8 por 8 píxeles que entra al modelo; a la derecha el aporte de cada píxel a la puntuación de la clase elegida" });
+  var vB = api.view(root, { aspect: 1.0, minH: wideMode ? 150 : 232, maxH: wideMode ? 150 : 232, label: "Las diez plantillas de pesos con su puntuación z y su probabilidad" });
   function fwd(img) {
     var z = [], k, i, s;
     for (k = 0; k < 10; k++) { s = B[k]; for (i = 0; i < 64; i++) s += W[k][i] * img[i] / 16; z.push(s); }
@@ -63,18 +62,18 @@ Lab.register("curso4/c4m5-plantillas", function (root, api) {
   vAC.draw(function (ctx, w, h, C) {
     var g = geo(), q, pa = rgb(C.surface), ink = rgb(C.ink), z = fwd(S.img), p = M.softmax(z), best = 0, k;
     for (k = 1; k < 10; k++) if (p[k] > p[best]) best = k;
-    D.text(ctx, "x: imagen 8×8 (0 a 16)", g.hw / 2, 18, { size: 11, weight: 700, align: "center", color: C.ink2 });
+    D.text(ctx, "la imagen (8×8 píxeles)", g.hw / 2, 18, { size: 11, weight: 700, align: "center", color: C.ink2 });
     for (q = 0; q < 64; q++) {
       var r = Math.floor(q / 8), c = q % 8, v = S.img[q] / 16;
       D.rect(ctx, g.xa + c * g.s, g.y + r * g.s, g.s, g.s, mix(pa, ink, v), C.line, 1);
     }
-    var cap = S.mode === "test" ? "real " + DATA.y.charAt(S.idx) + " · modelo dice " + best : "tu dibujo · modelo dice " + best;
+    var cap = S.mode === "test" ? "es un " + DATA.y.charAt(S.idx) + " · dice " + best : "tu dibujo · dice " + best;
     D.text(ctx, cap, g.hw / 2, g.y + 8 * g.s + 18, { size: 11.5, weight: 700, align: "center", color: (S.mode === "test" && String(best) !== DATA.y.charAt(S.idx)) ? C.terracotaInk : C.oliva });
-    if (S.mode !== "test") D.text(ctx, "arrastra para dibujar", g.hw / 2, g.y + 8 * g.s + 33, { size: 10, align: "center", color: C.muted });
+    if (S.mode !== "test") D.text(ctx, "arrastra para dibujar", g.hw / 2, g.y + 8 * g.s + 34, { size: 11, align: "center", color: C.muted });
     D.line(ctx, g.hw, 8, g.hw, h - 8, C.line, 1);
     var kk = S.sel < 0 ? best : S.sel, vals = [];
     for (q = 0; q < 64; q++) vals.push(W[kk][q] * S.img[q] / 16);
-    D.text(ctx, "aportes a z" + kk + " (w·x por píxel)", g.hw + g.hw / 2, 18, { size: 11, weight: 700, align: "center", color: C.ink2 });
+    D.text(ctx, "aportes al " + kk + " (píxel × peso)", g.hw + g.hw / 2, 18, { size: 11, weight: 700, align: "center", color: C.ink2 });
     thumb(ctx, g.xc, g.y, 8 * g.s, vals, 1.5, C, C.cobalto, C.terracota);
     var sum = M.sum(vals);
     D.text(ctx, "Σ = " + sum.toFixed(2).replace("-", "−") + " + b = " + B[kk].toFixed(2).replace("-", "−"), g.hw + g.hw / 2, g.y + 8 * g.s + 18, { size: 11, mono: true, align: "center", color: C.ink });
@@ -90,13 +89,13 @@ Lab.register("curso4/c4m5-plantillas", function (root, api) {
   } });
   vB.draw(function (ctx, w, h, C) {
     var L = layoutB(), z = fwd(S.img), p = M.softmax(z), best = 0, k; for (k = 1; k < 10; k++) if (p[k] > p[best]) best = k;
-    D.text(ctx, (w < 430 ? "plantillas (filas de W): toca una" : "las 10 plantillas (cada fila de W como imagen 8×8): toca una para ver sus aportes"), w / 2, 15, { size: 11, weight: 700, align: "center", color: C.ink2 });
+    D.text(ctx, (w < 430 ? "las 10 plantillas: toca una" : "las 10 plantillas (los pesos de cada dígito como imagen 8×8): toca una para ver sus aportes"), w / 2, 15, { size: 11, weight: 700, align: "center", color: C.ink2 });
     for (k = 0; k < 10; k++) {
       var cx = L.x0 + (k % L.cols) * L.cw, cy = L.y0 + Math.floor(k / L.cols) * L.ch + L.dy, tx = cx + (L.cw - L.ts) / 2;
       thumb(ctx, tx, cy, L.ts, W[k], 2, C, C.cobalto, C.terracota);
       if (k === (S.sel < 0 ? best : S.sel)) D.rect(ctx, tx - 2, cy - 2, L.ts + 4, L.ts + 4, null, C.ink, 2.4);
       D.text(ctx, (k === best ? "★" : "") + k, cx + L.cw / 2, cy + L.ts + 13, { size: 11, weight: 700, align: "center", color: k === best ? C.oliva : C.ink });
-      D.text(ctx, z[k].toFixed(1).replace("-", "−"), cx + L.cw / 2, cy + L.ts + 25, { size: 9.5, mono: true, align: "center", color: C.ink2 });
+      D.text(ctx, z[k].toFixed(1).replace("-", "−"), cx + L.cw / 2, cy + L.ts + 25, { size: 11, mono: true, align: "center", color: C.ink2 });
       D.rect(ctx, tx, cy + L.ts + 29, L.ts, 4, C.surface, C.line, 1);
       D.rect(ctx, tx, cy + L.ts + 29, Math.max(1, L.ts * p[k]), 4, k === best ? C.oliva : C.cobalto);
     }
@@ -105,9 +104,14 @@ Lab.register("curso4/c4m5-plantillas", function (root, api) {
   function update() {
     var z = fwd(S.img), p = M.softmax(z), best = predicted(), k = S.sel < 0 ? best : S.sel;
     var top = p.map(function (v, i) { return [v, i]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 3);
-    out.set((S.mode === "test" ? "Imagen de test nº <b>" + S.idx + "</b> (real: <b>" + DATA.y.charAt(S.idx) + "</b>)" : "<b>Dibujo tuyo</b>") + " · predicción: <b>" + best + "</b> con " + (p[best] * 100).toFixed(1) + " %<br>" +
-      "Tres más probables: " + top.map(function (t) { return t[1] + " (" + (t[0] * 100).toFixed(1) + " %)"; }).join(" · ") + "<br>" +
-      "Clase elegida para mirar: <b>" + k + "</b> → z" + k + " = " + (z[k] - B[k]).toFixed(2).replace("-", "−") + " + (" + B[k].toFixed(2).replace("-", "−") + ") = <b>" + z[k].toFixed(2).replace("-", "−") + "</b>");
+    var pc = function (v) { return (v * 100).toFixed(1).replace(".", ",") + " %"; }, n2 = function (v) { return v.toFixed(2).replace("-", "−").replace(".", ","); };
+    var real = DATA.y.charAt(S.idx), ok = String(best) === real;
+    var txt = (S.mode === "test" ? "La imagen de test nº " + S.idx + " es un <b>" + real + "</b> y " : "Con <b>tu dibujo</b>, ") + "el modelo dice <b>" + best + "</b> con un " + pc(p[best]) +
+      (S.mode === "test" ? (ok ? " <span class='good'>✓ acierta</span>." : " <span class='bad'>⚠ se equivoca</span>.") : ".") +
+      " Le siguen el " + top[1][1] + " (" + pc(top[1][0]) + ") y el " + top[2][1] + " (" + pc(top[2][0]) + ").<br>";
+    txt += "Plantilla que miras: la del <b>" + k + "</b>" + (k === best ? " (la ganadora)" : "") + ". Sus 64 aportes suman " + n2(z[k] - B[k]) + "; más su sesgo (" + n2(B[k]) + ") da la puntuación <b>" + n2(z[k]) + "</b>" +
+      (k === best ? ", la más alta de las diez." : ", frente a " + n2(z[best]) + " de la ganadora.");
+    out.set(txt);
     vAC.redraw(); vB.redraw();
   }
   update();

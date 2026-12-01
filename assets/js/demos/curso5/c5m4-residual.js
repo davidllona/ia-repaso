@@ -3,6 +3,7 @@
    Se hace backprop de verdad: el gradiente que llega a la capa i es el producto de las derivadas locales de las capas i..N. */
 Lab.register("curso5/c5m4-residual", function (root, api) {
   var D = api.d;
+  function pot(e) { var m = { "-": "⁻", "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹" }; return "10" + String(e).split("").map(function (c) { return m[c]; }).join(""); }
   var S = { N: 20, escala: 0.8, x0: 1.0, seed: 4 };
   var W = [];
   function pesos() { var r = api.rng(S.seed), i; W = []; for (i = 0; i < 60; i++) W.push(r.normal(0, 1)); }
@@ -23,17 +24,16 @@ Lab.register("curso5/c5m4-residual", function (root, api) {
     return { gp: gp, gr: gr, salP: hp, salR: hr };
   }
 
-  var view = api.view(root, { aspect: 1.7, minH: 250, maxH: 380, label: "Gradiente que llega a cada capa, con y sin atajo, en escala logarítmica" });
-  var pl = api.plot(view, { xr: [1, 60], yr: [-12, 6], xticks: 4, yticks: 6, pad: { l: 42, r: 10, t: 16, b: 38 }, xlabel: "capa (1 = la más cercana a la entrada)", ylabel: "log10 |gradiente|", xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
   var ui = api.controls(root), out = api.readout(root);
-  api.legend(root, [[api.colors().terracota, "sin atajo: h' = tanh(w·h)"], [api.colors().cobalto, "con atajo: h' = h + tanh(w·h)"]]);
-  ui.slider({ label: "Número de bloques N", min: 2, max: 60, step: 1, value: S.N, onInput: function (v) { S.N = v; update(); } });
-  ui.slider({ label: "Escala de los pesos", min: 0.2, max: 2, step: 0.1, value: S.escala, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.escala = v; update(); } });
+  ui.slider({ label: "1 · Número de bloques (N)", min: 2, max: 60, step: 1, value: S.N, onInput: function (v) { S.N = v; update(); } });
+  ui.slider({ label: "2 · Tamaño de los pesos (escala)", min: 0.2, max: 2, step: 0.1, value: S.escala, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.escala = v; update(); } });
   ui.slider({ label: "Valor de entrada h₀", min: -2, max: 2, step: 0.1, value: S.x0, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.x0 = v; update(); } });
   ui.button("Otros pesos aleatorios", function () { S.seed++; pesos(); update(); });
+  var view = api.view(root, { aspect: 1.7, minH: 250, maxH: 380, label: "Gradiente que llega a cada capa, con y sin atajo, en escala logarítmica" });
+  var pl = api.plot(view, { xr: [1, 60], yr: [-12, 6], xticks: 4, yticks: 6, pad: { l: 52, r: 10, t: 16, b: 38 }, xlabel: "capa (1 = la más cercana a la entrada)", ylabel: "tamaño del gradiente", xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return pot(Math.round(v)); } });
 
   function lg(v) { return Math.log10(Math.max(v, 1e-30)); }
-  function sci(v) { if (v === 0) return "0"; var e = Math.floor(Math.log10(v)), m = v / Math.pow(10, e); return m.toFixed(2).replace(".", ",") + "·10^" + e; }
+  function sci(v) { if (v === 0) return "0"; var e = Math.floor(Math.log10(v)), m = v / Math.pow(10, e); return e >= -2 && e <= 3 ? String(+v.toPrecision(2)).replace(".", ",") : m.toFixed(1).replace(".", ",") + "·10<sup>" + String(e).replace("-", "−") + "</sup>"; }
   function draw(ctx, w, h, C) {
     var r = calcula(), i, N = S.N;
     pl.xr = [1, Math.max(N, 2)]; pl.yr = [-12, 6];
@@ -47,18 +47,17 @@ Lab.register("curso5/c5m4-residual", function (root, api) {
     }
     curva(r.gp, C.terracota); curva(r.gr, C.cobalto);
     ctx.restore();
-    D.text(ctx, "gradiente = 1", pl.box.x + pl.box.w - 4, pl.y(0) - 4, { size: 10.5, color: C.muted, align: "right" });
+    D.text(ctx, "gradiente = 1 (llega entero)", pl.box.x + pl.box.w - 4, pl.y(0) - 4, { size: 11, color: C.muted, align: "right" });
   }
   view.draw(draw);
 
   function update() {
     var r = calcula(), N = S.N;
     var gp = r.gp[0], gr = r.gr[0];
-    var s = "Gradiente que llega a la capa 1 (la más lejana de la salida), con <b>N = " + N + "</b> bloques:<br>sin atajo: <b>" + sci(gp) + "</b> · con atajo: <b>" + sci(gr) + "</b>";
-    if (gp > 0) s += " · cociente con/sin: <b>" + (gr / gp > 1e6 ? sci(gr / gp) : (gr / gp).toFixed(1).replace(".", ",")) + "</b>";
-    if (gp < 1e-3 && gr > 1e-2 && gr < 1e2) s += "<br><span class='good'>El atajo mantiene el gradiente en torno a 1; sin atajo se ha apagado casi del todo (la capa 1 no aprende: el recado no llega).</span>";
-    else if (gr >= 1e2) s += "<br><span class='bad'>Con pesos tan grandes el atajo no basta: el gradiente crece y puede explotar. Los atajos ayudan, no hacen magia (por eso se combinan con BatchNorm y buena inicialización).</span>";
-    else if (gp >= 1e-3) s += "<br>Con pocos bloques o pesos grandes, también sin atajo llega algo de gradiente: sube N.";
+    var s = "Con <b>" + N + "</b> bloques, el gradiente que llega a la <b>capa 1</b> (la más lejana de la salida) vale: sin atajo <b>" + sci(gp) + "</b> (naranja) · con atajo <b>" + sci(gr) + "</b> (azul).";
+    if (gp < 1e-3 && gr > 1e-2 && gr < 1e2) s += "<br><span class='good'>✓ Con el atajo el gradiente no se apaga (se queda entre décimas y decenas): la capa 1 sigue aprendiendo. Sin atajo se ha apagado: el recado no llega.</span>";
+    else if (gr >= 1e2) s += "<br><span class='bad'>⚠ Con pesos tan grandes, el atajo no basta: el gradiente crece demasiado y puede explotar. El atajo ayuda, pero se combina con BatchNorm y una buena inicialización.</span>";
+    else if (gp >= 1e-3) s += "<br>Con tan pocos bloques, también sin atajo llega algo de gradiente: sube N.";
     out.set(s); view.redraw();
   }
   update();

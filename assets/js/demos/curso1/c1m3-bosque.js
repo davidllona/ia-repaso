@@ -64,16 +64,16 @@ Lab.register("curso1/c1m3-bosque", function (root, api) {
     return cnt ? ok / cnt : null;
   }
 
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Número de árboles que votan", min: 1, max: MAXT, step: 1, value: B, onInput: function (v) { B = v; update(); } });
+  ui.slider({ label: "Profundidad máxima de cada árbol", min: 1, max: 10, step: 1, value: depth, onInput: function (v) { depth = v; update(); } });
+  ui.toggle({ label: "2 · Cada árbol ve una muestra distinta (bootstrap)", value: useBoot, onChange: function (v) { useBoot = v; build(); update(); } });
+  ui.toggle({ label: "3 · Cada pregunta mira una variable al azar", value: useFeat, onChange: function (v) { useFeat = v; build(); update(); } });
+  ui.button("Generar otras películas", function () { seed += 4; build(); update(); });
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.7, minH: 250, label: "Películas infantiles y thrillers según su violencia y su suspense; el color del fondo mezcla los votos de todos los árboles del bosque" });
   var plot = api.plot(view, { xr: XR, yr: YR, xticks: 6, yticks: 3, xlabel: "nivel de violencia →", ylabel: "nivel de suspense →", pad: { l: 26, r: 10, t: 10, b: 36 }, xfmt: function () { return ""; }, yfmt: function () { return ""; } });
-  var view2 = api.view(root, { aspect: 2.2, minH: 150, label: "Frontera de los primeros seis árboles del bosque, cada uno entrenado con una muestra distinta" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Número de árboles (n_estimators)", min: 1, max: MAXT, step: 1, value: B, onInput: function (v) { B = v; update(); } });
-  ui.slider({ label: "Profundidad máxima de cada árbol", min: 1, max: 10, step: 1, value: depth, onInput: function (v) { depth = v; update(); } });
-  ui.toggle({ label: "Muestras bootstrap", value: useBoot, onChange: function (v) { useBoot = v; build(); update(); } });
-  ui.toggle({ label: "Una variable al azar por pregunta (max_features)", value: useFeat, onChange: function (v) { useFeat = v; build(); update(); } });
-  ui.button("Generar otros datos", function () { seed += 4; build(); update(); });
-  api.legend(root, [[api.colors().cobalto, "infantiles"], [api.colors().terracota, "thrillers"]]);
+  var view2 = api.view(root, { aspect: 2.2, minH: 160, label: "Zonas de los primeros seis árboles del bosque, cada uno entrenado con su propia muestra" });
 
   function draw(ctx, w, h, C) {
     plot.axes(ctx);
@@ -99,17 +99,21 @@ Lab.register("curso1/c1m3-bosque", function (root, api) {
       if (k < B) trees[k].sample.forEach(function (q) { D.circle(ctx, ox + (q[0] - XR[0]) / (XR[1] - XR[0]) * pw, oy + (YR[1] - q[1]) / (YR[1] - YR[0]) * ph, 1.8, q[2] ? C.terracota : C.cobalto); });
       ctx.restore();
       D.rect(ctx, ox, oy, pw, ph, null, C.ink, 1);
-      D.text(ctx, "árbol " + (k + 1), ox + 4, oy + 12, { size: 10, color: C.ink2, weight: 600 });
+      D.text(ctx, k < B ? "árbol " + (k + 1) : "(no está)", ox + 4, oy + 13, { size: 11, color: C.ink, weight: 700 });
     }
   }
   function update() {
     view.redraw(); view2.redraw();
+    var pc = function (x) { return (x * 100).toFixed(1).replace(".", ",") + " %"; };
     var accs = [], k; for (k = 0; k < B; k++) accs.push(accTree(k, test));
-    var fo = accForest(test), o = oob(), mean = M.mean(accs);
-    out.set("Árboles individuales (test): media <b>" + (mean * 100).toFixed(1) + " %</b> (de " + (Math.min.apply(null, accs) * 100).toFixed(1) + " % a " + (Math.max.apply(null, accs) * 100).toFixed(1) + " %)<br>" +
-      "Bosque de <b>" + B + "</b> " + (B === 1 ? "árbol" : "árboles") + " votando (test): <b>" + (fo * 100).toFixed(1) + " %</b>" + (fo > mean ? " <span class='good'>(+" + ((fo - mean) * 100).toFixed(1) + " puntos sobre el árbol medio)</span>" : "") + "<br>" +
-      (o === null ? "Sin bootstrap no hay muestras «fuera de bolsa»: no se puede calcular el OOB." : "Acierto OOB (cada película de train la votan solo los árboles que no la vieron): <b>" + (o * 100).toFixed(1) + " %</b>") +
-      (!useBoot && !useFeat ? "<br><span class='bad'>Sin bootstrap ni variables al azar los " + B + " árboles son idénticos: votar no aporta nada.</span>" : ""));
+    var fo = accForest(test), o = oob(), mean = M.mean(accs), iguales = !useBoot && !useFeat;
+    var txt = B === 1 ? "Con <b>1 árbol</b> solo, acierta el <b>" + pc(fo) + "</b> de 300 películas nuevas.<br>"
+      : "Cada árbol, por separado, acierta de media el <b>" + pc(mean) + "</b> de 300 películas nuevas (el peor " + pc(Math.min.apply(null, accs)) + ", el mejor " + pc(Math.max.apply(null, accs)) + ").<br>" +
+        "Los <b>" + B + "</b> árboles votando juntos aciertan el <b>" + pc(fo) + "</b>" + (fo > mean + 0.002 ? ": <span class='good'>✓ " + ((fo - mean) * 100).toFixed(1).replace(".", ",") + " puntos más que el árbol medio</span>." : ".") + "<br>";
+    txt += o === null ? "<small>Sin muestras distintas no queda ninguna película «fuera de la bolsa» de cada árbol, así que no hay examen OOB.</small>"
+      : "<small>Examen OOB (cada película la votan solo los árboles que no la vieron al entrenar): <b>" + pc(o) + "</b>, una buena estimación sin separar test.</small>";
+    if (iguales) txt += "<br><span class='bad'>⚠ Con las dos opciones apagadas los " + B + " árboles ven lo mismo y preguntan lo mismo: son idénticos. Los seis paneles salen iguales y votar no aporta nada.</span>";
+    out.set(txt);
   }
   build(); view.draw(draw); view2.draw(draw2); update();
 });
