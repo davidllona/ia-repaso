@@ -19,15 +19,16 @@ Lab.register("curso6/c6m3-atencion-parches", function (root, api) {
   }
   var S = { q: 35, modo: "contenido" };
 
-  var view = api.view(root, { aspect: 1.35, minH: 300, maxH: 420, label: "Miniatura troceada en 8 por 8 parches; un mapa de calor muestra a qué parches presta atención el parche elegido" });
-  var ui = api.controls(root), out = api.readout(root);
-  var sel = ui.select({ label: "Qué cabeza miras", value: S.modo,
-    options: [["contenido", "Por contenido"], ["vecindad", "Por cercanía"], ["cls", "Token CLS"]],
-    onChange: function (v) { S.modo = v; update(); } });
-  function aParche() { if (S.modo === "cls") { S.modo = "contenido"; sel.set("contenido"); } }
-  var sq = ui.slider({ label: "Parche que pregunta (también puedes tocarlo)", min: 1, max: 64, step: 1, value: S.q + 1,
+  var ui = api.controls(root);
+  var sq = ui.slider({ label: "1 · Parche que pregunta (también puedes tocarlo)", min: 1, max: 64, step: 1, value: S.q + 1,
     fmt: function (v) { return v + " (fila " + (Math.floor((v - 1) / 8) + 1) + ", col " + ((v - 1) % 8 + 1) + ")"; },
     onInput: function (v) { S.q = v - 1; aParche(); update(); } });
+  var sel = ui.select({ label: "2 · Qué cabeza de atención miras", value: S.modo,
+    options: [["contenido", "Por contenido (busca parecidos)"], ["vecindad", "Por cercanía (mira al lado)"], ["cls", "Token CLS (el resumen)"]],
+    onChange: function (v) { S.modo = v; update(); } });
+  function aParche() { if (S.modo === "cls") { S.modo = "contenido"; sel.set("contenido"); } }
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.35, minH: 300, maxH: 420, label: "Miniatura troceada en 8 por 8 parches; un mapa de calor muestra a qué parches presta atención el parche elegido" });
 
   function pesos() {
     var z = [], j;
@@ -88,12 +89,15 @@ Lab.register("curso6/c6m3-atencion-parches", function (root, api) {
     var W = pesos(), idx = [], j;
     for (j = 0; j < 64; j++) idx.push(j);
     idx.sort(function (a, b) { return W[b] - W[a]; });
-    var top = idx.slice(0, 3).map(function (k) { return "fila " + (Math.floor(k / 8) + 1) + "·col " + (k % 8 + 1) + " (" + (W[k] * 100).toFixed(1) + " %)"; });
+    var pc = function (v) { return (v * 100).toFixed(1).replace(".", ",") + " %"; };
+    var top = idx.slice(0, 3).map(function (k) { return "fila " + (Math.floor(k / 8) + 1) + ", col " + (k % 8 + 1) + " (" + pc(W[k]) + ")"; });
     var titulo = 0; for (j = 0; j < 8; j++) titulo += W[j] + W[8 + j];
-    out.set((S.modo === "cls" ? "El <b>token CLS</b>" : "El parche <b>" + (S.q + 1) + "</b>") + " mira sobre todo a: " + top.join(", ") + "<br>" +
-      "Atención total a las dos filas del título: <b>" + (titulo * 100).toFixed(0) + " %</b> · suma de la fila: " + (api.math.sum(W) * 100).toFixed(0) + " %" +
-      (S.modo === "vecindad" ? "<br>Esta cabeza imita a una convolución: mira cerca. Un ViT tiene que <b>aprender</b> a hacerlo." : "") +
-      (S.modo === "contenido" ? "<br>Mira lejos sin problema: lo que cuenta es parecerse, no estar al lado." : ""));
+    var quien = S.modo === "cls" ? "El <b>token CLS</b> (el resumen de todo el póster)" : "El parche <b>" + (S.q + 1) + "</b> (fila " + (Math.floor(S.q / 8) + 1) + ", col " + (S.q % 8 + 1) + ")";
+    out.set(quien + " reparte su atención entre los 64 parches; entre todos suman 100 %. Los que más mira: " + top.join("; ") + ".<br>" +
+      "A las dos filas del título les dedica, en total, <b>" + Math.round(titulo * 100) + " %</b>.<br>" +
+      (S.modo === "vecindad" ? "Esta cabeza solo mira <b>cerca</b>, como una convolución. Un ViT puede hacerlo, pero tiene que <b>aprenderlo</b>." :
+       S.modo === "contenido" ? "Esta cabeza busca parches <b>parecidos</b>, estén donde estén: mira lejos en una sola capa, cosa que a una CNN le cuesta muchas." :
+       "El CLS no es ningún parche: es un token extra que mira a todos y junta lo importante para la respuesta final."));
   }
   view.draw(draw); update();
 });

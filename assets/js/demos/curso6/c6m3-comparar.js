@@ -16,28 +16,33 @@ Lab.register("curso6/c6m3-comparar", function (root, api) {
     seg: "Keras paga un coste fijo al compilar el grafo, que en modelos diminutos pesa mucho. El híbrido es el más lento: 65 tokens frente a 17."
   };
   var S = { m: "a100" };
-  var view = api.view(root, { aspect: 1.7, minH: 250, maxH: 340, label: "Barras agrupadas con la métrica elegida para CNN, ViT e híbrido, en Keras y en PyTorch" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root);
   ui.select({ label: "Qué comparas", value: S.m,
     options: [["a100", "Acierto con 100 pósters"], ["a800", "Acierto con 800 pósters"], ["par", "Parámetros"], ["seg", "Tiempo (800 pósters)"]],
     onChange: function (v) { S.m = v; update(); } });
-  var C0 = api.colors();
-  api.legend(root, [[C0.terracota, "Keras"], [C0.cobalto, "PyTorch"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.7, minH: 260, maxH: 340, label: "Barras agrupadas con la métrica elegida para CNN, ViT e híbrido, en Keras y en PyTorch" });
 
   function draw(ctx, w, h, C) {
-    var D = DATOS[S.m], l = 12, r = 12, t = 44, b = 30, gw = (w - l - r) / 3, bw = Math.min(46, gw * 0.3), base = h - b, alto = h - t - b, i;
+    var D = DATOS[S.m], l = 12, r = 12, t = w < 520 ? 60 : 44, b = 30, gw = (w - l - r) / 3, bw = Math.min(46, gw * 0.3), base = h - b, alto = h - t - b, i;
     api.d.text(ctx, D.t, w / 2, 16, { align: "center", size: 12, weight: 600, color: C.ink2 });
     api.d.line(ctx, l, base, w - r, base, C.line, 1);
     for (i = 0; i < 3; i++) {
       var cx = l + gw * (i + 0.5);
-      [[D.k[i], C.terracota, -1], [D.p[i], C.cobalto, 1]].forEach(function (it) {
-        var hh = alto * it[0] / D.max, x = cx + (it[2] < 0 ? -bw - 3 : 3);
-        api.d.rect(ctx, x, base - hh, bw, hh, it[1]);
-        api.d.text(ctx, D.f(it[0]), x + bw / 2, base - hh - 5, { align: "center", size: w < 420 ? 10 : 11, weight: 600, color: C.ink, mono: true });
+      var hk = alto * D.k[i] / D.max, hp = alto * D.p[i] / D.max, junto = w < 520 && Math.abs(hk - hp) < 16;
+      [[D.k[i], C.terracota, -1, hk, 0], [D.p[i], C.cobalto, 1, hp, junto ? 14 : 0]].forEach(function (it) {
+        var x = cx + (it[2] < 0 ? -bw - 3 : 3);
+        api.d.rect(ctx, x, base - it[3], bw, it[3], it[1]);
+        api.d.text(ctx, D.f(it[0]), x + bw / 2, base - it[3] - 5 - it[4], { align: "center", size: 11, weight: 600, color: it[4] ? C.cobaltoInk : C.ink, mono: true });
       });
       api.d.text(ctx, MOD[i], cx, base + 18, { align: "center", size: 12, weight: 600, color: C.ink });
     }
   }
-  function update() { view.redraw(); out.set(NOTA[S.m]); }
+  function update() {
+    view.redraw();
+    var D = DATOS[S.m], fila = function (a) { return MOD.map(function (m, i) { return m + " <b>" + D.f(a[i]) + "</b>"; }).join(", "); };
+    out.set("<b>" + D.t + "</b>.<br>Keras: " + fila(D.k) + ".<br>PyTorch: " + fila(D.p) + ".<br>" +
+      (S.m === "a100" ? "<span class='bad'>⚠ " + NOTA[S.m] + "</span>" : S.m === "a800" ? "<span class='good'>✓ " + NOTA[S.m] + "</span>" : NOTA[S.m]));
+  }
   view.draw(draw); update();
 });

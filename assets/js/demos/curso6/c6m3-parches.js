@@ -4,14 +4,15 @@
 Lab.register("curso6/c6m3-parches", function (root, api) {
   var TAM = [56, 32, 28, 16, 14, 8];               // divisores de 224
   var S = { i: 3, foco: 0 };
-  var view = api.view(root, { aspect: 1.25, minH: 340, maxH: 470, label: "Póster de 224 por 224 píxeles dividido en una rejilla de parches y, debajo, la fila de tokens que salen en orden de lectura" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root);
   var off = document.createElement("canvas"); off.width = 224; off.height = 224;
   var loop = null;
 
-  var sl = ui.slider({ label: "Tamaño del parche (píxeles)", min: 0, max: TAM.length - 1, step: 1, value: S.i,
+  var sl = ui.slider({ label: "1 · Tamaño de cada parche (píxeles)", min: 0, max: TAM.length - 1, step: 1, value: S.i,
     fmt: function (v) { var p = TAM[v]; return p + "×" + p; }, onInput: function (v) { S.i = v; S.foco = 0; update(); } });
-  ui.button("Recorrer en orden de lectura", function () { recorrer(); }, "primary");
+  ui.button("2 · Recorrer en orden de lectura", function () { recorrer(); }, "primary");
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.25, minH: 340, maxH: 470, label: "Póster de 224 por 224 píxeles dividido en una rejilla de parches y, debajo, la fila de tokens que salen en orden de lectura" });
 
   function miles(v) { return String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
   function p() { return TAM[S.i]; }
@@ -49,7 +50,7 @@ Lab.register("curso6/c6m3-parches", function (root, api) {
     var ty = y0 + P + 30, t = Math.max(14, Math.min(30, Math.floor((w - 24) / 16))), gap = 3;
     var porFila = Math.floor((w - 24 + gap) / (t + gap)), filas = Math.max(1, Math.floor((h - ty - 6) / (t + gap)));
     var cabe = porFila * filas, mostrar = Math.min(n(), cabe - (n() > cabe ? 1 : 0));
-    api.d.text(ctx, "la «frase» que recibe el Transformer: " + n() + " tokens", 12, ty - 8, { size: 12, color: C.ink2, weight: 600 });
+    api.d.text(ctx, "la «frase» para el Transformer: " + n() + " tokens", 12, ty - 8, { size: 12, color: C.ink2, weight: 600 });
     for (i = 0; i < mostrar; i++) {
       var r = Math.floor(i / L), c = i % L, col = i % porFila, fil = Math.floor(i / porFila);
       var x = 12 + col * (t + gap), y = ty + fil * (t + gap);
@@ -66,11 +67,12 @@ Lab.register("curso6/c6m3-parches", function (root, api) {
     view.redraw();
     var L = lado(), num = p() * p() * 3, pares = (n() + 1) * (n() + 1);
     var fr = Math.floor(S.foco / L) + 1, fc = S.foco % L + 1;
-    out.set("Parche " + p() + "×" + p() + " → rejilla " + L + "×" + L + " = <b>" + n() + " tokens</b><br>" +
-      "Cada parche aplanado: " + p() + "·" + p() + "·3 = <b>" + miles(num) + " números</b> → la proyección E lo deja en d números<br>" +
-      "Atención con el CLS: (" + n() + " + 1)² = <b>" + miles(pares) + " parejas</b> por cabeza<br>" +
-      "Recuadro naranja: token " + (S.foco + 1) + " = fila " + fr + ", columna " + fc +
-      (p() <= 8 ? "<br><span class='bad'>Parches diminutos: muchísimos tokens y la atención se dispara.</span>" : ""));
+    out.set("Con parches de " + p() + "×" + p() + " píxeles, el póster de 224×224 queda en una rejilla de " + L + "×" + L + ": <b>" + miles(n()) + " parches</b>, y cada uno es una «palabra» (token) de la frase.<br>" +
+      "Cada parche, puesto en fila, son " + p() + " · " + p() + " · 3 colores = <b>" + miles(num) + " números</b>; una capa (la proyección) los resume en un vector de tamaño fijo.<br>" +
+      "La atención compara cada token con todos, incluido el token extra de resumen (CLS): (" + miles(n()) + " + 1)² = <b>" + miles(pares) + " parejas</b>.<br>" +
+      "El recuadro naranja es el token <b>" + (S.foco + 1) + "</b>: fila " + fr + ", columna " + fc + "." +
+      (p() <= 8 ? "<br><span class='bad'>⚠ Parches diminutos: muchísimos tokens, y las parejas que compara la atención se disparan.</span>" :
+       p() >= 32 ? "<br><span class='good'>✓ Pocos tokens: la atención es barata, pero cada parche mezcla mucho detalle.</span>" : ""));
   }
 
   function recorrer() {

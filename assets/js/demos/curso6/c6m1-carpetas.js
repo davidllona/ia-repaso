@@ -10,11 +10,12 @@ Lab.register("curso6/c6m1-carpetas", function (root, api) {
   };
   var S = { modo: "pos", extra: false, n: 100 };
 
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · ¿Qué fotos?", options: [["pos", "Pósters (esta web)"], ["sat", "Satélite (Coursera)"]], value: S.modo, onChange: function (v) { S.modo = v; update(); } });
+  ui.slider({ label: "2 · Imágenes en cada carpeta", min: 50, max: 3000, step: 50, value: S.n, fmt: function (v) { return v; }, onInput: function (v) { S.n = v; update(); } });
+  var tg = ui.toggle({ label: "3 · Añadir una tercera carpeta", value: false, onChange: function (v) { S.extra = v; update(); } });
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.45, minH: 250, maxH: 380, label: "Árbol de carpetas con miniaturas de cada clase y la etiqueta numérica que recibe cada carpeta" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Datos", options: [["pos", "Aquí: pósters"], ["sat", "Coursera: satélite"]], value: S.modo, onChange: function (v) { S.modo = v; update(); } });
-  ui.slider({ label: "Imágenes por carpeta", min: 50, max: 3000, step: 50, value: S.n, fmt: function (v) { return v; }, onInput: function (v) { S.n = v; update(); } });
-  var tg = ui.toggle({ label: "Añadir una tercera carpeta", value: false, onChange: function (v) { S.extra = v; update(); } });
 
   function carpetas() {
     var m = MODOS[S.modo], l = m.clases.slice();
@@ -62,7 +63,7 @@ Lab.register("curso6/c6m1-carpetas", function (root, api) {
     var nThumb = narrow ? 3 : 4, xName = 16, xThumbs = narrow ? 112 : 160, xArrow = xThumbs + nThumb * (s + 5) + 8;
     var xLab = w - 16;
     D.text(ctx, m.raiz, 8, 18, { size: 13, weight: 700, color: C.ink, mono: true });
-    D.text(ctx, "etiqueta y", xLab, 18, { size: 11, color: C.muted, align: "right" });
+    D.text(ctx, narrow ? "su número (y)" : "número que recibe (y)", xLab, 18, { size: 11, color: C.muted, align: "right" });
     l.forEach(function (c, k) {
       var y = top + k * rowH + (rowH - s) / 2, mid = y + s / 2;
       D.line(ctx, 10, top - 4, 10, mid, C.line, 1.5); D.line(ctx, 10, mid, xName - 2, mid, C.line, 1.5);
@@ -81,12 +82,19 @@ Lab.register("curso6/c6m1-carpetas", function (root, api) {
     var l = ordenadas(), N = S.n * l.length, nVal = Math.floor(0.2 * N), nTr = N - nVal, idx = {};
     l.forEach(function (c, k) { idx[c] = k; });
     var m = MODOS[S.modo], orig = m.clases.slice().sort(), cambios = [];
-    orig.forEach(function (c, k) { if (idx[c] !== k) cambios.push("<b>" + c + "</b> pasa de " + k + " a <b>" + idx[c] + "</b>"); });
-    out.set("<code>class_names</code> = [" + l.map(function (c) { return "'" + c + "'"; }).join(", ") + "] → " +
-      l.map(function (c, k) { return c + " = <b>" + k + "</b>"; }).join(", ") + "<br>" +
-      "Total <b>" + N.toLocaleString("es-ES") + "</b> imágenes · con 20 % de validación: <b>" + nTr.toLocaleString("es-ES") + "</b> train y <b>" + nVal.toLocaleString("es-ES") + "</b> val · lotes de 32: <b>" + Math.ceil(nTr / 32) + "</b> pasos por época" +
-      (S.extra ? (cambios.length ? "<br><span class='bad'>Ojo: " + cambios.join("; ") + ". Un modelo entrenado con las 2 carpetas ya no casa con estas etiquetas.</span>"
-        : "<br><span class='good'>La carpeta nueva va al final del alfabeto: los índices antiguos no cambian.</span>") : ""));
+    orig.forEach(function (c, k) { if (idx[c] !== k) cambios.push("<b>" + c + "</b> era el <b>" + k + "</b> y ahora es el <b>" + idx[c] + "</b>"); });
+    var es = function (n) { return n.toLocaleString("es-ES"); };
+    var txt = "Keras ordena las carpetas <b>por el alfabeto</b> (no por el orden en que las creaste) y las numera desde 0: " +
+      l.map(function (c, k) { return "<b>" + c + "</b> → <b>" + k + "</b>"; }).join(", ") +
+      ". Cada imagen recibe como respuesta (y) el número de su carpeta.<br>" +
+      "En total hay <b>" + es(N) + "</b> imágenes. Si guardas el 20 % para validar, quedan <b>" + es(nTr) + "</b> para entrenar y <b>" + es(nVal) +
+      "</b> para validar; en lotes de 32, eso son <b>" + Math.ceil(nTr / 32) + "</b> pasos por cada vuelta a los datos (época).";
+    if (S.extra) txt += cambios.length
+      ? "<br><span class='bad'>⚠ La carpeta nueva <b>" + m.extra + "</b> se ha colado en medio del alfabeto: " + cambios.join("; ") +
+        ". Un modelo entrenado con las 2 carpetas de antes seguiría creyendo que el <b>1</b> es «" + orig[1] + "», y se equivocaría.</span>"
+      : "<br><span class='good'>✓ La carpeta nueva va al final del alfabeto: los números antiguos no cambian.</span>";
+    else txt += "<br><span class='good'>✓ Con estas carpetas, cada número corresponde a una sola clase.</span>";
+    out.set(txt);
     view.redraw();
   }
   view.draw(draw); update();

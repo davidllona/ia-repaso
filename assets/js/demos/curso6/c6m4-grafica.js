@@ -19,12 +19,14 @@ Lab.register("curso6/c6m4-grafica", function (root, api) {
   var ART = { curvas: "las curvas de entrenamiento", matriz: "la matriz de confusión", tabla: "la tabla comparativa", errores: "la galería de errores" };
   var S = { i: 0, g: null, ok: 0, hechas: 0, resp: {} };
 
-  var view = api.view(root, { aspect: 1.8, minH: 260, maxH: 340, label: "La gráfica elegida para responder a la pregunta del evaluador" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.select({ label: "Responde con…", value: "", options: [["", "— elige una gráfica —"], ["curvas", NOM.curvas], ["matriz", NOM.matriz], ["tabla", NOM.tabla], ["errores", NOM.errores]],
+  var ui = api.controls(root);
+  ui.select({ label: "1 · ¿Qué gráfica enseñarías?", value: "", options: [["", "— elige una gráfica —"], ["curvas", NOM.curvas], ["matriz", NOM.matriz], ["tabla", NOM.tabla], ["errores", NOM.errores]],
     onChange: function (v) { elegir(v || null); } });
   var selEl = root.querySelector(".lab-controls select");
-  ui.button("Siguiente pregunta →", function () { S.i = (S.i + 1) % PREG.length; S.g = null; selEl.value = ""; update(); }, "primary");
+  ui.button("2 · Siguiente pregunta →", function () { S.i = (S.i + 1) % PREG.length; S.g = null; selEl.value = ""; update(); }, "primary");
+
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.8, minH: 260, maxH: 340, label: "La gráfica elegida para responder a la pregunta del evaluador" });
 
   function elegir(g) {
     S.g = g;
@@ -46,7 +48,7 @@ Lab.register("curso6/c6m4-grafica", function (root, api) {
   function draw(ctx, w, h, C) {
     if (!S.g) {
       D.text(ctx, "Elige qué gráfica enseñarías", w / 2, h / 2 - 6, { align: "center", size: 15, weight: 600, color: C.ink2 });
-      D.text(ctx, "para contestar a la pregunta de abajo", w / 2, h / 2 + 16, { align: "center", size: 12, color: C.muted });
+      D.text(ctx, "para contestar a la pregunta de arriba", w / 2, h / 2 + 16, { align: "center", size: 12, color: C.muted });
       return;
     }
     var i;
@@ -61,7 +63,7 @@ Lab.register("curso6/c6m4-grafica", function (root, api) {
       D.text(ctx, "entrenamiento", lx + 22, p.y(0.975), { size: 11, color: C.cobaltoInk, weight: 600 });
       D.line(ctx, lx, p.y(0.935) - 4, lx + 16, p.y(0.935) - 4, C.terracota, 2.5);
       D.text(ctx, "validación", lx + 22, p.y(0.935), { size: 11, color: C.terracotaInk, weight: 600 });
-      D.text(ctx, "mejor: época 7", p.x(7) - 4, p.y(0.62), { align: "right", size: 10, color: C.muted });
+      D.text(ctx, "mejor: época 7", p.x(7) - 4, p.y(0.62), { align: "right", size: 11, color: C.muted });
     } else if (S.g === "matriz") {
       var s = Math.min((w - 140) / 2, (h - 70) / 2), x0 = (w - 2 * s) / 2 + 30, y0 = 34, r, c, lab = ["animación", "acción"];
       for (r = 0; r < 2; r++) for (c = 0; c < 2; c++) {
@@ -100,9 +102,10 @@ Lab.register("curso6/c6m4-grafica", function (root, api) {
 
   function update() {
     view.redraw();
-    var P = PREG[S.i], msg = "Pregunta " + (S.i + 1) + " de " + PREG.length + ": <b>" + P.q + "</b><br>";
-    if (S.g) msg += (S.g === P.ok ? "<span class='good'>Sí: " : "<span class='bad'>Mejor con " + ART[P.ok] + ". </span><span>") + P.why + "</span><br>";
-    msg += "Aciertos: <b>" + S.ok + " de " + S.hechas + "</b>";
+    var P = PREG[S.i], msg = "Pregunta " + (S.i + 1) + " de " + PREG.length + " del evaluador: <b>" + P.q + "</b><br>";
+    if (S.g) msg += (S.g === P.ok ? "<span class='good'>✓ Bien elegida: esta gráfica responde.</span> " : "<span class='bad'>⚠ Esta gráfica no responde a esa pregunta. Mejor con " + ART[P.ok] + ".</span> ") + P.why + "<br>";
+    else msg += "Elige arriba qué gráfica le enseñarías.<br>";
+    msg += "Llevas <b>" + S.ok + " de " + S.hechas + "</b> bien a la primera.";
     out.set(msg);
   }
   view.draw(draw); update();

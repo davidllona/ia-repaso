@@ -18,10 +18,11 @@ Lab.register("curso6/c6m3-posicion", function (root, api) {
   var B = A.map(function (f, yy) { var src = yy < 8 ? yy + 24 : yy >= 24 ? yy - 24 : yy; return A[src].slice(); });
   var filaDe = [3, 1, 2, 0];   // en B, el parche de la fila r de A está en la fila filaDe[r]
 
-  var view = api.view(root, { aspect: 1.05, minH: 360, maxH: 480, label: "Dos miniaturas, una con el título arriba y otra abajo, y debajo los 16 parches de cada una sueltos como bolsa de tokens" });
-  var ui = api.controls(root), out = api.readout(root);
-  var tg = ui.toggle({ label: "Sumar la posición a cada parche", value: false, onChange: function (v) { S.pos = v; update(); } });
-  ui.button("Barajar los parches", function () { R.shuffle(S.orden); update(); }, "primary");
+  var ui = api.controls(root);
+  ui.button("1 · Barajar los parches", function () { R.shuffle(S.orden); update(); }, "primary");
+  var tg = ui.toggle({ label: "2 · Sumar la posición a cada parche", value: false, onChange: function (v) { S.pos = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.05, minH: 380, maxH: 480, label: "Dos miniaturas, una con el título arriba y otra abajo, y debajo los 16 parches de cada una sueltos como bolsa de tokens" });
 
   function col(v, C) { return [C.cobaltoWash, C.paper2, C.terracota, C.paper, C.oliva, C.ink, C.ink2][v]; }
   function pinta(ctx, M, s, C, ry, rx, nx, ny) {     // copia el parche (ry, rx) en (nx, ny)
@@ -50,7 +51,7 @@ Lab.register("curso6/c6m3-posicion", function (root, api) {
       }
       // bolsa de tokens
       var by = y0 + P + 30, g = 6, t = Math.min((colW - 18) / 4, (h - by - 56 - 3 * g) / 4), bx = cx + (colW - (4 * t + 3 * g)) / 2;
-      api.d.text(ctx, "bolsa de 16 tokens", cx + colW / 2, by - 9, { align: "center", size: 11, color: C.muted });
+      api.d.text(ctx, "lo que recibe el modelo", cx + colW / 2, by - 9, { align: "center", size: 11, color: C.muted });
       for (i = 0; i < 16; i++) {
         var idx = S.orden[i], rA = Math.floor(idx / 4), cA = idx % 4;
         var rM = j ? filaDe[rA] : rA;                        // dónde está ese contenido en este póster
@@ -59,23 +60,24 @@ Lab.register("curso6/c6m3-posicion", function (root, api) {
         api.d.rect(ctx, nx, ny, t, t, null, C.line, 1);
         if (S.pos) {
           var lab = String(rM * 4 + cA + 1);
-          api.d.rect(ctx, nx + t - 17, ny + t - 13, 17, 13, C.ink);
-          api.d.text(ctx, lab, nx + t - 8.5, ny + t - 3, { align: "center", size: 10, weight: 700, color: C.paper });
+          api.d.rect(ctx, nx + t - 19, ny + t - 15, 19, 15, C.ink);
+          api.d.text(ctx, lab, nx + t - 9.5, ny + t - 3.5, { align: "center", size: 11, weight: 700, color: C.paper });
         }
       }
       // barra de probabilidad
       var pr = prob(j === 1), yb = h - 22, bw = colW - 10;
       api.d.rect(ctx, cx + 5, yb, bw, 12, C.paper2, C.line, 1);
       api.d.rect(ctx, cx + 5, yb, bw * pr, 12, S.pos ? (j ? C.cobalto : C.terracota) : C.muted);
-      api.d.text(ctx, "P(título arriba) = " + Math.round(pr * 100) + " %", cx + colW / 2, yb - 5, { align: "center", size: 12, weight: 600, color: C.ink });
+      api.d.text(ctx, "¿título arriba? " + Math.round(pr * 100) + " %", cx + colW / 2, yb - 5, { align: "center", size: 12, weight: 600, color: C.ink });
     });
   }
 
   function update() {
     view.redraw();
+    var pa = Math.round(prob(false) * 100), pb = Math.round(prob(true) * 100);
     out.set(S.pos
-      ? "Con posición cada token es <b>contenido + vector de su lugar</b> (número de la esquina). La banda del título lleva «1–4» en A y «13–16» en B: las bolsas ya son distintas y el modelo las separa."
-      : "Sin posición, A y B dan <b>la misma bolsa</b> de parches (baraja y compruébalo). El modelo no puede distinguirlas: <span class='bad'>50 % para las dos</span>.");
+      ? "<span class='good'>✓ Con posición, cada token es <b>su contenido + un vector que dice dónde estaba</b> (el número de la esquina).</span> Los trozos del título llevan los números 1–4 en A y 13–16 en B, así que las dos bolsas ya son distintas. El modelo responde «¿título arriba?»: <b>" + pa + " %</b> para A y <b>" + pb + " %</b> para B."
+      : "Sin posición, el modelo recibe los parches <b>sueltos, como en una bolsa</b>: no sabe de qué fila venía cada uno. A y B tienen exactamente los mismos 16 trozos (baraja y compruébalo), así que reciben lo mismo.<br><span class='bad'>⚠ Resultado: <b>50 %</b> para las dos. El modelo no puede saber cuál tiene el título arriba.</span>");
   }
   view.draw(draw); update();
 });

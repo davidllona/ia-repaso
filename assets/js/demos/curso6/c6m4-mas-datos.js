@@ -8,13 +8,12 @@ Lab.register("curso6/c6m4-mas-datos", function (root, api) {
   var TE = [0.659, 0.742, 0.804, 0.839, 0.848, 0.862, 0.862];
   var S = { i: 2 };
 
+  var ui = api.controls(root);
+  ui.slider({ label: "Pósters de entrenamiento", min: 0, max: 6, step: 1, value: S.i, fmt: function (v) { return N[v].toLocaleString("es-ES"); }, onInput: function (v) { S.i = v; update(); } });
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.8, minH: 240, maxH: 330, label: "Curva de aprendizaje: accuracy de entrenamiento y de test frente al número de pósters, en escala logarítmica" });
-  var p = api.plot(view, { xr: [0, 6], yr: [0.6, 1.0], xticks: 6, yticks: 4, xlabel: "pósters de entrenamiento (cada paso, el doble)", ylabel: "accuracy",
-    pad: { l: 50, r: 16, t: 20, b: 42 }, xfmt: function (v) { return N[Math.round(v)] || ""; }, yfmt: function (v) { return v.toFixed(1); } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Pósters de entrenamiento", min: 0, max: 6, step: 1, value: S.i, fmt: function (v) { return N[v]; }, onInput: function (v) { S.i = v; update(); } });
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "entrenamiento"], [C0.terracota, "test"]]);
+  var p = api.plot(view, { xr: [0, 6], yr: [0.6, 1.0], xticks: 6, yticks: 4, xlabel: "pósters de entrenamiento (cada paso, el doble)", ylabel: "acierto",
+    pad: { l: 50, r: 16, t: 20, b: 42 }, xfmt: function (v) { var n = N[Math.round(v)]; return n ? n.toLocaleString("es-ES") : ""; }, yfmt: function (v) { return v.toFixed(1).replace(".", ","); } });
 
   function draw(ctx, w, h, C) {
     p.axes(ctx);
@@ -34,14 +33,15 @@ Lab.register("curso6/c6m4-mas-datos", function (root, api) {
 
   function update() {
     view.redraw();
-    var i = S.i, f = function (v) { return v.toFixed(3).replace(".", ","); };
-    var msg = "Con <b>" + N[i] + "</b> pósters: test <b>" + f(TE[i]) + "</b>, entrenamiento " + f(TR[i]) + ".<br>";
+    var i = S.i, f = function (v) { return v.toFixed(3).replace(".", ","); }, n = function (k) { return N[k].toLocaleString("es-ES"); };
+    var msg = "Con <b>" + n(i) + "</b> pósters, el modelo acierta <b>" + f(TE[i]) + "</b> en test (pósters nuevos) y " + f(TR[i]) + " en los que ha estudiado. " +
+      "La diferencia (brecha) es <b>" + f(TR[i] - TE[i]) + "</b>: cuanto mayor, más memoriza en vez de aprender.<br>";
     if (i < N.length - 1) {
       var gan = (TE[i + 1] - TE[i]) * 100;
-      msg += "Duplicar a " + N[i + 1] + " gana <b>" + gan.toFixed(1).replace(".", ",") + " puntos</b> de test. " +
-        (gan >= 3 ? "<span class='good'>Aquí más datos sí es un buen próximo paso.</span>" : "<span class='bad'>Casi nada: más pósters ya no es la palanca; prueba otro modelo o mejores etiquetas.</span>");
+      msg += "Duplicar a " + n(i + 1) + " pósters sube el test <b>" + gan.toFixed(1).replace(".", ",") + " puntos</b>. " +
+        (gan >= 3 ? "<span class='good'>✓ Aquí conseguir más datos sí es un buen próximo paso.</span>" : "<span class='bad'>⚠ Casi nada: más pósters del mismo tipo ya no son la palanca. Prueba otro modelo, mejores etiquetas o datos distintos.</span>");
     } else {
-      msg += "De 800 a 1.600 la ganancia fue <b>0,0 puntos</b>: este modelo ha tocado techo.";
+      msg += "<span class='bad'>⚠ De 800 a 1.600 la ganancia fue <b>0,0 puntos</b>: este modelo ha tocado techo.</span>";
     }
     out.set(msg);
   }

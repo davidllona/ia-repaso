@@ -7,12 +7,11 @@ Lab.register("curso6/c6m2-umbral", function (root, api) {
   var N = P.length, S = { u: 0.5 };
   var coarse = window.matchMedia && matchMedia("(pointer:coarse)").matches;
 
-  var view = api.view(root, { aspect: 1.9, minH: 380, maxH: 400, drag: !coarse, label: "Puntos con la probabilidad de acción de cada póster de test, separados por su clase real, una línea de umbral y la matriz de confusión" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root);
   var sl = ui.slider({ label: "Umbral para decir «acción»", min: 0.02, max: 0.98, step: 0.01, value: S.u,
-    fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.u = v; update(); } });
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "real: animación"], [C0.terracota, "real: acción"]]);
+    fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.u = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.9, minH: 380, maxH: 400, drag: !coarse, label: "Puntos con la probabilidad de acción de cada póster de test, separados por su clase real, una línea de umbral y la matriz de confusión" });
 
   // posiciones verticales reproducibles (jitter) para que los puntos no se pisen
   var rng = api.rng(7), JIT = [];
@@ -40,8 +39,8 @@ Lab.register("curso6/c6m2-umbral", function (root, api) {
   function draw(ctx, w, h, C) {
     layout(w, h);
     var c = cuenta(), i, band = L.sh / 2;
-    api.d.text(ctx, "animación", L.sx - 4, L.sy + band * 0.5, { size: 10, color: C.muted, rotate: -Math.PI / 2, align: "center" });
-    api.d.text(ctx, "acción", L.sx - 4, L.sy + band * 1.5, { size: 10, color: C.muted, rotate: -Math.PI / 2, align: "center" });
+    api.d.text(ctx, "real: animación", L.sx - 4, L.sy + band * 0.5, { size: 11, color: C.muted, rotate: -Math.PI / 2, align: "center" });
+    api.d.text(ctx, "real: acción", L.sx - 4, L.sy + band * 1.5, { size: 11, color: C.muted, rotate: -Math.PI / 2, align: "center" });
     api.d.line(ctx, L.sx, L.sy + band, L.sx + L.sw, L.sy + band, C.line, 1);
     api.d.rect(ctx, px(S.u), L.sy, L.sx + L.sw - px(S.u), L.sh, C.terracotaWash);
     for (i = 0; i < N; i++) {
@@ -50,21 +49,21 @@ Lab.register("curso6/c6m2-umbral", function (root, api) {
       api.d.circle(ctx, px(P[i]), y, 2.6, real ? C.terracota : C.cobalto);
     }
     api.d.line(ctx, px(S.u), L.sy - 6, px(S.u), L.sy + L.sh, C.ink, 2);
-    api.d.text(ctx, "umbral " + S.u.toFixed(2), px(S.u), L.sy - 9, { align: S.u > 0.8 ? "right" : S.u < 0.2 ? "left" : "center", size: 11, weight: 600 });
-    [0, 0.5, 1].forEach(function (t) { api.d.text(ctx, String(t), px(t), L.sy + L.sh + 14, { align: "center", size: 10, color: C.muted }); });
-    api.d.text(ctx, "P(acción) que da el modelo", L.sx + L.sw / 2, L.sy + L.sh + 28, { align: "center", size: 11, color: C.ink2 });
+    api.d.text(ctx, "umbral " + S.u.toFixed(2).replace(".", ","), px(S.u), L.sy - 9, { align: S.u > 0.8 ? "right" : S.u < 0.2 ? "left" : "center", size: 11, weight: 600 });
+    [0, 0.5, 1].forEach(function (t) { api.d.text(ctx, String(t).replace(".", ","), px(t), L.sy + L.sh + 14, { align: "center", size: 11, color: C.muted }); });
+    api.d.text(ctx, "probabilidad de «acción» que da el modelo", L.sx + L.sw / 2, L.sy + L.sh + 28, { align: "center", size: 11, color: C.ink2 });
     // matriz de confusión
     var cw = Math.min(L.mw / 2 - 6, 110), ch = Math.min((L.mh - 34) / 2, 70), mx = L.mx + 18, my = L.my + 22;
-    api.d.text(ctx, "predicho →", mx + cw, L.my + 4, { align: "center", size: 10, color: C.muted });
-    api.d.text(ctx, "anim.", mx + cw * 0.5, L.my + 16, { align: "center", size: 10, color: C.muted });
-    api.d.text(ctx, "acción", mx + cw * 1.5, L.my + 16, { align: "center", size: 10, color: C.muted });
-    api.d.text(ctx, "real", L.mx + 6, my + ch, { align: "center", size: 10, color: C.muted, rotate: -Math.PI / 2 });
+    api.d.text(ctx, "el modelo dice →", mx + cw, L.my + 4, { align: "center", size: 11, color: C.muted });
+    api.d.text(ctx, "animación", mx + cw * 0.5, L.my + 17, { align: "center", size: 11, color: C.muted });
+    api.d.text(ctx, "acción", mx + cw * 1.5, L.my + 17, { align: "center", size: 11, color: C.muted });
+    api.d.text(ctx, "real: anim. · acción", L.mx + 6, my + ch, { align: "center", size: 11, color: C.muted, rotate: -Math.PI / 2 });
     var celdas = [[c.tn, "TN", true], [c.fp, "FP", false], [c.fn, "FN", false], [c.tp, "TP", true]];
     for (i = 0; i < 4; i++) {
       var cx = mx + (i % 2) * cw, cy = my + Math.floor(i / 2) * ch, ok = celdas[i][2];
       api.d.rect(ctx, cx + 2, cy + 2, cw - 4, ch - 4, ok ? C.olivaWash : C.terracotaWash, ok ? C.oliva : C.terracota, 1);
       api.d.text(ctx, String(celdas[i][0]), cx + cw / 2, cy + ch / 2 + 4, { align: "center", size: 18, weight: 700, color: C.ink });
-      api.d.text(ctx, celdas[i][1], cx + cw / 2, cy + ch - 8, { align: "center", size: 10, color: C.muted });
+      api.d.text(ctx, celdas[i][1], cx + cw / 2, cy + ch - 8, { align: "center", size: 11, color: C.muted });
     }
   }
 
@@ -81,11 +80,12 @@ Lab.register("curso6/c6m2-umbral", function (root, api) {
   function update() {
     view.redraw();
     var c = cuenta(), acc = (c.tp + c.tn) / N, prec = c.tp / Math.max(1, c.tp + c.fp), rec = c.tp / Math.max(1, c.tp + c.fn);
-    var f1 = 2 * prec * rec / Math.max(1e-9, prec + rec);
-    out.set("accuracy <b>" + acc.toFixed(3) + "</b> · precision <b>" + prec.toFixed(3) + "</b> · recall <b>" + rec.toFixed(3) + "</b> · F1 <b>" + f1.toFixed(3) + "</b><br>" +
-      "Falsas «acción» (FP): <b>" + c.fp + "</b> · acciones que se escapan (FN): <b>" + c.fn + "</b>" +
-      (S.u < 0.3 ? "<br><span class='bad'>Umbral bajo: casi nada se escapa, pero llamas «acción» a más pósters de animación.</span>" :
-       S.u > 0.7 ? "<br><span class='bad'>Umbral alto: lo que llamas «acción» casi siempre lo es, pero se te escapan más.</span>" : ""));
+    var f1 = 2 * prec * rec / Math.max(1e-9, prec + rec), f3 = function (v) { return v.toFixed(3).replace(".", ","); };
+    out.set("Con umbral <b>" + S.u.toFixed(2).replace(".", ",") + "</b>, el modelo dice «acción» a <b>" + (c.tp + c.fp) + "</b> pósters (los que quedan a la derecha de la línea) y acierta <b>" + (c.tp + c.tn) + " de 400</b> (accuracy " + f3(acc) + ").<br>" +
+      "Se equivoca de dos formas: <b>" + c.fp + "</b> pósters de animación que llama «acción» (FP, falsos positivos) y <b>" + c.fn + "</b> pósters de acción que se le escapan (FN, falsos negativos).<br>" +
+      "Precision <b>" + f3(prec) + "</b>: cuando dice «acción», acierta el " + Math.round(prec * 100) + " %. Recall <b>" + f3(rec) + "</b>: encuentra el " + Math.round(rec * 100) + " % de los de acción. F1 <b>" + f3(f1) + "</b>." +
+      (S.u < 0.3 ? "<br><span class='bad'>⚠ Umbral bajo: casi no se escapa ninguno, pero llamas «acción» a muchos de animación.</span>" :
+       S.u > 0.7 ? "<br><span class='bad'>⚠ Umbral alto: cuando dice «acción» casi siempre acierta, pero se le escapan más.</span>" : ""));
   }
   view.draw(draw); update();
 });

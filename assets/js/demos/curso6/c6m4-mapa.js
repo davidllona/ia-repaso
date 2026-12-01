@@ -23,11 +23,12 @@ Lab.register("curso6/c6m4-mapa", function (root, api) {
   ];
   var S = { fw: "k", i: 0 };
 
-  var view = api.view(root, { aspect: 2.3, minH: 300, maxH: 340, label: "Mapa del proyecto: cinco cajas en cadena (datos, CNN, ViT, híbrido y presentar) con la forma del tensor que sale de cada una" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Framework", options: [["k", "Keras"], ["p", "PyTorch"]], value: S.fw, onChange: function (v) { S.fw = v; update(); } });
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · Con qué framework", options: [["k", "Keras"], ["p", "PyTorch"]], value: S.fw, onChange: function (v) { S.fw = v; update(); } });
   ui.button("← Anterior", function () { S.i = (S.i + ETAPAS.length - 1) % ETAPAS.length; update(); });
   ui.button("Siguiente →", function () { S.i = (S.i + 1) % ETAPAS.length; update(); }, "primary");
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.3, minH: 300, maxH: 340, label: "Mapa del proyecto: cinco cajas en cadena (datos, CNN, ViT, híbrido y presentar) con la forma del tensor que sale de cada una" });
 
   var cajas = [];
   function layout(w, h) {
@@ -77,11 +78,13 @@ Lab.register("curso6/c6m4-mapa", function (root, api) {
 
   function update() {
     view.redraw();
-    var e = ETAPAS[S.i], k = S.fw === "k";
-    var forma = (k ? e.k : e.p) + (e.km ? " (mapas antes de aplanar: " + (k ? e.km : e.pm) + ")" : "");
-    out.set("<b>" + (S.i + 1) + " · " + e.nom + "</b> — " + e.txt + "<br>" +
-      "Keras: <b>" + e.kc + "</b><br>PyTorch: <b>" + e.pc + "</b><br>" +
-      "Sale: <b>" + forma + "</b><br>" +
+    var e = ETAPAS[S.i], k = S.fw === "k", fw = k ? "Keras" : "PyTorch";
+    var forma = (k ? e.k : e.p) === "tabla" ? "aquí ya no sale un tensor, sino <b>tablas y gráficas</b> para enseñar"
+      : "lo que sale de esta caja tiene forma <b>" + (k ? e.k : e.p) + "</b>" + (e.km ? " (antes de aplanar, los mapas eran <b>" + (k ? e.km : e.pm) + "</b>)" : "") +
+        (S.i === 0 ? (k ? ": lote, alto, ancho y, <b>al final</b>, los 3 colores." : ": lote, <b>los 3 colores</b>, alto y ancho.") : ".");
+    out.set("<b>Caja " + (S.i + 1) + " de 5 · " + e.nom + "</b> (módulo " + e.mod + "). " + e.txt + "<br>" +
+      "La pieza clave en " + fw + ": <code>" + (k ? e.kc : e.pc) + "</code>.<br>" +
+      "Con " + fw + ", " + forma + "<br>" +
       "<a href=\"" + base + e.href + "\">Repasar en el módulo " + e.mod + " →</a>");
   }
   view.draw(draw); update();

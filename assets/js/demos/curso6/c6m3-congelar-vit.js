@@ -5,16 +5,15 @@
 Lab.register("curso6/c6m3-congelar-vit", function (root, api) {
   var EMB = 590592 + 768 + 151296, BLQ = 7087872, LN = 1536;
   var S = { k: 0, clases: 2, emb: false };
-  var view = api.view(root, { aspect: 1.25, minH: 340, maxH: 420, label: "Pila de piezas de un ViT-B/16; las congeladas en gris y las que se entrenan en verde, con una barra proporcional a sus parámetros" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Bloques que descongelas (desde arriba)", min: 0, max: 12, step: 1, value: 0,
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Bloques que descongelas (desde arriba)", min: 0, max: 12, step: 1, value: 0,
     fmt: function (v) { return v; }, onInput: function (v) { S.k = v; update(); } });
-  ui.select({ label: "Clases de tu cabeza", value: "2",
+  ui.select({ label: "2 · Clases de tu cabeza", value: "2",
     options: [["2", "2 (póster de animación / acción)"], ["10", "10 géneros"], ["1000", "1.000 (la original de ImageNet)"]],
     onChange: function (v) { S.clases = +v; update(); } });
-  ui.toggle({ label: "Descongelar también los parches", value: false, onChange: function (v) { S.emb = v; update(); } });
-  var C0 = api.colors();
-  api.legend(root, [[C0.oliva, "se entrena"], [C0.line, "congelado"]]);
+  ui.toggle({ label: "3 · Descongelar también los parches", value: false, onChange: function (v) { S.emb = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.25, minH: 340, maxH: 420, label: "Pila de piezas de un ViT-B/16; las congeladas en gris y las que se entrenan en verde, con una barra proporcional a sus parámetros" });
 
   function cabeza() { return 768 * S.clases + S.clases; }
   function piezas() {
@@ -40,11 +39,11 @@ Lab.register("curso6/c6m3-congelar-vit", function (root, api) {
     var L = piezas(), tot = 0, ent = 0;
     L.forEach(function (p) { tot += p[1]; if (p[2]) ent += p[1]; });
     var pct = ent / tot * 100, mem = ent * 12 / 1048576;
-    var consejo = S.k === 0 && !S.emb ? "Solo cabeza: rapidísimo y casi imposible de sobreajustar. Bien con cientos de imágenes; lr ≈ 1e-3."
-      : S.k <= 4 && !S.emb ? "Afinado parcial: lr pequeño (1e-5 a 1e-4). Encaja con miles de imágenes."
-      : "Afinado casi total: necesita muchos datos y lr muy pequeño, o borrarás lo aprendido en ImageNet.";
-    out.set("Entrenables: <b>" + fmt(ent) + "</b> de " + fmt(tot) + " (<b>" + pct.toFixed(pct < 1 ? 3 : 1).replace(".", ",") + " %</b>)<br>" +
-      "Memoria extra de Adam (gradiente + 2 momentos): ≈ <b>" + (mem < 1 ? (mem * 1024).toFixed(0) + " KB" : mem.toFixed(0) + " MB") + "</b><br>" + consejo);
+    var consejo = S.k === 0 && !S.emb ? "<span class='good'>✓ Solo la cabeza: rapidísimo y casi imposible de sobreajustar. Va bien con cientos de imágenes (ritmo de aprendizaje ≈ 1e-3).</span>"
+      : S.k <= 4 && !S.emb ? "Afinado parcial: usa un ritmo de aprendizaje pequeño (1e-5 a 1e-4). Encaja con miles de imágenes."
+      : "<span class='bad'>⚠ Afinado casi total: necesita muchos datos y un ritmo de aprendizaje muy pequeño, o borrarás lo que el ViT aprendió con ImageNet.</span>";
+    out.set("Entrenas <b>" + fmt(ent) + "</b> de los " + fmt(tot) + " parámetros del ViT: el <b>" + pct.toFixed(pct < 1 ? 3 : 1).replace(".", ",") + " %</b>. El resto queda congelado y conserva lo que aprendió.<br>" +
+      "Por cada número que entrenas, Adam guarda 3 más (su gradiente y 2 promedios): ≈ <b>" + (mem < 1 ? (mem * 1024).toFixed(0) + " KB" : fmt(mem) + " MB") + "</b> de memoria extra.<br>" + consejo);
   }
   view.draw(draw); update();
 });

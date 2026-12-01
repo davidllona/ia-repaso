@@ -12,10 +12,11 @@ Lab.register("curso6/c6m4-checklist", function (root, api) {
   ];
   var hecho = {};
 
-  var view = api.view(root, { aspect: 3.2, minH: 120, maxH: 170, label: "Barras de progreso de la checklist por grupo" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root);
   ui.button("Marcar todo", function () { G.forEach(function (g, a) { g.items.forEach(function (_, b) { hecho[a + "-" + b] = true; }); }); sync(); }, "primary");
   ui.button("Desmarcar todo", function () { hecho = {}; sync(); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 3.2, minH: 130, maxH: 170, label: "Barras de progreso de la checklist por grupo" });
 
   var lista = api.el("div", { class: "lab-checklist" });
   lista.style.cssText = "display:grid;gap:.6rem;margin-top:.6rem;font-size:.92rem;line-height:1.4";
@@ -45,7 +46,7 @@ Lab.register("curso6/c6m4-checklist", function (root, api) {
       D.rect(ctx, x, top, bw, bh, C.surface, C.line, 1);
       D.rect(ctx, x, top + bh * (1 - f), bw, bh * f, f === 1 ? C.oliva : C.cobalto);
       D.text(ctx, hechas + "/" + g.items.length, x + bw / 2, top - 7, { align: "center", size: 11, mono: true, color: C.ink2 });
-      D.text(ctx, w < 420 ? g.nom.slice(0, 5) + (g.nom.length > 5 ? "." : "") : g.nom, x + bw / 2, h - 10, { align: "center", size: 11, color: C.ink2 });
+      D.text(ctx, w < 420 ? ({ "Evaluación": "Evaluar", "Presentación": "Presentar" }[g.nom] || g.nom) : g.nom, x + bw / 2, h - 10, { align: "center", size: 11, color: C.ink2 });
     });
   }
 
@@ -53,9 +54,9 @@ Lab.register("curso6/c6m4-checklist", function (root, api) {
     view.redraw();
     var total = 0, ok = 0, faltan = [];
     G.forEach(function (g, a) { g.items.forEach(function (it, b) { total++; if (hecho[a + "-" + b]) ok++; else if (it[1]) faltan.push(it[0]); }); });
-    out.set("Llevas <b>" + ok + " de " + total + "</b>. " +
-      (faltan.length ? "<span class='bad'>Críticas (★) pendientes: " + faltan.length + "</span><br>La primera: <b>" + faltan[0] + "</b>." :
-        "<span class='good'>Todas las críticas hechas" + (ok === total ? " y el resto también: listo para entregar." : "; remata las demás si te da tiempo.") + "</span>"));
+    out.set("Llevas <b>" + ok + " de " + total + "</b> comprobaciones. " +
+      (faltan.length ? "<br><span class='bad'>⚠ Te " + (faltan.length === 1 ? "falta <b>1 crítica</b>" : "faltan <b>" + faltan.length + " críticas</b>") + " (★). Mientras falte una, los números de tu presentación no son fiables.</span><br>Empieza por esta: <b>" + faltan[0] + "</b>." :
+        "<br><span class='good'>✓ Todas las críticas (★) están hechas" + (ok === total ? ", y el resto también: listo para entregar." : ". Remata las demás si te da tiempo.") + "</span>"));
   }
   view.draw(draw); update();
 });

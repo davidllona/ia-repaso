@@ -7,15 +7,14 @@ Lab.register("curso6/c6m2-early-stopping", function (root, api) {
   var ACC = [0.645, 0.68, 0.73, 0.81, 0.885, 0.935, 0.925, 0.95, 0.95, 0.965, 0.945, 0.965, 0.98, 0.97, 0.98, 0.97, 0.955, 0.98, 0.945, 0.955, 0.975, 0.98, 0.96, 0.965, 0.98, 0.97, 0.98, 0.975, 0.97, 0.975];
   var N = VAL.length, S = { pac: 3, restaurar: true };
 
-  var view = api.view(root, { aspect: 1.75, minH: 240, maxH: 360, label: "Curvas de pérdida de entrenamiento y validación época a época, con la época en la que para EarlyStopping y los guardados de ModelCheckpoint" });
-  var plot = api.plot(view, { xr: [0.5, N + 0.5], yr: [0, 0.7], xticks: 6, yticks: 7, xlabel: "época", ylabel: "pérdida",
-    pad: { l: 46, r: 12, t: 16, b: 40 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return v.toFixed(1); } });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "patience (épocas sin mejorar que aguanta)", min: 1, max: 10, step: 1, value: S.pac,
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Paciencia (patience): épocas sin mejorar que aguanta", min: 1, max: 10, step: 1, value: S.pac,
     fmt: function (v) { return v; }, onInput: function (v) { S.pac = v; update(); } });
-  ui.toggle({ label: "restore_best_weights=True", value: true, onChange: function (v) { S.restaurar = v; update(); } });
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "loss (entrenamiento)"], [C0.terracota, "val_loss"], [C0.oliva, "guardado por ModelCheckpoint"]]);
+  ui.toggle({ label: "2 · Volver a la mejor época (restore_best_weights)", value: true, onChange: function (v) { S.restaurar = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.75, minH: 240, maxH: 360, label: "Curvas de pérdida de entrenamiento y validación época a época, con la época en la que para EarlyStopping y los guardados de ModelCheckpoint" });
+  var plot = api.plot(view, { xr: [0.5, N + 0.5], yr: [0, 0.7], xticks: 6, yticks: 7, xlabel: "época", ylabel: "error (pérdida)",
+    pad: { l: 46, r: 12, t: 16, b: 40 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return v.toFixed(1).replace(".", ","); } });
 
   // Reglas de Keras: mejora si val < mejor; si no, espera += 1; para cuando espera >= patience.
   function simular() {
@@ -33,7 +32,7 @@ Lab.register("curso6/c6m2-early-stopping", function (root, api) {
     var xa = plot.x(r.para + 1.5), xb = plot.x(N + 0.5);
     if (!r.agoto) {
       api.d.rect(ctx, xa, plot.box.y, xb - xa, plot.box.h, C.surface);
-      api.d.text(ctx, "no se entrena", (xa + xb) / 2, plot.box.y + 14, { align: "center", size: 11, color: C.muted });
+      api.d.text(ctx, "ya no se entrena", (xa + xb) / 2, plot.box.y + 14, { align: "center", size: 11, color: C.muted });
     }
     var pl = [], pv = [];
     for (e = 0; e < N; e++) { pl.push([plot.x(e + 1), plot.y(LOSS[e])]); pv.push([plot.x(e + 1), plot.y(VAL[e])]); }
@@ -44,18 +43,21 @@ Lab.register("curso6/c6m2-early-stopping", function (root, api) {
     api.d.line(ctx, xp, plot.box.y, xp, plot.box.y + plot.box.h, C.ink2, 1.5, [5, 4]);
     var xm = plot.x(r.mejorEp + 1), ym = plot.y(VAL[r.mejorEp]);
     api.d.circle(ctx, xm, ym, 7, null, C.ink, 2);
-    var txt = "para en " + (r.para + 1), izq = xp > plot.box.x + plot.box.w * 0.7;
+    var txt = "se para en la " + (r.para + 1), izq = xp > plot.box.x + plot.box.w * 0.7;
     api.d.text(ctx, txt, xp + (izq ? -6 : 6), plot.box.y + plot.box.h * 0.45, { align: izq ? "right" : "left", size: 11, weight: 600, color: C.ink });
   }
 
   function update() {
     view.redraw();
-    var r = simular(), fin = S.restaurar ? r.mejorEp : r.para;
-    out.set("Para tras la época <b>" + (r.para + 1) + "</b>" + (r.agoto ? " (se acabaron las 30 épocas)" : "") +
-      " · mejor val_loss en la época <b>" + (r.mejorEp + 1) + "</b> (" + VAL[r.mejorEp].toFixed(3) + ")<br>" +
-      "Pesos con los que te quedas: época <b>" + (fin + 1) + "</b> → val_loss " + VAL[fin].toFixed(3) + ", val_acc " + ACC[fin].toFixed(3) +
-      (S.restaurar ? "" : "<br><span class='bad'>Sin restaurar te quedas con la última época, no con la mejor (mejor.keras sí guarda la mejor).</span>") +
-      (r.mejorEp + 1 === 25 ? "<br><span class='good'>Con esta paciencia llega al mínimo de la época 25.</span>" : ""));
+    var r = simular(), fin = S.restaurar ? r.mejorEp : r.para, f3 = function (v) { return v.toFixed(3).replace(".", ","); };
+    out.set((r.agoto
+        ? "Con paciencia <b>" + S.pac + "</b> no se llega a parar: se entrenan las <b>30</b> épocas."
+        : "Con paciencia <b>" + S.pac + "</b>, el entrenamiento se para tras la época <b>" + (r.para + 1) + "</b>: llevaba " + S.pac + (S.pac === 1 ? " época" : " épocas seguidas") + " sin bajar el error de validación.") +
+      " El menor error de validación fue en la época <b>" + (r.mejorEp + 1) + "</b> (" + f3(VAL[r.mejorEp]) + ").<br>" +
+      "Te quedas con los pesos de la época <b>" + (fin + 1) + "</b>: error de validación " + f3(VAL[fin]) + " y acierto del <b>" + String(Math.round(ACC[fin] * 1000) / 10).replace(".", ",") + " %</b>." +
+      (!S.restaurar && fin !== r.mejorEp ? "<br><span class='bad'>⚠ Sin volver a la mejor, te quedas con la <b>última</b> época (error " + f3(VAL[fin]) + "), no con la mejor (" + f3(VAL[r.mejorEp]) + "). El archivo mejor.keras de ModelCheckpoint sí guarda la mejor.</span>" : "") +
+      (r.mejorEp + 1 === 25 ? "<br><span class='good'>✓ Con esta paciencia llega al mínimo de la época 25… a cambio de entrenar hasta el final.</span>" : "") +
+      (S.pac === 1 ? "<br><span class='bad'>⚠ Paciencia 1: se ha parado en el primer bache, con el error todavía bajando.</span>" : ""));
   }
   view.draw(draw); update();
 });

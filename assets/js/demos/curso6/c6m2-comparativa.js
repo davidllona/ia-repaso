@@ -19,13 +19,16 @@ Lab.register("curso6/c6m2-comparativa", function (root, api) {
   };
   var S = { m: "acc" };
 
-  var view = api.view(root, { aspect: 2, minH: 220, maxH: 320, label: "Barras con la media de Keras y de PyTorch en la métrica elegida y un punto por cada medición" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root);
   ui.select({ label: "Qué comparas", value: S.m, options: [["acc", "Accuracy en test"], ["tiempo", "Segundos por época"],
     ["params", "Parámetros"], ["lineas", "Líneas de código"], ["disco", "Tamaño en disco"], ["latencia", "Latencia de 1 póster"]],
     onChange: function (v) { S.m = v; update(); } });
-  var C0 = api.colors();
-  api.legend(root, [[C0.terracota, "Keras"], [C0.cobalto, "PyTorch"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2, minH: 220, maxH: 320, label: "Barras con la media de Keras y de PyTorch en la métrica elegida y un punto por cada medición" });
+  function fmt(v, dec) {
+    var t = v.toFixed(dec).split("."), ent = t[0].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return t[1] ? ent + "," + t[1] : ent;
+  }
 
   var mean = function (a) { return api.math.mean(a); };
   var sd = function (a) { return a.length > 1 ? api.math.std(a) : 0; };
@@ -37,7 +40,7 @@ Lab.register("curso6/c6m2-comparativa", function (root, api) {
     var bw = Math.min(110, (right - left) / 4), xs = [left + (right - left) * 0.3, left + (right - left) * 0.7];
     var yv = function (v) { return bot - (bot - top) * (v - minV) / ((maxV - minV) * 1.12 || 1); };
     api.d.line(ctx, left, bot, right, bot, C.line, 1);
-    if (minV > 0) api.d.text(ctx, "el eje empieza en " + minV, left, bot + 28, { size: 10, color: C.muted });
+    if (minV > 0) api.d.text(ctx, "ojo: el eje empieza en " + String(minV).replace(".", ","), left, bot + 28, { size: 11, color: C.muted });
     [[m.k, C.terracota, C.terracotaWash, "Keras"], [m.p, C.cobalto, C.cobaltoWash, "PyTorch"]].forEach(function (g, i) {
       var mu = mean(g[0]), x = xs[i], y = yv(mu);
       api.d.rect(ctx, x - bw / 2, y, bw, bot - y, g[2], g[1], 1.5);
@@ -46,7 +49,7 @@ Lab.register("curso6/c6m2-comparativa", function (root, api) {
         api.d.circle(ctx, x + dx, yv(v), 4.5, g[1], C.paper, 1.2);
       });
       var s = sd(g[0]);
-      var et = mu.toFixed(m.dec).replace(/\B(?=(\d{3})+(?!\d))/g, ".") + m.unidad + (s > 0 ? " ± " + s.toFixed(m.dec) : "");
+      var et = fmt(mu, m.dec) + m.unidad + (s > 0 ? " ± " + fmt(s, m.dec) : "");
       var yTop = Math.min(y, yv(Math.max.apply(null, g[0])) - 6);
       api.d.text(ctx, et, x, Math.max(top + 10, yTop - 10), { align: "center", size: 12, weight: 700, color: C.ink });
       api.d.text(ctx, g[3], x, bot + 15, { align: "center", size: 12, weight: 600, color: g[1] });
@@ -56,15 +59,15 @@ Lab.register("curso6/c6m2-comparativa", function (root, api) {
   function update() {
     view.redraw();
     var m = M[S.m], mk = mean(m.k), mp = mean(m.p), dif = Math.abs(+mk.toFixed(m.dec) - +mp.toFixed(m.dec)), ruido = sd(m.k) + sd(m.p), veredicto;
-    if (m.mejor === "igual") veredicto = "<span class='good'>Idénticos: misma red en los dos frameworks.</span>";
-    else if (S.m === "tiempo" && dif / Math.max(mk, mp) < 0.15) veredicto = "<span class='good'>Empate práctico: " + Math.round(100 * dif / Math.max(mk, mp)) + " % de diferencia, menos de lo que baila el reloj entre ejecuciones.</span>";
-    else if (m.k.length > 2 && dif <= ruido) veredicto = "<span class='good'>Empate: la diferencia (" + dif.toFixed(m.dec) + ") es menor que el ruido entre semillas (" + ruido.toFixed(m.dec) + ").</span>";
+    if (m.mejor === "igual") veredicto = "<span class='good'>✓ Idénticos: es la misma red en los dos frameworks.</span>";
+    else if (S.m === "tiempo" && dif / Math.max(mk, mp) < 0.15) veredicto = "<span class='good'>✓ Empate práctico: solo un " + Math.round(100 * dif / Math.max(mk, mp)) + " % de diferencia, menos de lo que baila el reloj de una ejecución a otra.</span>";
+    else if (m.k.length > 2 && dif <= ruido) veredicto = "<span class='good'>✓ Empate: la diferencia entre medias (" + fmt(dif, m.dec) + ") es menor que lo que bailan los resultados al cambiar la semilla (" + fmt(ruido, m.dec) + ").</span>";
     else {
       var gana = (m.mejor === "alto") === (mk > mp) ? "Keras" : "PyTorch";
       var ratio = Math.max(mk, mp) / Math.min(mk, mp);
-      veredicto = "Gana <b>" + gana + "</b> (" + (ratio >= 1.5 ? "×" + ratio.toFixed(1) : "un " + Math.round((ratio - 1) * 100) + " %") + ").";
+      veredicto = "Gana <b>" + gana + "</b>, y con claridad: " + (ratio >= 1.5 ? "el otro necesita <b>" + fmt(ratio, 1) + " veces</b> más." : "un <b>" + Math.round((ratio - 1) * 100) + " %</b> de diferencia.");
     }
-    out.set("<b>" + m.nombre + "</b> (" + (m.mejor === "alto" ? "más es mejor" : m.mejor === "bajo" ? "menos es mejor" : "deben coincidir") + ")<br>" +
+    out.set("Comparas <b>" + m.nombre.toLowerCase() + "</b> (" + (m.mejor === "alto" ? "cuanto más, mejor" : m.mejor === "bajo" ? "cuanto menos, mejor" : "deben coincidir") + "): Keras <b>" + fmt(mk, m.dec) + m.unidad + "</b>, PyTorch <b>" + fmt(mp, m.dec) + m.unidad + "</b>.<br>" +
       veredicto + "<br>" + m.nota);
   }
   view.draw(draw); update();

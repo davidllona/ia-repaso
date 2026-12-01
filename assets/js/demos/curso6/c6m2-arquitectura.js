@@ -4,15 +4,15 @@
 Lab.register("curso6/c6m2-arquitectura", function (root, api) {
   var S = { bloques: 3, f0: 16, cabeza: "flatten" };
 
-  var view = api.view(root, { aspect: 1.6, minH: 340, maxH: 420, label: "Esquema del clasificador de pósters: cada bloque convolucional encoge la imagen y añade filtros; abajo, barras con los parámetros de cada capa" });
-  var ui = api.controls(root), out = api.readout(root);
-
-  ui.slider({ label: "Bloques conv → pool", min: 1, max: 4, step: 1, value: S.bloques,
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Bloques (convolución + reducción)", min: 1, max: 4, step: 1, value: S.bloques,
     fmt: function (v) { return v; }, onInput: function (v) { S.bloques = v; update(); } });
-  ui.segmented({ label: "Filtros del primer bloque", value: "16",
+  ui.segmented({ label: "2 · Filtros del primer bloque", value: "16",
     options: [["8", "8"], ["16", "16"], ["32", "32"]], onChange: function (v) { S.f0 = +v; update(); } });
-  ui.segmented({ label: "Cabeza", value: "flatten",
-    options: [["flatten", "Flatten"], ["gap", "GlobalAvgPool"]], onChange: function (v) { S.cabeza = v; update(); } });
+  ui.segmented({ label: "3 · Cómo se pasa a la cabeza", value: "flatten",
+    options: [["flatten", "Flatten (aplanar)"], ["gap", "GlobalAvgPool (promediar)"]], onChange: function (v) { S.cabeza = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.6, minH: 420, maxH: 440, label: "Esquema del clasificador de pósters: cada bloque convolucional encoge la imagen y añade filtros; abajo, barras con los parámetros de cada capa" });
 
   function capas() {
     var L = [], lado = 32, cin = 3, rf = 1, salto = 1, b, cout;
@@ -37,10 +37,10 @@ Lab.register("curso6/c6m2-arquitectura", function (root, api) {
   function draw(ctx, w, h, C) {
     var L = capas(), n = L.length, i;
     var colW = (w - 16) / n, estrecho = colW < 52;
-    var top = 22, alto = h * (estrecho ? 0.42 : 0.5), gap = 4;
+    var top = 22, alto = h * (estrecho ? 0.34 : 0.5), gap = 4;
     var maxC = 0; L.forEach(function (l) { if (l.c) maxC = Math.max(maxC, l.c); });
     var total = 0; L.forEach(function (l) { total += l.p; });
-    api.d.text(ctx, "Forma de cada capa (alto = tamaño de la imagen)", 8, 14, { size: 11, color: C.muted });
+    api.d.text(ctx, estrecho ? "Forma de cada capa (alto = tamaño)" : "Forma de cada capa (alto = tamaño de la imagen; ancho = nº de filtros)", 8, 14, { size: 11, color: C.muted });
     for (i = 0; i < n; i++) {
       var l = L[i], cx = 8 + colW * i + colW / 2, bw, bh, col;
       if (l.tipo === "flat" || l.tipo === "dense" || l.tipo === "out") {
@@ -56,26 +56,26 @@ Lab.register("curso6/c6m2-arquitectura", function (root, api) {
       api.d.rect(ctx, cx - bw / 2, y0, bw, bh, col, C.ink2, 0.6);
       var etiqueta = l.lado ? l.lado + "×" + l.lado + "×" + l.c : String(l.n);
       if (estrecho) {           // en móvil: etiquetas al tresbolillo para que no se pisen
-        var dy = (i % 2) * 22;
+        var dy = (i % 3) * 27;
         api.d.line(ctx, cx, top + alto + 2, cx, top + alto + 4 + dy, C.line, 1);
-        api.d.text(ctx, etiqueta, cx, top + alto + 13 + dy, { align: "center", size: 8.5, mono: true, color: C.ink2 });
-        api.d.text(ctx, l.nombre, cx, top + alto + 23 + dy, { align: "center", size: 8.5, color: C.muted });
+        api.d.text(ctx, etiqueta, cx, top + alto + 14 + dy, { align: "center", size: 11, mono: true, color: C.ink2 });
+        api.d.text(ctx, l.nombre, cx, top + alto + 26 + dy, { align: "center", size: 11, color: C.muted });
       } else {
-        api.d.text(ctx, etiqueta, cx, top + alto + 14, { align: "center", size: 10, mono: true, color: C.ink2 });
-        api.d.text(ctx, l.nombre, cx, top + alto + 27, { align: "center", size: 10, color: C.muted });
+        api.d.text(ctx, etiqueta, cx, top + alto + 14, { align: "center", size: 11, mono: true, color: C.ink2 });
+        api.d.text(ctx, l.nombre, cx, top + alto + 28, { align: "center", size: 11, color: C.muted });
       }
     }
     // barras de parámetros
-    var by = top + alto + (estrecho ? 62 : 44), bh2 = h - by - 8, maxP = 0;
+    var by = top + alto + (estrecho ? 96 : 48), bh2 = h - by - 8, maxP = 0;
     L.forEach(function (l) { maxP = Math.max(maxP, l.p); });
-    api.d.text(ctx, "Parámetros de cada capa", 8, by, { size: 11, color: C.muted });
+    api.d.text(ctx, "Parámetros de cada capa (% del total)", 8, by, { size: 11, color: C.muted });
     for (i = 0; i < n; i++) {
       var p = L[i].p; if (!p) continue;
       var cx2 = 8 + colW * i + colW / 2, hh = Math.max(2, (bh2 - 26) * p / maxP), wB = Math.max(6, colW * 0.5);
       var c2 = L[i].tipo === "conv" ? C.cobalto : L[i].tipo === "out" ? C.terracota : C.oliva;
       api.d.rect(ctx, cx2 - wB / 2, by + bh2 - hh - 4, wB, hh, c2);
       var pct = Math.round(100 * p / total);
-      api.d.text(ctx, pct + "%", cx2, by + bh2 - hh - 8, { align: "center", size: 10, weight: 600, color: C.ink });
+      api.d.text(ctx, pct + "%", cx2, by + bh2 - hh - 8, { align: "center", size: 11, weight: 600, color: C.ink });
     }
   }
 
@@ -83,12 +83,15 @@ Lab.register("curso6/c6m2-arquitectura", function (root, api) {
     view.redraw();
     var L = capas(), total = 0, densa = 0, conv = 0, ultimo = null;
     L.forEach(function (l) { total += l.p; if (l.tipo === "dense") densa = l.p; if (l.tipo === "conv") conv += l.p; if (l.tipo === "pool") ultimo = l; });
-    out.set("Total: <b>" + fmtN(total) + "</b> parámetros · convoluciones " + fmtN(conv) +
-      " · Dense(64) <b>" + fmtN(densa) + "</b> (" + Math.round(100 * densa / total) + " %)<br>" +
-      "Cada neurona del último mapa (" + ultimo.lado + "×" + ultimo.lado + ") ve una zona de <b>" + Math.min(ultimo.rf, 32) + "×" + Math.min(ultimo.rf, 32) + "</b> píxeles del póster" +
-      (ultimo.rf >= 32 ? " (ya cubre el póster entero)." : ".") +
-      (S.cabeza === "flatten" && densa / total > 0.6 ? "<br><span class='bad'>Casi todo el modelo está en la cabeza densa.</span>" : "") +
-      (S.cabeza === "gap" ? "<br><span class='good'>GlobalAvgPool resume cada mapa en un número: la cabeza adelgaza.</span>" : ""));
+    var rf = Math.min(ultimo.rf, 32), pl = S.cabeza === "flatten" ? ultimo.lado * ultimo.lado * ultimo.c : ultimo.c;
+    out.set("El modelo tiene <b>" + fmtN(total) + "</b> números que aprender (parámetros): <b>" + fmtN(conv) + "</b> en las convoluciones y <b>" + fmtN(densa) +
+      "</b> en la capa Dense(64), que es el <b>" + Math.round(100 * densa / total) + " %</b> del total.<br>" +
+      "Cada bloque reduce la imagen a la mitad y duplica los filtros: tras " + S.bloques + (S.bloques === 1 ? " bloque" : " bloques") + " queda un mapa de <b>" + ultimo.lado + "×" + ultimo.lado + "</b> con <b>" + ultimo.c +
+      "</b> filtros, y cada punto de ese mapa «ve» una zona de <b>" + rf + "×" + rf + "</b> píxeles del póster" + (ultimo.rf >= 32 ? " (ya el póster entero)." : ".") + "<br>" +
+      (S.cabeza === "flatten"
+        ? "Flatten pone en fila todos esos números (<b>" + fmtN(pl) + "</b>) y cada una de las 64 neuronas de la Dense se conecta con todos ellos." +
+          (densa / total > 0.6 ? "<br><span class='bad'>⚠ Casi todo el modelo está en la cabeza densa: muchos parámetros que pueden memorizar.</span>" : "")
+        : "<span class='good'>✓ GlobalAvgPool resume cada mapa en un solo número (su media): a la Dense le llegan solo <b>" + fmtN(pl) + "</b> números y la cabeza adelgaza.</span>"));
   }
   view.draw(draw); update();
 });

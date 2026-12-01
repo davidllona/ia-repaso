@@ -6,12 +6,13 @@ Lab.register("curso6/c6m1-formas", function (root, api) {
   var S = { paso: 1, B: 32, lado: 32, v: 200 };
   var PASOS = ["archivo PNG", "una imagen", "un lote", "lista para la red"];
 
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Paso de la tubería", min: 1, max: 4, step: 1, value: S.paso, fmt: function (v) { return v + " · " + PASOS[v - 1]; }, onInput: function (v) { S.paso = v; update(); } });
+  ui.slider({ label: "2 · Valor del píxel rojo en el PNG", min: 0, max: 255, step: 1, value: S.v, fmt: function (v) { return v; }, onInput: function (v) { S.v = v; update(); } });
+  ui.select({ label: "3 · Tamaño de imagen (image_size / Resize)", options: [["32", "32 × 32"], ["64", "64 × 64"], ["224", "224 × 224"]], value: "32", onChange: function (v) { S.lado = +v; update(); } });
+  ui.slider({ label: "4 · Imágenes por lote (batch_size)", min: 8, max: 64, step: 8, value: S.B, fmt: function (v) { return v; }, onInput: function (v) { S.B = v; update(); } });
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.8, minH: 270, maxH: 340, label: "La misma imagen en Keras (canales al final) y en PyTorch (canales delante), paso a paso" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Paso de la tubería", min: 1, max: 4, step: 1, value: S.paso, fmt: function (v) { return v + " · " + PASOS[v - 1]; }, onInput: function (v) { S.paso = v; update(); } });
-  ui.slider({ label: "Valor de un píxel rojo en el PNG", min: 0, max: 255, step: 1, value: S.v, fmt: function (v) { return v; }, onInput: function (v) { S.v = v; update(); } });
-  ui.select({ label: "image_size / Resize", options: [["32", "32 × 32"], ["64", "64 × 64"], ["224", "224 × 224"]], value: "32", onChange: function (v) { S.lado = +v; update(); } });
-  ui.slider({ label: "batch_size", min: 8, max: 64, step: 8, value: S.B, fmt: function (v) { return v; }, onInput: function (v) { S.B = v; update(); } });
 
   function info() {
     var H = S.lado, v = S.v, p = S.paso, B = S.B;
@@ -60,7 +61,7 @@ Lab.register("curso6/c6m1-formas", function (root, api) {
     D.line(ctx, half, 8, half, h - 8, C.line, 1);
     [["Keras", gridLast, r.k, r.dk], ["PyTorch", S.paso === 1 ? gridLast : planes, r.t, r.dt]].forEach(function (col, i) {
       var cx = i * half + half / 2, x = cx - s / 2;
-      D.text(ctx, col[0], cx, 20, { size: 14, weight: 700, align: "center", color: i ? C.terracotaInk : C.cobaltoInk });
+      D.text(ctx, col[0], cx, 20, { size: 14, weight: 700, align: "center", color: C.ink });
       var et = estrecho ? col[3].replace("image_dataset_from_directory", "…from_directory").replace("DataLoader(batch_size=", "DataLoader(B=") : col[3];
       D.text(ctx, et, cx, 36, { size: 11, align: "center", color: C.muted, mono: true });
       pila(ctx, x, y + (lote ? 12 : 0), s, col[1], C, lote);
@@ -83,7 +84,9 @@ Lab.register("curso6/c6m1-formas", function (root, api) {
       "Keras deja los canales al final y el 0–255; PyTorch (ToTensor) pone el canal delante y divide entre 255.",
       "Los dos apilan un eje nuevo delante: el del lote. Solo cambia dónde está el canal.",
       "Keras divide entre 255 dentro del modelo; PyTorch resta la media 0,5 y divide entre 0,5: (" + (S.v / 255).toFixed(3).replace(".", ",") + " − 0,5) / 0,5 = " + ((S.v / 255 - 0.5) / 0.5).toFixed(3).replace(".", ",") + "."][S.paso - 1];
-    out.set("Keras <b>" + r.k[0] + "</b> · PyTorch <b>" + r.t[0] + "</b><br>" + msg);
+    out.set("Paso <b>" + S.paso + " de 4</b> (" + PASOS[S.paso - 1] + ").<br>" +
+      "<b>Keras:</b> forma <b>" + r.k[0] + "</b>, números " + r.k[1] + " entre " + r.k[2] + "; el píxel rojo vale <b>" + r.k[3] + "</b>.<br>" +
+      "<b>PyTorch:</b> forma <b>" + r.t[0] + "</b>, números " + r.t[1] + " entre " + r.t[2] + "; el píxel rojo vale <b>" + r.t[3] + "</b>.<br>" + msg);
     view.redraw();
   }
   view.draw(draw); update();

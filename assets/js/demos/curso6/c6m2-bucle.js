@@ -32,12 +32,14 @@ Lab.register("curso6/c6m2-bucle", function (root, api) {
   var OLV = { zero: false, eval: false };
   var VAL_TRAIN = ["0.980", "0.975", "0.980", "0.980", "0.975"];   // medidas reales con mejor.pt en modo train
 
-  var view = api.view(root, { aspect: 2.1, minH: 340, maxH: 400, label: "Bucle de entrenamiento de PyTorch con la línea actual resaltada y el estado de la red al lado" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root);
   ui.button("Siguiente línea →", function () { paso(); update(); }, "primary");
   ui.button("Acabar la época", function () { var g = 0; do { paso(); g++; } while (S.linea !== 9 && g < 400); update(); });
   OLV.tz = ui.toggle({ label: "Olvidar zero_grad()", value: false, onChange: function (v) { OLV.zero = v; reset(); update(); } });
   OLV.te = ui.toggle({ label: "Olvidar red.eval()", value: false, onChange: function (v) { OLV.eval = v; reset(); update(); } });
+
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 2.1, minH: 340, maxH: 400, label: "Bucle de entrenamiento de PyTorch con la línea actual resaltada y el estado de la red al lado" });
 
   // La línea resaltada es la que ACABA de ejecutarse; el panel muestra el estado después de ella.
   function paso() {
@@ -79,7 +81,7 @@ Lab.register("curso6/c6m2-bucle", function (root, api) {
     ];
     for (i = 0; i < filas.length; i++) {
       var yy = py + i * rh;
-      api.d.text(ctx, filas[i][0], px, yy + 12, { size: estrecho ? 10.5 : 11, color: C.muted });
+      api.d.text(ctx, filas[i][0], px, yy + 12, { size: 11, color: C.muted });
       api.d.text(ctx, filas[i][1], px + (estrecho ? pw * 0.42 : 0), yy + (estrecho ? 12 : 26), { size: estrecho ? 11 : 12.5, weight: 600, color: filas[i][2] || C.ink });
     }
     var gw = Math.min(pw * 0.3, 110), gx = px + pw - gw, gy = py + 3 * rh + (estrecho ? 6 : 20);
@@ -90,9 +92,9 @@ Lab.register("curso6/c6m2-bucle", function (root, api) {
   function update() {
     view.redraw();
     var extra = "";
-    if (OLV.zero && S.grad > 1) extra = "<br><span class='bad'>Sin zero_grad cada step usa la suma de todos los lotes anteriores: pasos cada vez más largos y torcidos.</span>";
-    if (OLV.eval && S.evals > 0) extra = "<br><span class='bad'>Sin eval(), Dropout sigue sorteando en validación. Midiendo 5 veces el mismo modelo real salió val_acc " + VAL_TRAIN.join(", ") + " en vez de 0.980 siempre.</span>";
-    out.set("<b>Línea " + (S.linea + 1) + ":</b> " + EXPLICA[S.linea] + extra);
+    if (OLV.zero && S.grad > 1) extra = "<br><span class='bad'>⚠ Sin zero_grad, cada step usa la suma de todos los lotes anteriores: pasos cada vez más largos y torcidos.</span>";
+    if (OLV.eval && S.evals > 0) extra = "<br><span class='bad'>⚠ Sin eval(), Dropout sigue apagando neuronas al azar en validación. Midiendo 5 veces el mismo modelo real salió un acierto en validación de " + VAL_TRAIN.map(function (v) { return v.replace(".", ","); }).join(" · ") + ", en vez de 0,980 siempre.</span>";
+    out.set("Acaba de ejecutarse la <b>línea " + (S.linea + 1) + "</b> (época " + S.epoca + ", lote " + S.lote + " de 25). " + EXPLICA[S.linea] + extra);
   }
   view.draw(draw); update();
 });

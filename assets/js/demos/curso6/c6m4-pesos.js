@@ -16,15 +16,16 @@ Lab.register("curso6/c6m4-pesos", function (root, api) {
   });
   var W = [1, 1, 1, 1];
 
-  var view = api.view(root, { aspect: 1.9, minH: 220, maxH: 300, label: "Barras con la nota ponderada de cada modelo según los pesos elegidos" });
-  var ui = api.controls(root), out = api.readout(root);
+  var ui = api.controls(root);
   var sl = CRIT.map(function (c, i) {
-    return ui.slider({ label: "Peso · " + c.nom, min: 0, max: 3, step: 1, value: W[i], fmt: function (v) { return v; }, onInput: function (v) { W[i] = v; update(); } });
+    return ui.slider({ label: "Cuánto importa: " + c.nom.toLowerCase(), min: 0, max: 3, step: 1, value: W[i], fmt: function (v) { return v; }, onInput: function (v) { W[i] = v; update(); } });
   });
   function preset(p) { p.forEach(function (v, i) { W[i] = v; sl[i].set(v, true); }); update(); }
   ui.button("Solo accuracy", function () { preset([1, 0, 0, 0]); });
   ui.button("App en el móvil", function () { preset([2, 0, 2, 1]); }, "primary");
   ui.button("Todo igual", function () { preset([1, 1, 1, 1]); });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.9, minH: 220, maxH: 300, label: "Barras con la nota ponderada de cada modelo según los pesos elegidos" });
 
   function notas() {
     var sw = W.reduce(function (a, b) { return a + b; }, 0);
@@ -41,7 +42,7 @@ Lab.register("curso6/c6m4-pesos", function (root, api) {
     for (i = 0; i <= 4; i++) {
       var gx = x0 + (x1 - x0) * i / 4;
       D.line(ctx, gx, 10, gx, h - 24, C.line, 1);
-      D.text(ctx, (i / 4).toFixed(2).replace(".", ","), gx, h - 8, { align: "center", size: 10, mono: true, color: C.muted });
+      D.text(ctx, (i / 4).toFixed(2).replace(".", ","), gx, h - 8, { align: "center", size: 11, mono: true, color: C.muted });
     }
     MOD.forEach(function (m, k) {
       var y = 16 + k * (bh + 12), win = sw && k === best;
@@ -53,15 +54,17 @@ Lab.register("curso6/c6m4-pesos", function (root, api) {
 
   function update() {
     view.redraw();
-    var t = notas(), sw = W.reduce(function (a, b) { return a + b; }, 0);
-    if (!sw) { out.set("<span class='bad'>Todos los pesos a 0: sin criterios no hay ganador.</span>"); return; }
+    var t = notas(), sw = W.reduce(function (a, b) { return a + b; }, 0), f = function (v, d) { return v.toFixed(d).replace(".", ","); };
+    if (!sw) { out.set("<span class='bad'>⚠ Todos los pesos están a 0: sin criterios no hay ganador.</span>"); return; }
     var orden = t.map(function (v, i) { return [v, i]; }).sort(function (a, b) { return b[0] - a[0]; });
     var g = orden[0][1], partes = [];
-    CRIT.forEach(function (c, i) { if (W[i]) partes.push(W[i] + "·" + c.n[g].toFixed(2).replace(".", ",")); });
+    CRIT.forEach(function (c, i) { if (W[i]) partes.push(W[i] + " · " + f(c.n[g], 2)); });
     var margen = orden[0][0] - orden[1][0];
-    out.set("Gana <b>" + MOD[g] + "</b>: (" + partes.join(" + ") + ") / " + sw + " = <b>" + orden[0][0].toFixed(3).replace(".", ",") + "</b><br>" +
-      "Segundo: " + MOD[orden[1][1]] + " a " + margen.toFixed(3).replace(".", ",") + " puntos" +
-      (margen < 0.05 ? "<br><span class='bad'>Empate técnico: justifica con otro argumento (equipo, despliegue, riesgo).</span>" : ""));
+    out.set("En cada criterio, el mejor de los cuatro modelos saca 1 y el peor 0. La nota final es la media de esas notas, cada una multiplicada por su peso.<br>" +
+      "Gana <b>" + MOD[g] + "</b>: (" + partes.join(" + ") + ") / " + sw + " = <b>" + f(orden[0][0], 3) + "</b>. " +
+      "Le sigue " + MOD[orden[1][1]] + " con " + f(orden[1][0], 3) + ", a <b>" + f(margen, 3) + "</b> puntos." +
+      (margen < 0.05 ? "<br><span class='bad'>⚠ Empate técnico (menos de 0,05): esta tabla sola no decide; justifica con otro argumento (equipo, despliegue, riesgo).</span>"
+        : "<br><span class='good'>✓ Ventaja clara con estos pesos.</span>"));
   }
   view.draw(draw); update();
 });
