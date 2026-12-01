@@ -405,8 +405,15 @@
 
   function readout(parent) {
     var node = el("div", { class: "lab-readout", role: "status", "aria-live": "polite" });
+    var _primera = true;
     parent.appendChild(node);
-    return { el: node, set: function (h) { node.innerHTML = h; } };
+    return { el: node, set: function (h) {
+      if (node.innerHTML === h) return;
+      node.innerHTML = h;
+      /* destello suave cuando cambia (no la primera vez): así se ve qué ha cambiado tras tocar algo */
+      if (_primera) { _primera = false; return; }
+      node.classList.remove("cambia"); void node.offsetWidth; node.classList.add("cambia");
+    } };
   }
 
   function legend(parent, items) {
@@ -487,9 +494,14 @@
   function buildDemo(fig, index) {
     var name = fig.getAttribute("data-demo");
     var titulo = fig.getAttribute("data-titulo") || "Experimento";
-    var haz = fig.querySelector(".haz"), obs = fig.querySelector(".observa");
-    var hazHtml = haz ? haz.innerHTML : (fig.getAttribute("data-haz") || "");
-    var obsHtml = obs ? obs.innerHTML : (fig.getAttribute("data-observa") || "");
+    /* Partes opcionales del experimento (escritas en el HTML de la lección):
+       .para     → la pregunta que responde el experimento (1–2 frases)
+       .haz      → qué hacer; si lleva <ol><li>, se pinta como pasos numerados
+       .leyenda  → cómo leer el dibujo (colores, ejes, cajas)
+       .observa  → lo que tienes que ver: la conclusión */
+    function part(sel, attr) { var n = fig.querySelector(sel); return n ? n.innerHTML : (fig.getAttribute(attr) || ""); }
+    var paraHtml = part(".para", "data-para"), hazHtml = part(".haz", "data-haz");
+    var leyHtml = part(".leyenda", "data-leyenda"), obsHtml = part(".observa", "data-observa");
     var n = fig.getAttribute("data-n") || String(index);
     fig.innerHTML = "";
     var body = el("div", { class: "demo-body" }, el("div", { class: "demo-loading", text: "Cargando experimento…" }));
@@ -497,9 +509,14 @@
     fig.appendChild(el("div", { class: "demo-head" },
       el("span", { class: "demo-tag", text: "Experimento " + n }),
       el("h4", { text: titulo }), reset));
-    if (hazHtml) fig.appendChild(el("p", { class: "demo-haz", html: "<strong>Haz esto</strong>" + hazHtml }));
+    if (paraHtml) fig.appendChild(el("div", { class: "demo-para", html: '<span class="demo-lbl">La pregunta</span>' + paraHtml }));
+    if (hazHtml) {
+      var pasos = /<li[\s>]/i.test(hazHtml);
+      fig.appendChild(el("div", { class: "demo-haz" + (pasos ? " con-pasos" : ""), html: '<span class="demo-lbl">Haz esto</span>' + hazHtml }));
+    }
+    if (leyHtml) fig.appendChild(el("div", { class: "demo-leyenda", html: '<span class="demo-lbl">Cómo leer el dibujo</span>' + leyHtml }));
     fig.appendChild(body);
-    if (obsHtml) fig.appendChild(el("p", { class: "demo-observa", html: "<strong>Fíjate en</strong>" + obsHtml }));
+    if (obsHtml) fig.appendChild(el("div", { class: "demo-observa", html: '<span class="demo-lbl">Lo que tienes que ver</span>' + obsHtml }));
 
     var instance = null, mounted = false;
     function mount() {
