@@ -18,14 +18,15 @@ Lab.register("curso3/c3m4-interpolacion", function (root, api) {
       for (j = 0; j < L[1].m; j++) { var t = L[1].b[j]; for (i = 0; i < L[1].n; i++) t += h[i] * L[1].W[i * L[1].m + j]; o.push(1 / (1 + Math.exp(-t))); }
       return o;
     }
-    var viewMap = api.view(root, { aspect: 1.9, minH: 190, maxH: 300, label: "Camino recto entre los códigos de dos dígitos en el espacio latente" });
-    var viewStrip = api.view(root, { aspect: 2.1, minH: 200, maxH: 330, label: "Fila superior: interpolación latente. Fila inferior: mezcla de píxeles." });
-    var ui = api.controls(root), out = api.readout(root);
+    var ui = api.controls(root);
     var opts = []; for (var c = 0; c < 10; c++) opts.push([c, "un " + c]);
+    var sk = ui.slider({ label: "1 · Posición en el camino (0 = A, 8 = B)", min: 0, max: NS - 1, step: 1, value: S.k, fmt: function (v) { return v + " / " + (NS - 1); }, onInput: function (v) { S.k = v; update(); } });
     ui.select({ label: "Dígito A", options: opts, value: S.a, onChange: function (v) { S.a = +v; update(); } });
     ui.select({ label: "Dígito B", options: opts, value: S.b, onChange: function (v) { S.b = +v; update(); } });
     ui.segmented({ label: "Modelo", value: "vae", options: [["vae", "VAE"], ["ae", "Autoencoder normal"]], onChange: function (v) { S.model = v; update(); } });
-    var sk = ui.slider({ label: "Posición en el camino (0 = A, 8 = B)", min: 0, max: NS - 1, step: 1, value: S.k, fmt: function (v) { return v + " / " + (NS - 1); }, onInput: function (v) { S.k = v; update(); } });
+    var viewStrip = api.view(root, { aspect: 3.2, minH: 120, maxH: 330, label: "Fila superior: interpolación latente. Fila inferior: mezcla de píxeles." });
+    var out = api.readout(root);
+    var viewMap = api.view(root, { aspect: 1.9, minH: 190, maxH: 300, label: "Camino recto entre los códigos de dos dígitos en el espacio latente" });
     function code(d) { return DATA.ex[d][S.model === "vae" ? "zv" : "za"]; }
     function zAt(k) { var A = code(S.a), B = code(S.b), t = k / (NS - 1); return [(1 - t) * A[0] + t * B[0], (1 - t) * A[1] + t * B[1]]; }
     function drawImg(ctx, img, x, y, size, C, hot) {
@@ -46,13 +47,13 @@ Lab.register("curso3/c3m4-interpolacion", function (root, api) {
       D.circle(ctx, X(A[0]), Y(A[1]), 7, C.cobalto, C.paper, 2); D.circle(ctx, X(B[0]), Y(B[1]), 7, C.oliva, C.paper, 2);
       D.text(ctx, "A = " + S.a, X(A[0]) + (X(A[0]) > w * 0.5 ? -12 : 12), Y(A[1]) + (Y(A[1]) > h * 0.5 ? -10 : 18), { size: 12, weight: 700, color: C.cobaltoInk, align: X(A[0]) > w * 0.5 ? "right" : "left" });
       D.text(ctx, "B = " + S.b, X(B[0]) + (X(B[0]) > w * 0.5 ? -12 : 12), Y(B[1]) + (Y(B[1]) > h * 0.5 ? -10 : 18), { size: 12, weight: 700, color: C.olivaInk, align: X(B[0]) > w * 0.5 ? "right" : "left" });
-      D.text(ctx, "puntos grises = 300 dígitos codificados", pad.l + 6, pad.t + 14, { size: 11, color: C.muted });
+      D.text(ctx, "mapa de códigos · gris = 300 dígitos reales", pad.l + 6, pad.t + 14, { size: 11, color: C.muted });
     }
     function drawStrip(ctx, w, h, C) {
       var g = 4, lab = 14, rowH = (h - 2 * lab - 12) / 2, size = Math.min(rowH, (w - g * (NS + 1)) / NS), x0 = (w - (size * NS + g * (NS - 1))) / 2, k;
       var zA = code(S.a), imgA = DATA.ex[S.a].img, imgB = DATA.ex[S.b].img;
-      D.text(ctx, "Camino en el espacio latente → se decodifica cada punto", x0, lab - 3, { size: 11, weight: 600, color: C.terracotaInk });
-      D.text(ctx, "Mezcla de píxeles: (1 − t)·A + t·B", x0, lab + size + 24, { size: 11, weight: 600, color: C.cobaltoInk });
+      D.text(ctx, "Moviendo el código (se dibuja cada punto del camino)", x0, lab - 3, { size: 11, weight: 600, color: C.terracotaInk });
+      D.text(ctx, "Mezclando píxeles: (1 − t)·A + t·B", x0, lab + size + 24, { size: 11, weight: 600, color: C.cobaltoInk });
       for (k = 0; k < NS; k++) {
         var t = k / (NS - 1), xx = x0 + k * (size + g);
         drawImg(ctx, decode(zAt(k), S.model), xx, lab + 2, size, C, k === S.k);
@@ -60,13 +61,14 @@ Lab.register("curso3/c3m4-interpolacion", function (root, api) {
         drawImg(ctx, mix, xx, lab + size + 32, size, C, k === S.k);
       }
     }
-    function f(v) { return v.toFixed(2).replace("-", "−"); }
+    function f(v) { return v.toFixed(2).replace(".", ",").replace("-", "−"); }
     function update() {
       var A = code(S.a), B = code(S.b), z = zAt(S.k), t = S.k / (NS - 1);
-      out.set("<b>t = " + t.toFixed(2) + "</b> · z(t) = (1 − t)·z<sub>A</sub> + t·z<sub>B</sub> = (1 − " + t.toFixed(2) + ")·(" + f(A[0]) + ", " + f(A[1]) + ") + " + t.toFixed(2) + "·(" + f(B[0]) + ", " + f(B[1]) + ") = <b>(" + f(z[0]) + ", " + f(z[1]) + ")</b><br>" +
-        "Distancia latente entre A y B: " + Math.hypot(A[0] - B[0], A[1] - B[1]).toFixed(2) + ". " +
-        (S.model === "vae" ? "En el VAE los códigos viven en una zona compacta: todo el camino pasa por sitios que el decodificador conoce." :
-          "En el autoencoder normal los códigos están muy dispersos: el camino puede cruzar huecos donde el decodificador improvisa."));
+      var pc = Math.round(t * 100);
+      out.set("Vas por el <b>" + pc + " %</b> del camino de A (un " + S.a + ") a B (un " + S.b + ").<br>" +
+        "<b>Arriba</b>, el decodificador dibuja el código intermedio z = (1 − t)·A + t·B = <b>(" + f(z[0]) + "; " + f(z[1]) + ")</b>, el punto naranja grande del mapa. <b>Abajo</b>, solo se mezclan las dos imágenes: " + (100 - pc) + " % de A y " + pc + " % de B.<br>" +
+        (S.model === "vae" ? "<span class='good'>✓ En el VAE los códigos llenan una zona compacta: todo el camino pasa por sitios que el decodificador conoce.</span>" :
+          "<span class='bad'>⚠ En el autoencoder normal los códigos están muy dispersos: el camino cruza huecos donde el decodificador improvisa.</span>"));
       viewMap.redraw(); viewStrip.redraw();
     }
     viewMap.draw(drawMap); viewStrip.draw(drawStrip); update();

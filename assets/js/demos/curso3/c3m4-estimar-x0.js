@@ -31,9 +31,9 @@ Lab.register("curso3/c3m4-estimar-x0", function (root, api) {
       X0.push([(x - DIF.mean[0]) / DIF.std[0], (y - DIF.mean[1]) / DIF.std[1]]); E.push([r.normal(0, 1), r.normal(0, 1)]);
     }
     var rr = api.rng(42), REF = []; for (i = 0; i < 600; i++) { var u2 = i < 300, t2 = Math.PI * (u2 ? i / 299 : (i - 300) / 299); REF.push([((u2 ? Math.cos(t2) : 1 - Math.cos(t2)) - DIF.mean[0]) / DIF.std[0], ((u2 ? Math.sin(t2) : 0.5 - Math.sin(t2)) - DIF.mean[1]) / DIF.std[1]]); }
-    var S = { t: 20 }, view = api.view(root, { aspect: 1.2, minH: 280, maxH: 440, label: "Estimación de x0 en un solo golpe a partir de x_t" });
-    var ui = api.controls(root), out = api.readout(root);
-    ui.slider({ label: "Paso t desde el que intentamos recuperar x₀", min: 1, max: T, step: 1, value: S.t, fmt: function (v) { return v + " / " + T; }, onInput: function (v) { S.t = v; update(); } });
+    var S = { t: 20 }, ui = api.controls(root);
+    ui.slider({ label: "1 · Paso t (cuánto ruido tiene la entrada)", min: 1, max: T, step: 1, value: S.t, fmt: function (v) { return v + " / " + T; }, onInput: function (v) { S.t = v; update(); } });
+    var out = api.readout(root), view = api.view(root, { aspect: 1.2, minH: 280, maxH: 440, label: "Estimación de x0 en un solo golpe a partir de x_t" });
     var pl = api.plot(view, { xr: [-3, 3], yr: [-3, 3], pad: { l: 30, r: 8, t: 8, b: 24 }, xticks: 6, yticks: 6, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
     var cache = null;
     function compute() {
@@ -54,15 +54,15 @@ Lab.register("curso3/c3m4-estimar-x0", function (root, api) {
       cache.xt.forEach(function (q) { D.circle(ctx, pl.x(q[0]), pl.y(q[1]), 1.8, C.muted); });
       ctx.globalAlpha = 0.9; cache.x0h.forEach(function (q) { D.circle(ctx, pl.x(q[0]), pl.y(q[1]), 2.6, C.terracota); });
       ctx.restore();
-      D.text(ctx, pl.box.w < 440 ? "gris = con nieve · naranja = x̂₀ · azul = reales" : "gris = x_t (con nieve) · naranja = x̂₀ estimado · azul = pelis reales", pl.box.x + 6, pl.box.y + pl.box.h - 7, { size: 11, color: C.muted });
+      D.text(ctx, pl.box.w < 440 ? "gris = con ruido · naranja = estimado · azul = real" : "gris = con ruido · naranja = lo que estima la red · azul = pelis reales", pl.box.x + 6, pl.box.y + pl.box.h - 7, { size: 11, color: C.muted });
       D.text(ctx, "t = " + S.t, pl.box.x + 6, pl.box.y + 16, { size: 13, weight: 700, mono: true, color: C.ink });
     }
     function f(v, k) { return v.toFixed(k === undefined ? 3 : k).replace(".", ",").replace("-", "−"); }
     function update() {
       compute(); var c = cache;
-      out.set("<b>t = " + S.t + "</b> · ᾱ_t = " + f(c.ab) + " → √ᾱ = " + f(c.s1) + ", √(1−ᾱ) = " + f(c.s2) + " (proporción señal : ruido ≈ " + f(c.s1 / c.s2, 2) + " : 1)<br>" +
-        "Error medio de x̂₀ respecto al x₀ verdadero: <b>" + f(c.errTrue, 3) + "</b> · distancia media de x̂₀ a la luna más cercana: <b>" + f(c.errMan, 3) + "</b><br>" +
-        (S.t <= 8 ? "<span class='good'>Con poco ruido la red recupera x₀ casi exacto: apenas hay que adivinar.</span>" : S.t >= 28 ? "<span class='bad'>Con casi solo ruido x̂₀ se amontona en el centro, entre las dos lunas: es la media de todos los x₀ posibles. Una estimación de un golpe no sirve para generar; hay que ir limpiando poco a poco.</span>" : "Zona intermedia: x̂₀ ya se pega a la forma de las lunas pero todavía es borroso."));
+      out.set("En t = <b>" + S.t + "</b>, cada punto gris es <b>" + f(c.s1, 2) + " × el dato + " + f(c.s2, 2) + " × ruido</b>. La red adivina su ruido y, restándolo de golpe, estima de dónde venía (punto naranja; las líneas unen algunos).<br>" +
+        "De media, la estimación cae a <b>" + f(c.errTrue, 2) + "</b> de su punto original y a <b>" + f(c.errMan, 2) + "</b> de la luna más cercana.<br>" +
+        (S.t <= 8 ? "<span class='good'>✓ Con poco ruido la red recupera el dato casi exacto: apenas hay que adivinar.</span>" : S.t >= 28 ? "<span class='bad'>⚠ Con casi solo ruido, la estimación se amontona en el centro, entre las dos lunas: es la media de todo lo que podría haber sido. De un golpe no sirve para generar.</span>" : "Zona intermedia: la estimación ya tiene la forma de las lunas, pero borrosa."));
       view.redraw();
     }
     view.draw(draw); update();

@@ -65,17 +65,16 @@ Lab.register("curso3/c3m3-generacion", function (root, api) {
   }
 
   // ---------- Interfaz ----------
-  var view = api.view(root, { aspect: 1.75, minH: 260, maxH: 340, label: "Probabilidades de los 10 tokens más probables para la siguiente palabra" });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.74rem, 2.8vw, .86rem)";
+  var ui = api.controls(root);
   var cur = PROMPTS[1][0];
-  ui.select({ label: "Empezar con", value: cur, options: PROMPTS, onChange: function (v) { cur = v; start(v); } });
-  ui.slider({ label: "Temperatura T", min: 0.1, max: 3, step: 0.05, value: S.T, fmt: function (v) { return n(v, 2); }, onInput: function (v) { S.T = v; refresh(true); } });
-  ui.slider({ label: "top-k (31 = sin recortar)", min: 1, max: V, step: 1, value: S.k, fmt: function (v) { return v >= V ? "todos" : v; }, onInput: function (v) { S.k = v; refresh(true); } });
-  ui.button("Siguiente token", function () { step(); }, "primary");
+  ui.select({ label: "1 · Empezar con", value: cur, options: PROMPTS, onChange: function (v) { cur = v; start(v); } });
+  ui.slider({ label: "2 · Temperatura T (cuánto se arriesga)", min: 0.1, max: 3, step: 0.05, value: S.T, fmt: function (v) { return n(v, 2); }, onInput: function (v) { S.T = v; refresh(true); } });
+  ui.slider({ label: "3 · top-k (cuántas palabras pueden salir)", min: 1, max: V, step: 1, value: S.k, fmt: function (v) { return v >= V ? "todos" : v; }, onInput: function (v) { S.k = v; refresh(true); } });
+  ui.button("Siguiente palabra", function () { step(); }, "primary");
   ui.button("Completar la frase", function () { var g = 0; do { step(); g++; } while (S.last !== dict["."] && g < 12); });
   ui.button("Borrar", function () { start(cur); });
-  api.legend(root, [[api.colors().cobalto, "probabilidad con tu T y top-k"], [api.colors().ink2, "marca: probabilidad del modelo (T = 1, sin recortar)"]]);
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.75, minH: 260, maxH: 340, label: "Probabilidades de las 10 palabras más probables para la siguiente palabra" });
 
   var D1;
   view.draw(function (ctx, w, h, C) {
@@ -94,11 +93,12 @@ Lab.register("curso3/c3m3-generacion", function (root, api) {
   function refresh(keepLast) {
     if (keepLast !== true) {} else { S.last = null; }
     D1 = dist(); view.redraw();
-    var alive = D1.p.filter(function (p) { return p > 1e-9; }).length, H = 0; D1.p.forEach(function (p) { if (p > 0) H -= p * Math.log(p) / Math.LN2; });
+    var alive = D1.p.filter(function (p) { return p >= 0.005; }).length, H = 0; D1.p.forEach(function (p) { if (p > 0) H -= p * Math.log(p) / Math.LN2; });
     var txt = S.ids.map(function (t, i) { var wd = W.vocab[t]; return (i === S.ids.length - 1 && S.last !== null) ? "<b>" + wd + "</b>" : wd; }).join(" ");
-    out.set("Texto: <i>" + txt + "</i><br>Para la siguiente palabra quedan <b>" + alive + "</b> candidatos; entropía <b>" + n(H, 2) + "</b> bits. " +
-      (S.T < 0.3 ? "T baja: casi siempre gana el más probable (texto repetitivo)." : S.T > 1.8 ? "<span class='bad'>T alta: el reparto se aplana y salen palabras sin sentido.</span>" : "") +
-      (S.k <= 3 && S.T > 1.2 ? " <span class='good'>El top-k recorta las rarezas aunque T sea alta.</span>" : ""));
+    out.set("Texto: <i>" + txt + "</i>" + (S.last !== null ? " (la última palabra elegida va en negrita)" : "") + "<br>" +
+      "Para la siguiente palabra, <b>" + alive + "</b> de las " + V + " que conoce tienen alguna opción (al menos un 0,5 %). Incertidumbre: <b>" + n(H, 2) + "</b> bits (0 = solo puede salir una; cuanto más, más se parece a un sorteo).<br>" +
+      (S.T < 0.3 ? "T baja: casi siempre gana la más probable (texto correcto pero repetitivo)." : S.T > 1.8 ? "<span class='bad'>⚠ T alta: el reparto se aplana y pueden salir palabras sin sentido.</span>" : "Con T = 1 se sortea con las probabilidades tal como las da el modelo.") +
+      (S.k <= 3 && S.T > 1.2 ? " <span class='good'>✓ El top-k deja solo las " + S.k + " más probables: recorta las rarezas aunque T sea alta.</span>" : ""));
   }
   start(cur);
 });

@@ -3,7 +3,7 @@
 Lab.register("curso3/c3m3-bloque-numeros", function (root, api) {
   var D = api.d, N = 4, DM = 4, H = 2, DK = 2, FF = 8;
   var S = { pre: false, res: true, step: 0 };
-  var r = api.rng(7);
+  var r = api.rng(3);
   function mat(a, b, s) { var m = [], i, j; for (i = 0; i < a; i++) { m.push([]); for (j = 0; j < b; j++) m[i].push(r.normal(0, s)); } return m; }
   var X = mat(N, DM, 1); X[2] = X[2].map(function (v) { return v * 3; });
   var Wq = mat(DM, DM, 0.7), Wk = mat(DM, DM, 0.7), Wv = mat(DM, DM, 0.7), Wo = mat(DM, DM, 0.7), W1 = mat(DM, FF, 0.6), W2 = mat(FF, DM, 0.5);
@@ -50,16 +50,16 @@ Lab.register("curso3/c3m3-bloque-numeros", function (root, api) {
     st.input = X; st.output = y; return st;
   }
   var ST = build();
-  var view = api.view(root, { aspect: 2.3, minH: 190, maxH: 250, label: "Matriz de 4 películas por 4 números en el paso elegido del bloque Transformer" });
-  var view2 = api.view(root, { aspect: 2.8, minH: 150, maxH: 200, label: "Mapas de atención de las dos cabezas del bloque (4 por 4)" });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.7rem, 2.6vw, .82rem)";
-  var sl = ui.slider({ label: "Paso", min: 0, max: 6, step: 1, value: 0, onInput: function (v) { S.step = v; update(); } });
+  var ui = api.controls(root);
+  var sl = ui.slider({ label: "Paso del bloque (0 a 6)", min: 0, max: 6, step: 1, value: 0, onInput: function (v) { S.step = v; update(); } });
   ui.segmented({ label: "Orden de la LayerNorm", value: "post", options: [["post", "post-LN (nuestro código)"], ["pre", "pre-LN"]], onChange: function (v) { S.pre = v === "pre"; ST = build(); update(); } });
   ui.toggle({ label: "Con conexiones residuales", value: true, onChange: function (v) { S.res = v; ST = build(); update(); } });
   ui.button("◀ Anterior", function () { S.step = Math.max(0, S.step - 1); sl.set(S.step, true); update(); });
   ui.button("Siguiente ▶", function () { S.step = Math.min(6, S.step + 1); sl.set(S.step, true); update(); }, "primary");
-  function n(v, k) { return v.toFixed(k === undefined ? 2 : k).replace(".", ",").replace("-", "−"); }
+  var view = api.view(root, { aspect: 2.3, minH: 190, maxH: 250, label: "Matriz de 4 películas por 4 números en el paso elegido del bloque Transformer" });
+  var out = api.readout(root);
+  var view2 = api.view(root, { aspect: 2.8, minH: 150, maxH: 200, label: "Mapas de atención de las dos cabezas del bloque (4 por 4)" });
+  function n(v, k) { if (Math.abs(v) < 0.5 * Math.pow(10, -(k === undefined ? 2 : k))) v = 0; return v.toFixed(k === undefined ? 2 : k).replace(".", ",").replace("-", "−"); }
   function stat(M) { var ms = [], ss = []; M.forEach(function (row) { var m = row.reduce(function (s, v) { return s + v; }, 0) / row.length; ms.push(m); ss.push(Math.sqrt(row.reduce(function (s, v) { return s + (v - m) * (v - m); }, 0) / row.length)); }); return { m: ms, s: ss }; }
   function cos(A, B2) { var t = 0; A.forEach(function (row, i) { var d = 0, a = 0, b = 0; row.forEach(function (v, j) { d += v * B2[i][j]; a += v * v; b += B2[i][j] * B2[i][j]; }); t += d / (Math.sqrt(a * b) + 1e-12); }); return t / A.length; }
   view.draw(function (ctx, w, h, C) {
@@ -88,14 +88,17 @@ Lab.register("curso3/c3m3-bloque-numeros", function (root, api) {
         if (cell >= 22) D.text(ctx, String(Math.round(v * 100)), x + cell / 2, y + cell / 2 + 3.5, { size: 11, mono: true, align: "center", color: v > 0.5 ? C.paper : C.ink });
       }
     }
-    D.text(ctx, "filas = película que consulta · casillas = peso en %", w / 2, h - 6, { size: 11, align: "center", color: C.muted });
+    D.text(ctx, "fila = peli que pregunta · número = % de atención", w / 2, h - 6, { size: 11, align: "center", color: C.muted });
   });
   function update() {
     view.redraw(); view2.redraw();
     var st = ST[S.step], sx = stat(st[1]), isLN = /LayerNorm/.test(st[0]) && !/antes/.test(st[0]) && !S.pre || (S.pre && /^LayerNorm/.test(st[0]));
-    out.set("<b>Paso " + S.step + " · " + st[0] + "</b> — forma " + st[2] + "<br>" + st[3] + "<br>" +
-      "Media de cada token: " + sx.m.map(function (v) { return n(v, 2); }).join(" ; ") + " · desviación: " + sx.s.map(function (v) { return n(v, 2); }).join(" ; ") +
-      (S.step === 6 ? "<br>Parecido (coseno medio) entre la entrada y la salida del bloque: <b>" + n(cos(ST.input, ST.output), 2) + "</b>" + (S.res ? " — con residual la salida conserva algo de la entrada." : " — sin residual el bloque se «olvida» de lo que le llegó.") : ""));
+    var esLN = /^LayerNorm/.test(st[0]) || (!S.pre && S.step === 6);
+    out.set("<b>Paso " + S.step + " · " + st[0] + "</b> (forma " + st[2] + ")<br>" + st[3] + "<br>" +
+      "Media de cada peli: " + sx.m.map(function (v) { return n(v, 2); }).join(" · ") + ". Desviación: " + sx.s.map(function (v) { return n(v, 2); }).join(" · ") + "." +
+      (esLN ? " <span class='good'>✓ Tras la LayerNorm, todas las filas tienen media 0 y desviación 1.</span>" : "") +
+      (S.step === 6 ? "<br>Parecido entre la entrada y la salida del bloque (1 = misma dirección, 0 = nada que ver): <b>" + n(cos(ST.input, ST.output), 2) + "</b>. " +
+        (S.res ? "<span class='good'>✓ Con residual, la salida conserva parte de lo que entró.</span>" : "<span class='bad'>⚠ Sin residual, el bloque «olvida» lo que le llegó.</span>") : ""));
   }
   update();
 });

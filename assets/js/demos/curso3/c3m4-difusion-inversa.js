@@ -41,12 +41,11 @@ Lab.register("curso3/c3m4-difusion-inversa", function (root, api) {
       REF2.push([(x2 - DIF.mean[0]) / DIF.std[0], (y2 - DIF.mean[1]) / DIF.std[1]]);
     }
     var S = { sampler: "ddpm", steps: 10, seed: 31, pts: [], i: 0, order: [], trail: [], last: null, arrows: true };
-    var view = api.view(root, { aspect: 1.2, minH: 280, maxH: 440, label: "Puntos de ruido que la red convierte en dos lunas paso a paso" });
-    var ui = api.controls(root), out = api.readout(root);
-    ui.segmented({ label: "Muestreador", value: "ddpm", options: [["ddpm", "DDPM (40 pasos, con ruido)"], ["ddim", "DDIM (determinista, menos pasos)"]], onChange: function (v) { S.sampler = v; restart(S.seed); } });
-    var sst = ui.slider({ label: "Pasos del DDIM", min: 2, max: 40, step: 1, value: S.steps, fmt: function (v) { return v; }, onInput: function (v) { S.steps = v; if (S.sampler === "ddim") restart(S.seed); } });
-    ui.toggle({ label: "Flechas del campo de limpieza", value: true, onChange: function (v) { S.arrows = v; view.redraw(); } });
-    ui.button("Un paso hacia atrás en el tiempo ▶", function () { stepOnce(); }, "primary");
+    var ui = api.controls(root);
+    ui.segmented({ label: "1 · Muestreador", value: "ddpm", options: [["ddpm", "DDPM: 40 pasos, con azar"], ["ddim", "DDIM: sin azar, menos pasos"]], onChange: function (v) { S.sampler = v; restart(S.seed); } });
+    var sst = ui.slider({ label: "2 · Pasos del DDIM", min: 2, max: 40, step: 1, value: S.steps, fmt: function (v) { return v; }, onInput: function (v) { S.steps = v; if (S.sampler === "ddim") restart(S.seed); } });
+    ui.toggle({ label: "Flechas: hacia dónde empuja la red", value: true, onChange: function (v) { S.arrows = v; view.redraw(); } });
+    ui.button("Un paso hacia atrás ▶", function () { stepOnce(); }, "primary");
     ui.button("Animar hasta el final", function () {
       if (api.reduceMotion) { while (S.i < S.order.length) stepOnce(true); update(); return; }
       if (S.i >= S.order.length) restart(S.seed + 1);
@@ -55,6 +54,8 @@ Lab.register("curso3/c3m4-difusion-inversa", function (root, api) {
     });
     var acc = 0;
     ui.button("Nuevo ruido inicial", function () { restart(S.seed + 1); });
+    var out = api.readout(root);
+    var view = api.view(root, { aspect: 1.2, minH: 280, maxH: 440, label: "Puntos de ruido que la red convierte en dos lunas paso a paso" });
 
     function restart(seed) {
       if (handle.loop) handle.loop.stop();
@@ -106,21 +107,22 @@ Lab.register("curso3/c3m4-difusion-inversa", function (root, api) {
       var q0 = S.pts[0]; D.circle(ctx, pl.x(q0[0]), pl.y(q0[1]), 6, C.ink, C.paper, 2);
       if (S.last && S.sampler === "ddpm") { D.arrow(ctx, pl.x(S.last.x[0]), pl.y(S.last.x[1]), pl.x(S.last.x[0] + S.last.e[0] * 0.7), pl.y(S.last.x[1] + S.last.e[1] * 0.7), C.terracotaInk, 2.2); }
       ctx.restore();
-      var tl = S.i >= S.order.length ? "FIN: x₀ generado" : "siguiente: t = " + (S.order[S.i] + 1) + " de " + T;
+      var tl = S.i >= S.order.length ? "FIN: datos nuevos generados" : "siguiente: t = " + (S.order[S.i] + 1) + " de " + T;
       D.text(ctx, tl, pl.box.x + 6, pl.box.y + 16, { size: 12, weight: 700, mono: true, color: C.ink });
       D.text(ctx, pl.box.w < 320 ? "azul = reales · naranja = nuevas" : "azul = pelis reales · naranja = pelis nuevas", pl.box.x + 6, pl.box.y + pl.box.h - 7, { size: 11, color: C.muted });
     }
-    function f(v, k) { return v.toFixed(k === undefined ? 3 : k).replace("-", "−"); }
-    function fv(v) { return "(" + f(v[0]) + ", " + f(v[1]) + ")"; }
+    function f(v, k) { return v.toFixed(k === undefined ? 3 : k).replace(".", ",").replace("-", "−"); }
+    function fv(v) { return "(" + f(v[0], 2) + "; " + f(v[1], 2) + ")"; }
     function update() {
-      var L = S.last, s = "<b>Paso " + S.i + " de " + S.order.length + "</b> · distancia media al dato real más cercano: <b>" + f(nearest(), 3) + "</b> (ruido inicial " + f(dNoise, 3) + " · datos reales nuevos " + f(dReal, 3) + ")<br>";
-      if (!L) s += "Todos los puntos son ruido x<sub>T</sub> ~ N(0, I). Pulsa «Un paso hacia atrás»: la red mira cada punto y su t, predice ε̂ y se lo restamos.";
+      var L = S.last, dn = nearest(), fin = S.i >= S.order.length;
+      var s = "Paso <b>" + S.i + " de " + S.order.length + "</b>. Distancia media de los puntos naranjas a las lunas reales: <b>" + f(dn) + "</b> (el ruido inicial estaba a " + f(dNoise) + "; unos datos reales nuevos están a " + f(dReal) + ").<br>";
+      if (!L) s += "Ahora todos los puntos son ruido puro. Pulsa «Un paso hacia atrás ▶»: la red mira cada punto, adivina qué ruido lleva (ε̂) y se le quita un poco.";
       else if (S.sampler === "ddpm") {
-        s += "<b>Punto marcado, t = " + (L.t + 1) + ":</b> x = " + fv(L.x) + ", ε̂ = red(x, t) = " + fv(L.e) + "<br>" +
-          "x<sub>t−1</sub> = (x − β/√(1−ᾱ)·ε̂)/√α + σ·z = (x − " + f(L.c) + "·ε̂)/" + f(Math.sqrt(alphas[L.t])) + " + " + f(L.sig) + "·" + fv(L.z) + " = <b>" + fv(L.nx) + "</b>";
+        s += "Punto grande (t = " + (L.t + 1) + "): estaba en " + fv(L.x) + "; la red cree que su ruido es ε̂ = " + fv(L.e) + " (flecha naranja). Se le resta parte de ese ruido" + (L.sig > 0 ? " y, como es DDPM, se le suma un poco de azar nuevo" : " (en el último paso ya no se añade azar)") + ": ahora está en <b>" + fv(L.nx) + "</b>.";
       } else {
-        s += "<b>Punto marcado, de t = " + (L.t + 1) + " a " + (L.tprev >= 0 ? L.tprev + 1 : 0) + ":</b> ε̂ = " + fv(L.e) + " → x̂₀ = (x − √(1−ᾱ)·ε̂)/√ᾱ = " + fv(L.x0) + " → x_prev = √ᾱ_prev·x̂₀ + √(1−ᾱ_prev)·ε̂ = <b>" + fv(L.nx) + "</b> (sin ruido nuevo: determinista)";
+        s += "Punto grande (de t = " + (L.t + 1) + " a " + (L.tprev >= 0 ? L.tprev + 1 : 0) + "): la red estima su ruido ε̂ = " + fv(L.e) + " y de ahí su versión limpia " + fv(L.x0) + ". Salta directo, <b>sin azar nuevo</b>, a <b>" + fv(L.nx) + "</b>.";
       }
+      if (fin) s += "<br>" + (dn < dReal * 1.3 ? "<span class='good'>✓ Fin: los puntos están tan cerca de las lunas como unos datos reales nuevos.</span>" : "<span class='bad'>⚠ Fin, pero aún lejos de las lunas: con tan pocos pasos la red no da para más.</span>");
       out.set(s); view.redraw();
     }
     view.draw(draw); restart(S.seed);

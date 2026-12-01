@@ -36,15 +36,16 @@ Lab.register("curso3/c3m4-espacio-latente", function (root, api) {
     var BB = { vae: bbox("vae"), ae: bbox("ae") }, SP = { vae: spread("vae"), ae: spread("ae") };
     var HOLE = 0.3; // en desviaciones típicas de los códigos
 
+    var ui = api.controls(root);
+    ui.segmented({ label: "1 · Modelo", value: "vae", options: [["ae", "Autoencoder normal"], ["vae", "VAE"]], onChange: function (v) { S.model = v; S.z = v === "vae" ? [0, 0] : centerOf(v); sample(); update(); } });
+    ui.button("Diez puntos al azar", function () { sample(); update(); }, "primary");
+    var out = api.readout(root);
     var wrap = api.el("div", { style: { display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "flex-start" } });
     var left = api.el("div", { style: { flex: "1 1 300px", minWidth: "0" } }), right = api.el("div", { style: { flex: "0 1 170px", minWidth: "140px" } });
     wrap.appendChild(left); wrap.appendChild(right); root.appendChild(wrap);
     var view = api.view(left, { aspect: 1.15, minH: 270, maxH: 420, drag: true, label: "Espacio latente de 2 dimensiones con los dígitos codificados y el punto elegido" });
     var viewImg = api.view(right, { aspect: 1, minH: 140, maxH: 170, label: "Dígito decodificado en el punto elegido" });
     var strip = api.view(root, { aspect: 7, minH: 60, maxH: 90, label: "Diez dígitos generados con puntos al azar" });
-    var ui = api.controls(root), out = api.readout(root);
-    ui.segmented({ label: "Modelo", value: "vae", options: [["ae", "Autoencoder normal"], ["vae", "VAE"]], onChange: function (v) { S.model = v; S.z = v === "vae" ? [0, 0] : centerOf(v); sample(); update(); } });
-    ui.button("Diez puntos al azar", function () { sample(); update(); }, "primary");
     function centerOf(m) { var b = BB[m]; return [(b.xr[0] + b.xr[1]) / 2, (b.yr[0] + b.yr[1]) / 2]; }
     S.z = [0, 0];
     function sample() {
@@ -86,7 +87,7 @@ Lab.register("curso3/c3m4-espacio-latente", function (root, api) {
       ctx.restore();
       var px = pl.x(S.z[0]), py = pl.y(S.z[1]);
       D.circle(ctx, px, py, 8, null, C.paper, 4.5); D.circle(ctx, px, py, 8, null, C.ink, 2.2); D.circle(ctx, px, py, 2.2, C.ink);
-      D.text(ctx, bx.w < 380 ? "cifra = título · rosa = hueco" : "cada cifra = un título del catálogo · zona rosada = hueco", bx.x + 4, bx.y + bx.h - 6, { size: 11, color: C.muted });
+      D.text(ctx, bx.w < 380 ? "cifra = dígito real · naranja = hueco" : "cada cifra = el código de un dígito real · zona naranja = hueco", bx.x + 4, bx.y + bx.h - 6, { size: 11, color: C.muted });
     }
     function drawImgView(ctx, w, h, C) { drawImg(ctx, decode(S.z, S.model), 4, 4, Math.min(w, h) - 8, C); }
     function drawStrip(ctx, w, h, C) {
@@ -98,16 +99,16 @@ Lab.register("curso3/c3m4-espacio-latente", function (root, api) {
       S.z = [M.clamp(pl.ix(px), pl.xr[0], pl.xr[1]), M.clamp(pl.iy(py), pl.yr[0], pl.yr[1])]; update();
     }
     view.pointer({ down: setZ, drag: setZ });
-    function f(v) { return v.toFixed(2).replace("-", "−"); }
+    function f(v) { return v.toFixed(2).replace(".", ",").replace("-", "−"); }
     function update() {
       var n = nearest(S.z, S.model), rel = n.d / SP[S.model];
       var hole = rel > HOLE;
       var ns = S.samples.map(function (s) { return nearest(s, S.model).d / SP[S.model]; });
       var nh = ns.filter(function (v) { return v > HOLE; }).length;
-      out.set("<b>z = (" + f(S.z[0]) + ", " + f(S.z[1]) + ")</b> · título más cercano: un <b>" + n.label + "</b> a " + rel.toFixed(2) + " desviaciones " +
-        (hole ? "<span class='bad'>(estás en un hueco del mapa: el decodificador nunca vio ningún título parecido)</span>" : "<span class='good'>(zona poblada)</span>") + "<br>" +
-        "<b>Los 10 puntos al azar</b> (círculos): " + (S.model === "vae" ? "sacados de N(0, I), la distribución que el VAE aprendió a respetar" : "sacados uniformes en la caja del gráfico, porque el autoencoder no dice dónde cae su código") +
-        " → <b>" + nh + " de 10</b> caen en un hueco.<br>Rango de z₁: " + f(DATA[S.model].pts.reduce(function (a, p) { return Math.min(a, p[0]); }, 1e9)) + " a " + f(DATA[S.model].pts.reduce(function (a, p) { return Math.max(a, p[0]); }, -1e9)) + ".");
+      out.set("El anillo está en z = (" + f(S.z[0]) + "; " + f(S.z[1]) + "). El dígito real más cercano es un <b>" + n.label + "</b>, a " + rel.toFixed(2).replace(".", ",") + " desviaciones. " +
+        (hole ? "<span class='bad'>⚠ Estás en un <b>hueco</b>: el decodificador nunca vio un código por aquí y dibuja lo que le sale.</span>" : "<span class='good'>✓ Zona poblada: el decodificador sabe qué dibujar.</span>") + "<br>" +
+        "Los 10 puntos al azar (círculos pequeños) salen " + (S.model === "vae" ? "de la campana N(0, I), la zona que el VAE aprendió a llenar" : "de cualquier sitio del mapa, porque el autoencoder no dice dónde caen sus códigos") +
+        ": <b>" + nh + " de 10</b> caen en un hueco.");
       view.redraw(); viewImg.redraw(); strip.redraw();
     }
     view.draw(draw); viewImg.draw(drawImgView); strip.draw(drawStrip); update();

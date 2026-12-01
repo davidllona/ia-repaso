@@ -9,11 +9,12 @@ Lab.register("curso3/c3m4-reparametrizacion", function (root, api) {
     S.eps[0] = 0.8; S.pick = 0;
   }
   newEps();
-  var view = api.view(root, { aspect: 1.35, minH: 280, maxH: 420, drag: true, label: "Muestras de epsilon arriba y muestras de z = mu + sigma por epsilon abajo" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.slider({ label: "Centro μ (dónde la coloca)", min: -3, max: 3, step: 0.1, value: S.mu, fmt: function (v) { return v.toFixed(1); }, onInput: function (v) { S.mu = v; update(); } });
-  ui.slider({ label: "Anchura σ (cuánto duda)", min: 0.1, max: 2, step: 0.05, value: S.sg, fmt: function (v) { return v.toFixed(2); }, onInput: function (v) { S.sg = v; update(); } });
+  var ui = api.controls(root);
+  ui.slider({ label: "1 · Centro μ (dónde la coloca)", min: -3, max: 3, step: 0.1, value: S.mu, fmt: function (v) { return v.toFixed(1).replace(".", ",").replace("-", "−"); }, onInput: function (v) { S.mu = v; update(); } });
+  ui.slider({ label: "2 · Anchura σ (cuánto duda)", min: 0.1, max: 2, step: 0.05, value: S.sg, fmt: function (v) { return v.toFixed(2).replace(".", ","); }, onInput: function (v) { S.sg = v; update(); } });
   ui.button("Otras muestras de ε", function () { newEps(); update(); });
+  var view = api.view(root, { aspect: 1.35, minH: 280, maxH: 420, drag: true, label: "Muestras de epsilon arriba y muestras de z = mu + sigma por epsilon abajo" });
+  var out = api.readout(root);
 
   var XR = [-5, 5];
   function geom(w, h) {
@@ -39,8 +40,8 @@ Lab.register("curso3/c3m4-reparametrizacion", function (root, api) {
       }
       D.text(ctx, lab, g.l + 2, yBase - g.hh - 6, { size: 12, weight: 600, color: col });
     }
-    panel(g.topY, 0, 1, C.cobalto, C.cobaltoWash, "ε ~ N(0, 1)   (el azar, siempre el mismo)");
-    panel(g.botY, S.mu, S.sg, C.terracota, C.terracotaWash, "z = μ + σ·ε   ~ N(μ, σ²)");
+    panel(g.topY, 0, 1, C.cobalto, C.cobaltoWash, "ε: el azar, sorteado de N(0, 1)");
+    panel(g.botY, S.mu, S.sg, C.terracota, C.terracotaWash, "z = μ + σ·ε: el código, sigue N(μ, σ²)");
     // flechas de ε a z
     for (i = 0; i < N; i++) {
       var e = S.eps[i], z = S.mu + S.sg * e, hot = i === S.pick;
@@ -58,8 +59,8 @@ Lab.register("curso3/c3m4-reparametrizacion", function (root, api) {
     D.line(ctx, gx(g, S.mu), g.botY - g.hh - 2, gx(g, S.mu), g.botY + 2, C.terracotaInk, 1.2, [4, 3]);
     // etiqueta del punto marcado
     var ep = S.eps[S.pick], zp = S.mu + S.sg * ep;
-    D.text(ctx, "ε = " + ep.toFixed(2).replace("-", "−"), gx(g, ep), g.topY + 28, { size: 11, mono: true, weight: 700, align: "center", color: C.ink });
-    D.text(ctx, "z = " + zp.toFixed(2).replace("-", "−"), gx(g, zp), g.botY + 28, { size: 11, mono: true, weight: 700, align: "center", color: C.ink });
+    D.text(ctx, "ε = " + ep.toFixed(2).replace(".", ",").replace("-", "−"), gx(g, ep), g.topY + 28, { size: 11, mono: true, weight: 700, align: "center", color: C.ink });
+    D.text(ctx, "z = " + zp.toFixed(2).replace(".", ",").replace("-", "−"), gx(g, zp), g.botY + 28, { size: 11, mono: true, weight: 700, align: "center", color: C.ink });
   }
   function xToEps(px) { var g = geom(view.w, view.h); return M.clamp(XR[0] + (px - g.l) / g.w * (XR[1] - XR[0]), -3.5, 3.5); }
   function onPtr(px, py) {
@@ -67,13 +68,13 @@ Lab.register("curso3/c3m4-reparametrizacion", function (root, api) {
     if (py < (g.topY + g.botY - g.hh) / 2 + 20) { S.eps[S.pick] = xToEps(px); update(); }
   }
   view.pointer({ down: onPtr, drag: onPtr });
-  function f(v, k) { return v.toFixed(k === undefined ? 2 : k).replace("-", "−"); }
+  function f(v, k) { return v.toFixed(k === undefined ? 2 : k).replace(".", ",").replace("-", "−"); }
   function update() {
     var ep = S.eps[S.pick], zp = S.mu + S.sg * ep;
     var zs = S.eps.map(function (e) { return S.mu + S.sg * e; });
-    out.set("<b>Punto marcado:</b> z = μ + σ·ε = " + f(S.mu, 2) + " + " + f(S.sg, 2) + " · " + f(ep) + " = <b>" + f(zp) + "</b><br>" +
-      "<b>Derivadas</b> (lo que necesita el backpropagation): ∂z/∂μ = <b>1</b> · ∂z/∂σ = ε = <b>" + f(ep) + "</b>. Son números normales: el gradiente puede pasar.<br>" +
-      "<b>Las " + N + " muestras:</b> media de z = " + f(M.mean(zs)) + " (μ = " + f(S.mu, 1) + ") · desviación de z = " + f(M.std(zs)) + " (σ = " + f(S.sg) + ")");
+    out.set("El punto grande: ε = <b>" + f(ep) + "</b> (sorteado arriba) → z = μ + σ·ε = " + f(S.mu, 1) + " + " + f(S.sg) + " · " + f(ep) + " = <b>" + f(zp) + "</b>.<br>" +
+      "Si la red mueve μ un poco, z se mueve lo mismo (∂z/∂μ = <b>1</b>); si mueve σ, z se mueve ε veces eso (∂z/∂σ = ε = <b>" + f(ep) + "</b>). <span class='good'>✓ Son números normales: el gradiente puede llegar hasta μ y σ.</span><br>" +
+      "Las " + N + " muestras de z tienen media <b>" + f(M.mean(zs)) + "</b> (≈ μ = " + f(S.mu, 1) + ") y desviación <b>" + f(M.std(zs)) + "</b> (≈ σ = " + f(S.sg) + ").");
     view.redraw();
   }
   view.draw(draw); update();

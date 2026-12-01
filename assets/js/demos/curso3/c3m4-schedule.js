@@ -4,13 +4,14 @@ Lab.register("curso3/c3m4-schedule", function (root, api) {
   var D = api.d, M = api.math;
   var DIG = [0, 0, 9, 16, 13, 6, 0, 0, 0, 0, 6, 5, 16, 16, 0, 0, 0, 0, 0, 8, 15, 5, 0, 0, 0, 0, 0, 5, 14, 3, 0, 0, 0, 0, 0, 0, 9, 15, 2, 0, 0, 0, 0, 0, 0, 11, 12, 0, 0, 0, 4, 8, 11, 15, 12, 0, 0, 0, 11, 14, 12, 8, 0, 0];
   var S = { kind: "lin", T: 1000, bend: 0.02 }, r = api.rng(8), EPS = []; for (var i = 0; i < 64; i++) EPS.push(r.normal(0, 1));
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · Schedule elegido", value: "lin", options: [["lin", "Lineal"], ["cos", "Coseno"]], onChange: function (v) { S.kind = v; update(); } });
+  ui.slider({ label: "2 · Número de pasos T", min: 50, max: 1000, step: 50, value: S.T, fmt: function (v) { return v; }, onInput: function (v) { S.T = v; update(); } });
+  ui.slider({ label: "3 · β final (solo lineal)", min: 0.005, max: 0.1, step: 0.005, value: S.bend, fmt: function (v) { return v.toFixed(3).replace(".", ","); }, onInput: function (v) { S.bend = v; update(); } });
+
+  var out = api.readout(root);
   var view = api.view(root, { aspect: 1.45, minH: 250, maxH: 380, label: "Curvas de alfa barra para el schedule lineal y el coseno" });
   var strip = api.view(root, { aspect: 5.2, minH: 70, maxH: 120, label: "Un dígito con ruido en seis momentos del proceso" });
-  var ui = api.controls(root), out = api.readout(root);
-  ui.segmented({ label: "Schedule elegido", value: "lin", options: [["lin", "Lineal"], ["cos", "Coseno"]], onChange: function (v) { S.kind = v; update(); } });
-  ui.slider({ label: "Número de pasos T", min: 50, max: 1000, step: 50, value: S.T, fmt: function (v) { return v; }, onInput: function (v) { S.T = v; update(); } });
-  ui.slider({ label: "β final (solo lineal; β₁ = 0,0001)", min: 0.005, max: 0.1, step: 0.005, value: S.bend, fmt: function (v) { return v.toFixed(3).replace(".", ","); }, onInput: function (v) { S.bend = v; update(); } });
-
   function abarLin(T, bEnd) { var a = [], p = 1, b0 = 1e-4, t; for (t = 0; t < T; t++) { var b = b0 + (bEnd - b0) * (T === 1 ? 0 : t / (T - 1)); p *= 1 - b; a.push(p); } return a; }
   function abarCos(T) { var a = [], s = 0.008, f0 = Math.pow(Math.cos(s / (1 + s) * Math.PI / 2), 2), t; for (t = 1; t <= T; t++) { var ft = Math.pow(Math.cos((t / T + s) / (1 + s) * Math.PI / 2), 2); a.push(Math.max(ft / f0, 0)); } return a; }
   function curves() { return { lin: abarLin(S.T, S.bend), cos: abarCos(S.T) }; }
@@ -52,9 +53,11 @@ Lab.register("curso3/c3m4-schedule", function (root, api) {
     var cv = curves(), a = cv[S.kind], T = S.T, h = firstBelow(a, 0.5), z = firstBelow(a, 0.05);
     var cl = cv.lin, cc = cv.cos;
     var waste = z === null ? 0 : (T - z + 1) / T;
-    out.set("<b>" + (S.kind === "lin" ? "Lineal" : "Coseno") + ", T = " + T + "</b>: ᾱ_T = <b>" + f4(a[T - 1]) + "</b> (señal que queda al final) · ᾱ cruza 0,5 en t = <b>" + (h || "—") + "</b> (fracción " + (h ? (h / T).toFixed(2).replace(".", ",") : "—") + " del proceso)<br>" +
-      "Pasos con ᾱ &lt; 0,05 (casi solo ruido): <b>" + Math.round(waste * 100) + " %</b> de los T. <br>Comparación a la misma T: el lineal cruza 0,5 en " + (firstBelow(cl, 0.5) || "—") + " y el coseno en " + (firstBelow(cc, 0.5) || "—") + ". " +
-      (S.kind === "lin" && waste > 0.3 ? "<span class='bad'>El lineal destruye la imagen pronto y gasta muchos pasos final en ruido casi puro.</span>" : "<span class='good'>La señal se pierde de forma más gradual.</span>"));
+    var nom = S.kind === "lin" ? "Lineal" : "Coseno";
+    out.set("<b>" + nom + "</b> con T = " + T + ": la mitad de la señal se ha perdido en el paso <b>" + (h || "—") + "</b> (" + (h ? Math.round(h / T * 100) : "—") + " % del proceso), y al final queda ᾱ = " + f4(a[T - 1]) + ".<br>" +
+      "<b>" + Math.round(waste * 100) + " %</b> de los pasos trabajan con casi solo ruido (ᾱ &lt; 0,05). " +
+      (S.kind === "lin" && waste > 0.3 ? "<span class='bad'>⚠ Son pasos casi desperdiciados: la imagen ya no existe.</span>" : "<span class='good'>✓ La señal se pierde de forma gradual.</span>") + "<br>" +
+      "A la misma T, el lineal pierde la mitad en el paso " + (firstBelow(cl, 0.5) || "—") + " y el coseno en el " + (firstBelow(cc, 0.5) || "—") + ".");
     view.redraw(); strip.redraw();
   }
   view.draw(draw); strip.draw(drawStrip); update();

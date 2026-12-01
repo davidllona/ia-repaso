@@ -19,11 +19,11 @@ Lab.register("curso3/c3m3-layernorm-ejes", function (root, api) {
     return { v: v, m: m, va: va, sd: Math.sqrt(va) };
   }
   var narrow = (root.clientWidth || window.innerWidth) < 560;
-  var view = api.view(root, { aspect: narrow ? 2.6 : 2.1, minH: narrow ? 120 : 200, maxH: 300, drag: false, label: "Tensor de 3 usuarios, 4 títulos vistos por cada uno y 5 números por título; las casillas resaltadas son las que entran en la media y la desviación" });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.segmented({ label: "Normalización", value: "ln", options: [["ln", "LayerNorm (por token)"], ["bn", "BatchNorm (por rasgo)"]], onChange: function (v) { S.mode = v; update(); } });
-  function geom(w, h) { var gap = 12, cell = Math.max(14, Math.min(40, Math.floor((w - 2 * gap - 8) / (B * F)), Math.floor((h - 38) / T))); var gw = cell * F; var x0 = (w - (gw * B + gap * (B - 1))) / 2; return { cell: cell, gap: gap, gw: gw, x0: x0, y0: 30 }; }
+  var ui = api.controls(root);
+  ui.segmented({ label: "1 · ¿Qué normalización?", value: "ln", options: [["ln", "LayerNorm: por título"], ["bn", "BatchNorm: por rasgo"]], onChange: function (v) { S.mode = v; update(); } });
+  var view = api.view(root, { aspect: narrow ? 2.3 : 2.1, minH: narrow ? 145 : 200, maxH: 300, drag: false, label: "Tensor de 3 usuarios, 4 títulos vistos por cada uno y 5 números por título; las casillas resaltadas son las que entran en la media y la desviación" });
+  var out = api.readout(root);
+  function geom(w, h) { var gap = 12, cell = Math.max(14, Math.min(40, Math.floor((w - 2 * gap - 8) / (B * F)), Math.floor((h - 56) / T))); var gw = cell * F; var x0 = (w - (gw * B + gap * (B - 1))) / 2; return { cell: cell, gap: gap, gw: gw, x0: x0, y0: 30 }; }
   view.draw(function (ctx, w, h, C) {
     var g = geom(w, h), cells = set(), key = {}; cells.forEach(function (q) { key[q.join(",")] = 1; });
     for (b = 0; b < B; b++) {
@@ -37,6 +37,7 @@ Lab.register("curso3/c3m3-layernorm-ejes", function (root, api) {
       }
       D.rect(ctx, gx, g.y0, g.gw, g.cell * T, null, C.ink, 1.2);
     }
+    D.text(ctx, w < 420 ? "fila = un título (5 números) · columna = un rasgo" : "cada fila = un título visto (sus 5 números) · cada columna = un rasgo", w / 2, h - 7, { size: 11, align: "center", color: C.muted });
   });
   view.pointer({ down: function (px, py) {
     var g = geom(view.w, view.h), bb = Math.floor((px - g.x0) / (g.gw + g.gap)), gx = g.x0 + bb * (g.gw + g.gap), ff = Math.floor((px - gx) / g.cell), tt = Math.floor((py - g.y0) / g.cell);
@@ -45,10 +46,13 @@ Lab.register("curso3/c3m3-layernorm-ejes", function (root, api) {
   function update() {
     view.redraw();
     var s = stats(), x = X[S.b][S.t][S.f], z = (x - s.m) / Math.sqrt(s.va + EPS);
-    out.set((S.mode === "ln" ? "<b>LayerNorm</b>: el título " + (S.t + 1) + " del usuario " + (S.b + 1) + " usa sus <b>" + F + "</b> números " : "<b>BatchNorm</b>: el rasgo " + (S.f + 1) + " usa sus <b>" + (B * T) + "</b> valores (" + B + " usuarios × " + T + " títulos) ") + "[" + s.v.join(", ") + "]<br>" +
-      "media μ = <b>" + n(s.m, 2) + "</b>, varianza = <b>" + n(s.va, 2) + "</b>, σ = <b>" + n(s.sd, 2) + "</b><br>" +
-      "casilla marcada x = " + x + " → z = (x − μ)/√(σ² + ε) = (" + x + " − " + n(s.m, 2) + ")/√(" + n(s.va, 2) + " + 0,001) = <b>" + n(z, 3) + "</b><br>" +
-      (S.mode === "ln" ? "Cada token se normaliza <b>solo con sus propios números</b>: no depende de los demás títulos ni del tamaño del lote." : "BatchNorm mezcla títulos y usuarios del lote: con lotes pequeños o secuencias de longitud variable sus estadísticas son inestables. Por eso los Transformers usan LayerNorm."));
+    var z2 = n(z, 2);
+    out.set((S.mode === "ln"
+      ? "<b>LayerNorm</b> toma la fila del título " + (S.t + 1) + " del usuario " + (S.b + 1) + ": sus <b>" + F + "</b> números [" + s.v.join(", ") + "]."
+      : "<b>BatchNorm</b> toma el rasgo " + (S.f + 1) + " (la columna " + (S.f + 1) + ") de <b>todos</b> los títulos de todos los usuarios: <b>" + (B * T) + "</b> números [" + s.v.join(", ") + "].") +
+      "<br>Su media es <b>" + n(s.m, 2) + "</b> y su desviación <b>" + n(s.sd, 2) + "</b>. La casilla con borde, " + x + ", queda en (" + x + " − " + n(s.m, 2) + ") / " + n(s.sd, 2) + " ≈ <b>" + z2 + "</b>.<br>" +
+      (S.mode === "ln" ? "<span class='good'>✓ Cada título se normaliza solo con sus propios números: no depende de los demás títulos ni de cuántos usuarios haya en el lote.</span>"
+                       : "<span class='bad'>⚠ Mezcla usuarios y títulos distintos: con lotes pequeños o frases de distinta longitud estas cifras bailan. Por eso los Transformers usan LayerNorm.</span>"));
   }
   update();
 });

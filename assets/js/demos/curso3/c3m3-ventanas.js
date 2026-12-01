@@ -16,12 +16,11 @@ Lab.register("curso3/c3m3-ventanas", function (root, api) {
   function segOf(i) { return i < cuts[0] ? 0 : (i < cuts[1] ? 1 : 2); }
 
   var view = api.view(root, { aspect: 2.1, minH: 230, maxH: 330, label: "Audiencia inventada de una plataforma a lo largo del tiempo, con una ventana de entrada marcada en azul y su valor objetivo marcado en naranja" });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  var sw = ui.slider({ label: "Tamaño de la ventana (sequence_length)", min: 4, max: 40, step: 1, value: S.w, onInput: function (v) { S.w = v; fix(); } });
-  var sh = ui.slider({ label: "Horizonte (cuántos pasos adelante)", min: 1, max: 20, step: 1, value: S.h, onInput: function (v) { S.h = v; fix(); } });
-  var ss = ui.slider({ label: "Paso entre ventanas (sequence_stride)", min: 1, max: 10, step: 1, value: S.s, onInput: function (v) { S.s = v; fix(); } });
-  var sk = ui.slider({ label: "Ventana nº", min: 0, max: 100, step: 1, value: S.k, onInput: function (v) { S.k = v; update(); } });
+  var out = api.readout(root), ui = api.controls(root);
+  var sk = ui.slider({ label: "1 · Ventana nº", min: 0, max: 100, step: 1, value: S.k, onInput: function (v) { S.k = v; update(); } });
+  var sh = ui.slider({ label: "2 · Horizonte (pasos hasta la respuesta)", min: 1, max: 20, step: 1, value: S.h, onInput: function (v) { S.h = v; fix(); } });
+  var sw = ui.slider({ label: "3 · Tamaño de la ventana (puntos que ve)", min: 4, max: 40, step: 1, value: S.w, onInput: function (v) { S.w = v; fix(); } });
+  var ss = ui.slider({ label: "4 · Paso entre ventanas", min: 1, max: 10, step: 1, value: S.s, onInput: function (v) { S.s = v; fix(); } });
   var plot = api.plot(view, { xr: [0, N], yr: [-2, 3.2], xticks: 8, yticks: 4, xlabel: "instante t", pad: { l: 34, r: 16, t: 24, b: 36 }, xfmt: function (v) { return Math.round(v); } });
 
   function totalStarts() { var a = 0; return Math.floor((N - S.w - S.h) / S.s) + 1; }
@@ -56,10 +55,13 @@ Lab.register("curso3/c3m3-ventanas", function (root, api) {
     var st = S.k * S.s, ty = st + S.w + S.h - 1, e = st + S.w - 1, sa = segOf(st), sb = segOf(Math.min(ty, N - 1));
     var cnt = segs.map(function (sg) { return nwin(sg[1] - sg[0]); }), all = Math.floor((N - S.w - S.h) / S.s) + 1;
     var cruza = sa !== sb;
-    out.set("Ventana <b>X = serie[" + st + " : " + (e + 1) + "]</b> (" + S.w + " valores, forma <b>(" + S.w + ", 1)</b>) → objetivo <b>y = serie[" + ty + "]</b> = <b>" + n(serie[ty]) + "</b> (" + S.h + " paso(s) después del último valor de X)<br>" +
-      "Ejemplos si hicieras ventanas con toda la serie: <b>" + all + "</b> = ⌊(" + N + " − " + S.w + " − " + S.h + ") / " + S.s + "⌋ + 1<br>" +
-      "Cortando primero en train/val/test: <b>" + cnt[0] + " + " + cnt[1] + " + " + cnt[2] + " = " + (cnt[0] + cnt[1] + cnt[2]) + "</b> (se pierden " + (all - cnt[0] - cnt[1] - cnt[2]) + ")<br>" +
-      (cruza ? "<span class='bad'>Esta ventana cruza la frontera " + segs[sa][2] + "/" + segs[sb][2] + ": con el corte previo NO existe (su objetivo pertenece a otro conjunto).</span>" : "<span class='good'>Esta ventana vive entera en <b>" + segs[sa][2] + "</b>.</span>"));
+    var nombre = ["train (entrenar)", "val (validar)", "test (examen)"];
+    out.set("La ventana nº " + S.k + " toma los instantes <b>" + st + " a " + e + "</b> (" + S.w + " puntos azules): es lo que el modelo <b>ve</b>. " +
+      "Tiene que adivinar el instante <b>" + ty + "</b> (punto naranja), " + S.h + " paso" + (S.h === 1 ? "" : "s") + " después del último: vale <b>" + n(serie[ty]) + "</b>.<br>" +
+      "Con estos ajustes, la serie de " + N + " instantes da <b>" + all + " ejemplos</b> (⌊(" + N + " − " + S.w + " − " + S.h + ") / " + S.s + "⌋ + 1).<br>" +
+      "Si cortas primero en train / val / test (lo correcto) quedan <b>" + cnt[0] + " + " + cnt[1] + " + " + cnt[2] + " = " + (cnt[0] + cnt[1] + cnt[2]) + "</b>: se pierden <b>" + (all - cnt[0] - cnt[1] - cnt[2]) + "</b>, las que cruzarían una frontera.<br>" +
+      (cruza ? "<span class='bad'>⚠ Esta ventana empieza en <b>" + nombre[sa] + "</b> pero su respuesta cae en <b>" + nombre[sb] + "</b>. Si cortas primero, <b>no existe</b>: si existiera, el entrenamiento vería datos del examen.</span>"
+             : "<span class='good'>✓ Esta ventana está entera dentro de <b>" + nombre[sa] + "</b>: también existe si cortas primero.</span>"));
   }
   view.draw(draw); fix();
 });

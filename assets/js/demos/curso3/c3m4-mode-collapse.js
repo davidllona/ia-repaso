@@ -17,16 +17,17 @@ Lab.register("curso3/c3m4-mode-collapse", function (root, api) {
     var NN = window.C3M4_NN, S = { lrD: 0.002, lrG: 0.002, loss: "ns", step: 0, hist: [], G: null, D: null, r: null, running: false, out: null, seed: 3 };
     var cen = [], i; for (i = 0; i < K; i++) cen.push([2 * Math.cos(2 * Math.PI * i / K), 2 * Math.sin(2 * Math.PI * i / K)]);
     var rr = api.rng(99), REAL = []; for (i = 0; i < 400; i++) { var c = cen[rr.int(0, K - 1)]; REAL.push([c[0] + 0.05 * rr.normal(0, 1), c[1] + 0.05 * rr.normal(0, 1)]); }
-    var view = api.view(root, { aspect: 1.2, minH: 270, maxH: 440, label: "Puntos generados frente a ocho gaussianas en círculo" });
-    var view2 = api.view(root, { aspect: 5.2, minH: 90, maxH: 130, label: "Modas cubiertas a lo largo del entrenamiento" });
-    var ui = api.controls(root), out = api.readout(root);
+    var ui = api.controls(root);
+    ui.button("Preset: equilibrado", function () { S.lrD = 0.002; S.lrG = 0.002; sD.set(0.002, true); sG.set(0.002, true); fresh(); });
+    ui.button("Preset: D mucho más rápido", function () { S.lrD = 0.005; S.lrG = 0.0003; sD.set(0.005, true); sG.set(0.0003, true); fresh(); }, "warm");
+    ui.button("▶ Entrenar / pausa", function () { toggle(); }, "primary");
+    ui.button("+100 pasos", function () { burst(100); });
     var sD = ui.slider({ label: "Learning rate del discriminador", min: 0.0005, max: 0.01, step: 0.0005, value: S.lrD, fmt: function (v) { return v.toFixed(4).replace(".", ","); }, onInput: function (v) { S.lrD = v; } });
     var sG = ui.slider({ label: "Learning rate del generador", min: 0.0001, max: 0.005, step: 0.0001, value: S.lrG, fmt: function (v) { return v.toFixed(4).replace(".", ","); }, onInput: function (v) { S.lrG = v; } });
     ui.select({ label: "Pérdida", value: "ns", options: [["ns", "Original, no saturante"], ["minimax", "Minimax (saturante)"], ["wgan", "WGAN (recorte de pesos)"]], onChange: function (v) { S.loss = v; fresh(); } });
-    ui.button("▶ Entrenar / pausa", function () { toggle(); }, "primary");
-    ui.button("+100 pasos", function () { burst(100); });
-    ui.button("Preset: equilibrado", function () { S.lrD = 0.002; S.lrG = 0.002; sD.set(0.002, true); sG.set(0.002, true); fresh(); });
-    ui.button("Preset: D mucho más rápido", function () { S.lrD = 0.005; S.lrG = 0.0003; sD.set(0.005, true); sG.set(0.0003, true); fresh(); }, "warm");
+    var out = api.readout(root);
+    var view = api.view(root, { aspect: 1.2, minH: 270, maxH: 440, label: "Puntos generados frente a ocho gaussianas en círculo" });
+    var view2 = api.view(root, { aspect: 5.2, minH: 90, maxH: 130, label: "Modas cubiertas a lo largo del entrenamiento" });
     function fresh() {
       if (handle.loop) handle.loop.stop(); S.running = false;
       var r = api.rng(S.seed); S.r = r; S.rm = api.rng(S.seed + 1000);
@@ -81,13 +82,14 @@ Lab.register("curso3/c3m4-mode-collapse", function (root, api) {
     function f(v, k) { return v.toFixed(k === undefined ? 2 : k).replace(".", ","); }
     function update() {
       var o = S.out;
-      out.set("<b>Paso " + S.step + " de " + MAXS + "</b>" + (o ? " · pérdida de D = " + f(o.dLoss, S.loss === "wgan" ? 3 : 2) + " · pérdida de G = " + f(o.gLoss, S.loss === "wgan" ? 3 : 2) : "") + "<br>" +
-        "<b>Modas (géneros) cubiertas: " + meas.cov + " de 8</b> (una moda cuenta si recibe ≥ 5 % de las muestras) · puntos generados dentro de alguna moda: " + Math.round(meas.inside * 100) + " % · reparto de las muestras por moda (%): " + meas.cnt.map(function (c) { return Math.round(c / 5); }).join(" · ") + "<br>" +
-        (S.step < 300 ? "Pulsa «Entrenar» y mira cómo el generador va encontrando las modas." :
-          meas.cov >= 7 && meas.inside >= 0.5 ? "<span class='good'>El generador reparte sus muestras por casi todas las modas: GAN sana.</span>" :
-            meas.cov >= 7 ? "Las ocho modas tienen alguna muestra, pero la mayoría de los puntos aún caen entre ellas (o el generador sigue oscilando): no es un colapso, es entrenamiento inestable." :
-            meas.cov <= 4 && meas.inside < 0.5 ? "Las muestras están dispersas y casi ninguna ha llegado a una moda: no es un colapso (no se concentran en pocas), es que el generador aún no ha afinado." :
-            meas.cov <= 4 ? "<span class='bad'>Mode collapse: el generador se ha quedado en pocas modas, y el discriminador, tan veloz, ya no le enseña el resto.</span>" : "Cobertura parcial: sigue entrenando."));
+      out.set("Paso <b>" + S.step + "</b> de " + MAXS + ". El generador cubre <b>" + meas.cov + " de los 8 géneros</b> (un género cuenta si recibe al menos el 5 % de las pelis falsas). " +
+        "El " + Math.round(meas.inside * 100) + " % de sus pelis caen dentro de algún género; reparto por género (%): " + meas.cnt.map(function (c) { return Math.round(c / 5); }).join(" · ") + "." +
+        (o ? "<br>Pérdidas: D " + f(o.dLoss, S.loss === "wgan" ? 3 : 2) + " · G " + f(o.gLoss, S.loss === "wgan" ? 3 : 2) + "." : "") + "<br>" +
+        (S.step < 300 ? "Pulsa «▶ Entrenar / pausa» y mira cómo el generador va encontrando los géneros." :
+          meas.cov >= 7 && meas.inside >= 0.5 ? "<span class='good'>✓ El generador reparte sus pelis por casi todos los géneros: GAN sana.</span>" :
+            meas.cov >= 7 ? "Los ocho géneros tienen alguna peli, pero la mayoría aún caen entre ellos (o el generador sigue oscilando): no es un colapso, es entrenamiento inestable." :
+            meas.cov <= 4 && meas.inside < 0.5 ? "Las pelis falsas están dispersas y casi ninguna ha llegado a un género: no es un colapso (no se concentran en pocos); el generador aún no ha afinado." :
+            meas.cov <= 4 ? "<span class='bad'>⚠ <b>Mode collapse</b>: el generador se ha quedado en pocos géneros, y el discriminador, tan veloz, ya no le enseña el resto.</span>" : "Cobertura parcial: sigue entrenando."));
       view.redraw(); view2.redraw();
     }
     view.draw(draw); view2.draw(draw2); fresh();

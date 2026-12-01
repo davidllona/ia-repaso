@@ -17,19 +17,20 @@ Lab.register("curso3/c3m4-duelo-gan", function (root, api) {
     var NN = window.C3M4_NN;
     var PRE = { uno: [[2, 0.6, 1]], dos: [[-2, 0.5, 0.5], [2, 0.5, 0.5]], tres: [[-3, 0.4, 1 / 3], [0, 0.4, 1 / 3], [3, 0.4, 1 / 3]] };
     var S = { target: "uno", lrD: 0.003, lrG: 0.003, kD: 1, step: 0, hist: [], G: null, D: null, r: null, running: false, last: null, seed: 5, Z: [], REAL: [], stats: null };
-    var view = api.view(root, { aspect: 1.65, minH: 250, maxH: 400, label: "Distribución real, distribución generada y curva del discriminador" });
-    var view2 = api.view(root, { aspect: 5, minH: 90, maxH: 130, label: "Pérdidas del discriminador y del generador" });
-    var ui = api.controls(root), out = api.readout(root);
-    ui.select({ label: "Distribución real", value: "uno", options: [["uno", "Una campana (duración parecida)"], ["dos", "Dos campanas (cortos y largos)"], ["tres", "Tres campanas (cortos, normales, maratones)"]], onChange: function (v) { S.target = v; fresh(); } });
-    var sD = ui.slider({ label: "Learning rate de D", min: 0.0001, max: 0.01, step: 0.0001, value: S.lrD, fmt: function (v) { return v.toFixed(4).replace(".", ","); }, onInput: function (v) { S.lrD = v; } });
-    var sG = ui.slider({ label: "Learning rate de G", min: 0.0001, max: 0.01, step: 0.0001, value: S.lrG, fmt: function (v) { return v.toFixed(4).replace(".", ","); }, onInput: function (v) { S.lrG = v; } });
-    var sK = ui.slider({ label: "Pasos de D por cada paso de G", min: 1, max: 6, step: 1, value: S.kD, fmt: function (v) { return v; }, onInput: function (v) { S.kD = v; } });
+    var ui = api.controls(root);
+    ui.select({ label: "1 · Distribución real", value: "uno", options: [["uno", "Una campana (duración parecida)"], ["dos", "Dos campanas (cortos y largos)"], ["tres", "Tres campanas (cortos, normales, maratones)"]], onChange: function (v) { S.target = v; fresh(); } });
     ui.button("▶ Entrenar / pausa", function () { toggle(); }, "primary");
     ui.button("+100 pasos", function () { burst(100); });
     function preset(a, b, k) { S.lrD = a; S.lrG = b; S.kD = k; sD.set(a, true); sG.set(b, true); sK.set(k, true); fresh(); }
     ui.button("Equilibrado", function () { preset(0.003, 0.003, 1); });
     ui.button("D abruma a G", function () { preset(0.01, 0.0002, 5); }, "warm");
     ui.button("G demasiado rápido", function () { preset(0.0003, 0.01, 1); }, "warm");
+    var sD = ui.slider({ label: "Learning rate de D (cuánto aprende el crítico)", min: 0.0001, max: 0.01, step: 0.0001, value: S.lrD, fmt: function (v) { return v.toFixed(4).replace(".", ","); }, onInput: function (v) { S.lrD = v; } });
+    var sG = ui.slider({ label: "Learning rate de G (cuánto aprende el falsificador)", min: 0.0001, max: 0.01, step: 0.0001, value: S.lrG, fmt: function (v) { return v.toFixed(4).replace(".", ","); }, onInput: function (v) { S.lrG = v; } });
+    var sK = ui.slider({ label: "Pasos de D por cada paso de G", min: 1, max: 6, step: 1, value: S.kD, fmt: function (v) { return v; }, onInput: function (v) { S.kD = v; } });
+    var out = api.readout(root);
+    var view = api.view(root, { aspect: 1.65, minH: 250, maxH: 400, label: "Distribución real, distribución generada y curva del discriminador" });
+    var view2 = api.view(root, { aspect: 5, minH: 90, maxH: 130, label: "Pérdidas del discriminador y del generador" });
 
     function comps() { return PRE[S.target]; }
     function sampleReal(n) {
@@ -104,14 +105,14 @@ Lab.register("curso3/c3m4-duelo-gan", function (root, api) {
       var st = S.stats, l = S.last, tgt = comps(), tm = 0, tv = 0;
       tgt.forEach(function (c) { tm += c[2] * c[0]; }); tgt.forEach(function (c) { tv += c[2] * (c[1] * c[1] + c[0] * c[0]); }); tv = Math.sqrt(tv - tm * tm);
       var msg;
-      if (S.step < 200) msg = "Pulsa «Entrenar» (o un preset) y observa cómo D separa y G persigue.";
-      else if (st.sd < 0.12 * tv) msg = "<span class='bad'>El generador ha colapsado: casi todas sus muestras caen en el mismo punto (σ = " + f(st.sd) + " frente a " + f(tv) + " de la distribución real).</span>";
-      else if (l && l.gLoss > 1.1) msg = "<span class='bad'>D gana con claridad (pérdida de G alta): G recibe gradientes pero va muy por detrás.</span>";
-      else if (st.w1 < 0.3) msg = "<span class='good'>Las dos curvas se parecen y D(x) ronda 0,5: casi un empate.</span>";
+      if (S.step < 200) msg = "Pulsa «▶ Entrenar / pausa» y mira cómo D separa y G persigue.";
+      else if (st.sd < 0.12 * tv) msg = "<span class='bad'>⚠ El generador ha <b>colapsado</b>: casi todas sus duraciones caen en el mismo punto (dispersión " + f(st.sd) + " frente a " + f(tv) + " de las reales).</span>";
+      else if (l && l.gLoss > 1.1) msg = "<span class='bad'>⚠ D gana con claridad (pérdida de G alta): G aprende, pero va muy por detrás.</span>";
+      else if (st.w1 < 0.3) msg = "<span class='good'>✓ Las dos curvas se parecen y D ronda 0,5: casi un empate. G ya imita bien a las reales.</span>";
       else msg = "Todavía lejos: sigue entrenando.";
-      out.set("<b>Paso " + S.step + "</b>" + (l ? " · pérdida D = " + f(l.dLoss) + " · pérdida G = " + f(l.gLoss) : "") + "<br>" +
-        "D(real) medio = <b>" + f(st.pr) + "</b> · D(falso) medio = <b>" + f(st.pf) + "</b> (en equilibrio ambos 0,50) · distancia W1 real↔generado = <b>" + f(st.w1) + "</b><br>" +
-        "Media generada " + f(st.mean) + " (real " + f(tm) + ") · desviación generada " + f(st.sd) + " (real " + f(tv) + ")<br>" + msg);
+      out.set("Paso <b>" + S.step + "</b>. El crítico D da de media un <b>" + f(st.pr) + "</b> de «real» a las pelis reales y un <b>" + f(st.pf) + "</b> a las falsas (en el empate, los dos 0,50).<br>" +
+        "Las falsas duran de media <b>" + f(st.mean) + "</b> (las reales, " + f(tm) + "), con una dispersión de <b>" + f(st.sd) + "</b> (las reales, " + f(tv) + "). Distancia entre las dos distribuciones: <b>" + f(st.w1) + "</b> (0 = idénticas)." +
+        (l ? "<br>Pérdidas: D " + f(l.dLoss) + " · G " + f(l.gLoss) + " (en el empate, 1,39 y 0,69)." : "") + "<br>" + msg);
       view.redraw(); view2.redraw();
     }
     view.draw(draw); view2.draw(draw2); fresh();

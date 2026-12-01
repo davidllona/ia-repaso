@@ -14,23 +14,23 @@ Lab.register("curso3/c3m3-mascara-causal", function (root, api) {
     }
     return { A: A, O: O };
   }
-  var view = api.view(root, { aspect: 1.55, minH: 270, maxH: 380, drag: false, label: "Mapa de atención de las 6 palabras de un subtítulo y cambio de cada salida al modificar el valor del token elegido" });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  ui.toggle({ label: "Máscara causal (-∞ sobre la diagonal)", value: true, onChange: function (v) { S.mask = v; update(); } });
-  ui.slider({ label: "Cuánto sumas al valor del token tocado", min: 0, max: 5, step: 0.5, value: 0, fmt: function (v) { return "+" + n(v, 1); }, onInput: function (v) { S.bump = v; update(); } });
-  ui.select({ label: "Token que se toca", value: S.t, options: TOK.map(function (t, k) { return [k, (k + 1) + " · " + t]; }), onChange: function (v) { S.t = parseInt(v, 10); update(); } });
+  var ui = api.controls(root);
+  var selT = ui.select({ label: "1 · Palabra que tocas", value: S.t, options: TOK.map(function (t, k) { return [k, (k + 1) + " · «" + t + "»"]; }), onChange: function (v) { S.t = parseInt(v, 10); update(); } });
+  ui.slider({ label: "2 · Cuánto le sumas a su valor (V)", min: 0, max: 5, step: 0.5, value: 0, fmt: function (v) { return "+" + n(v, 1); }, onInput: function (v) { S.bump = v; update(); } });
+  ui.toggle({ label: "Máscara causal: tapar las palabras futuras", value: true, onChange: function (v) { S.mask = v; update(); } });
+  var out = api.readout(root);
+  var view = api.view(root, { aspect: 1.55, minH: 270, maxH: 380, drag: false, label: "Mapa de atención de las 6 palabras de un subtítulo y cambio de cada salida al modificar el valor de la palabra elegida" });
   function geom(w, h) { var L = 52, T = 38, side = Math.min((w * (w < 500 ? 0.72 : 0.58) - L) / N, (h - T - 10) / N, 52); return { L: L, T: T, c: side }; }
   var R0 = att(V), R1 = R0;
   view.draw(function (ctx, w, h, C) {
     var g = geom(w, h), a, b, bx = g.L + g.c * N + 18, bw = Math.max(40, w - bx - 10), mx = 0.0001;
     for (a = 0; a < N; a++) mx = Math.max(mx, Math.abs(R1.O[a] - R0.O[a]));
-    if (g.c >= 44) D.text(ctx, "claves →", g.L, 11, { size: 11, color: C.muted });
+    D.text(ctx, "mira a →", 4, 11, { size: 11, color: C.muted });
     for (b = 0; b < N; b++) {
       if (g.c >= 44) D.text(ctx, TOK[b], g.L + g.c * (b + 0.5), g.T - 8, { size: 11, align: "center", weight: b === S.t ? 700 : 500, color: b === S.t ? C.terracotaInk : C.ink });
       else { ctx.save(); ctx.translate(g.L + g.c * (b + 0.5), g.T - 5); ctx.rotate(-Math.PI / 4); D.text(ctx, TOK[b], 0, 0, { size: 11, align: "left", weight: b === S.t ? 700 : 500, color: b === S.t ? C.terracotaInk : C.ink }); ctx.restore(); }
     }
-    D.text(ctx, w < 500 ? "cambio" : "cambio de la salida", bx, 11, { size: 11, color: C.muted });
+    D.text(ctx, w < 500 ? "cambio" : "cuánto cambia su salida", bx, 11, { size: 11, color: C.muted });
     for (a = 0; a < N; a++) {
       D.text(ctx, TOK[a], g.L - 6, g.T + g.c * (a + 0.5) + 4, { size: 11, align: "right", weight: a === S.t ? 700 : 500, color: a === S.t ? C.terracotaInk : C.ink });
       for (b = 0; b < N; b++) {
@@ -48,16 +48,18 @@ Lab.register("curso3/c3m3-mascara-causal", function (root, api) {
   });
   view.pointer({ down: function (px, py) {
     var g = geom(view.w, view.h), a = Math.floor((py - g.T) / g.c);
-    if (a >= 0 && a < N && px < g.L + g.c * N + 10) { S.t = a; update(); }
+    if (a >= 0 && a < N && px < g.L + g.c * N + 10) { S.t = a; selT.set(a); update(); }
   } });
   function update() {
     var V2 = V.slice(); V2[S.t] += S.bump; R0 = att(V); R1 = att(V2);
     view.redraw();
     var ch = [], a; for (a = 0; a < N; a++) if (Math.abs(R1.O[a] - R0.O[a]) > 1e-9) ch.push(TOK[a]);
-    out.set("Tocas el valor del token <b>«" + TOK[S.t] + "»</b> (+" + n(S.bump, 1) + "). Salidas que cambian: <b>" + (ch.length ? ch.join(", ") : "ninguna (aún no has sumado nada)") + "</b>.<br>" +
-      (S.mask ? (S.bump > 0 ? "<span class='good'>Con máscara solo cambian el token tocado y los <b>posteriores</b>: el pasado no se entera del futuro. Por eso un decoder puede entrenarse con toda la frase de golpe sin hacer trampa.</span>" : "Con máscara, la parte de arriba a la derecha (el futuro) vale 0 en todas las filas.")
-             : (S.bump > 0 ? "<span class='bad'>Sin máscara cambian <b>todas</b> las salidas, también las de tokens anteriores: el modelo «leería» la respuesta del futuro.</span>" : "Sin máscara, cada fila reparte peso entre todos los tokens, incluidos los de después."))
-      + "<br>Fila de «" + TOK[S.t] + "»: " + R0.A[S.t].map(function (v) { return n(v, 2); }).join(" ; ") + " (suma " + n(R0.A[S.t].reduce(function (x, y) { return x + y; }, 0), 2) + ")");
+    var fila = R0.A[S.t].map(function (v) { return n(v, 2); }).join(" · ");
+    out.set((S.bump > 0 ? "Sumas <b>+" + n(S.bump, 1) + "</b> al valor de <b>«" + TOK[S.t] + "»</b>. Cambia la salida de: <b>" + ch.map(function (t) { return "«" + t + "»"; }).join(", ") + "</b> (" + ch.length + " de " + N + ").<br>"
+                       : "Has elegido <b>«" + TOK[S.t] + "»</b>, pero aún no le sumas nada: ninguna salida cambia. Mueve el control 2.<br>") +
+      (S.mask ? (S.bump > 0 ? "<span class='good'>✓ Con máscara solo cambian la palabra tocada y las que van <b>después</b>: el pasado no se entera del futuro.</span>" : "Con máscara, las casillas de arriba a la derecha (el futuro) están tachadas: valen 0.")
+             : (S.bump > 0 ? "<span class='bad'>⚠ Sin máscara cambian también las palabras de <b>antes</b>: el modelo podría «leer» la palabra que tiene que adivinar.</span>" : "Sin máscara, cada fila reparte su atención entre todas las palabras, también las de después."))
+      + "<br>Atención de «" + TOK[S.t] + "» (su fila): " + fila + ". Suma 1.");
   }
   update();
 });

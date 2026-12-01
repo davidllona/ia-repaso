@@ -45,12 +45,9 @@ Lab.register("curso3/c3m3-lineas-base", function (root, api) {
   }
 
   var view = api.view(root, { aspect: 2.0, minH: 240, maxH: 330, label: "Trozo de test de la serie de audiencia con una ventana marcada en azul, el valor real a predecir en naranja y las predicciones de las dos líneas base" });
-  var ui = api.controls(root), out = api.readout(root);
-  out.el.style.fontSize = "clamp(.72rem, 2.7vw, .84rem)";
-  var C0 = api.colors();
-  api.legend(root, [[C0.cobalto, "ventana (48 valores)"], [C0.terracota, "valor real"], [C0.muted, "repetir el último"], [C0.oliva, "regresión lineal"]]);
-  var sk = ui.slider({ label: "Ventana de test nº", min: 0, max: 242, step: 1, value: S.k, onInput: function (v) { S.k = v; update(); } });
-  ui.slider({ label: "Horizonte (pasos por delante)", min: 1, max: 20, step: 1, value: S.h, onInput: function (v) { S.h = v; refit(); } });
+  var out = api.readout(root), ui = api.controls(root);
+  var sk = ui.slider({ label: "1 · Ventana de test nº", min: 0, max: 242, step: 1, value: S.k, onInput: function (v) { S.k = v; update(); } });
+  ui.slider({ label: "2 · Horizonte (pasos por delante)", min: 1, max: 20, step: 1, value: S.h, onInput: function (v) { S.h = v; refit(); } });
   ui.toggle({ label: "Mostrar la regresión lineal", value: true, onChange: function (v) { S.lin = v; update(); } });
   var plot = api.plot(view, { xr: [0, test.length], yr: [-2.6, 3.4], xticks: 6, yticks: 4, xlabel: "instante dentro del trozo de test", pad: { l: 34, r: 16, t: 14, b: 36 }, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return v.toFixed(1).replace(".", ","); } });
 
@@ -72,19 +69,20 @@ Lab.register("curso3/c3m3-lineas-base", function (root, api) {
     var yp = test[e];
     D.line(ctx, plot.x(e), plot.y(yp), plot.x(ty), plot.y(yp), C.muted, 1.5, [4, 3]);
     D.circle(ctx, plot.x(ty), plot.y(yp), 5, C.muted, C.ink, 1.5);
-    if (S.lin) { var yl = predLin(test, st); D.circle(ctx, plot.x(ty), plot.y(yl), 5, C.oliva, C.ink, 1.5); }
-    D.circle(ctx, plot.x(ty), plot.y(test[ty]), 6, C.terracota, C.ink, 2);
+    D.circle(ctx, plot.x(ty), plot.y(test[ty]), 9, null, C.terracota, 3);
+    if (S.lin) { var yl = predLin(test, st); D.circle(ctx, plot.x(ty), plot.y(yl), 4.5, C.oliva, C.ink, 1.2); }
     ctx.restore();
   });
   function update() {
     if (!modelo) return;
     view.redraw();
     var st = S.k, e = st + W - 1, ty = st + W + S.h - 1, y = test[ty], yp = test[e], yl = predLin(test, st), m = maes();
-    out.set("Ventana: instantes " + st + "–" + e + " del test → hay que predecir el instante <b>" + ty + "</b> (" + S.h + " pasos después).<br>" +
-      "Valor real <b>" + n(y) + "</b> · repetir el último: " + n(yp) + " (error " + n(Math.abs(yp - y)) + ")" +
-      (S.lin ? " · regresión lineal: " + n(yl) + " (error " + n(Math.abs(yl - y)) + ")" : "") + "<br>" +
-      "Error medio (MAE) en las " + m.M + " ventanas de test: repetir el último = <b>" + n(m.per, 3) + "</b>" + (S.lin ? " · regresión lineal = <b class='good'>" + n(m.lin, 3) + "</b>" : "") + "<br>" +
-      "En el laboratorio (paso 8), con el ruido de NumPy y horizonte 10: 0,928 · 0,158 · y el Transformer, 0,172.");
+    var gana = m.lin < m.per;
+    out.set("La ventana nº " + st + " ve los instantes <b>" + st + " a " + e + "</b> del test (48 valores azules) y tiene que predecir el instante <b>" + ty + "</b>, " + S.h + (S.h === 1 ? " paso" : " pasos") + " después.<br>" +
+      "Valor real: <b>" + n(y) + "</b>. Repetir el último dice " + n(yp) + " (se equivoca en <b>" + n(Math.abs(yp - y)) + "</b>)" +
+      (S.lin ? "; la regresión lineal dice " + n(yl) + " (se equivoca en <b>" + n(Math.abs(yl - y)) + "</b>)." : ".") + "<br>" +
+      "Error medio (MAE) en las " + m.M + " ventanas de test: repetir el último <b>" + n(m.per, 3) + "</b>" + (S.lin ? "; regresión lineal <b>" + n(m.lin, 3) + "</b>." : ".") +
+      (S.h === 10 ? "<br>En el laboratorio (paso 8), con horizonte 10: 0,928 y 0,158, y el Transformer 0,172. <span class='bad'>⚠ La regresión lineal le gana al Transformer.</span>" : ""));
   }
   refit();
 });

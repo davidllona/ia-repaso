@@ -22,14 +22,9 @@ Lab.register("curso3/c3m4-difusion-adelante", function (root, api) {
   var PTR = []; (function () { var cur = DIG.map(function (v) { return 2 * v / 16 - 1; }), tr = [cur.slice()]; for (var s = 0; s < T; s++) { cur = cur.map(function (v, j) { return Math.sqrt(alphas[s]) * v + Math.sqrt(betas[s]) * PES[j][s]; }); tr.push(cur); } PTR = tr; })();
 
   var S = { t: 0, mode: "salto" };
-  var wrap = api.el("div", { style: { display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "flex-start" } });
-  var left = api.el("div", { style: { flex: "1 1 300px", minWidth: "0" } }), right = api.el("div", { style: { flex: "0 1 170px", minWidth: "140px" } });
-  wrap.appendChild(left); wrap.appendChild(right); root.appendChild(wrap);
-  var view = api.view(left, { aspect: 1.15, minH: 260, maxH: 400, label: "Dos lunas convirtiéndose en ruido gaussiano" });
-  var viewImg = api.view(right, { aspect: 1, minH: 140, maxH: 170, label: "Un dígito 8 por 8 con ruido" });
-  var ui = api.controls(root), out = api.readout(root);
-  var sl = ui.slider({ label: "Paso t del proceso", min: 0, max: T, step: 1, value: 0, fmt: function (v) { return v + " / " + T; }, onInput: function (v) { S.t = v; update(); } });
-  ui.segmented({ label: "Cómo se llega a x_t", value: "salto", options: [["salto", "Fórmula cerrada (un salto)"], ["pasos", "Paso a paso (t pasos)"]], onChange: function (v) { S.mode = v; update(); } });
+  var ui = api.controls(root);
+  var sl = ui.slider({ label: "1 · Paso t del proceso", min: 0, max: T, step: 1, value: 0, fmt: function (v) { return v + " / " + T; }, onInput: function (v) { S.t = v; update(); } });
+  ui.segmented({ label: "2 · Cómo se llega al paso t", value: "salto", options: [["salto", "De un salto (fórmula cerrada)"], ["pasos", "Paso a paso"]], onChange: function (v) { S.mode = v; update(); } });
   var loop = null, acc = 0;
   ui.button("▶ Animar", function () {
     if (api.reduceMotion) { S.t = T; sl.set(T, true); update(); return; }
@@ -38,6 +33,12 @@ Lab.register("curso3/c3m4-difusion-adelante", function (root, api) {
     acc = 0; loop.start();
   }, "primary");
   ui.button("Ir a ruido puro (t = 40)", function () { S.t = T; sl.set(T, true); update(); });
+  var out = api.readout(root);
+  var wrap = api.el("div", { style: { display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "flex-start" } });
+  var left = api.el("div", { style: { flex: "1 1 300px", minWidth: "0" } }), right = api.el("div", { style: { flex: "0 1 170px", minWidth: "140px" } });
+  wrap.appendChild(left); wrap.appendChild(right); root.appendChild(wrap);
+  var view = api.view(left, { aspect: 1.15, minH: 260, maxH: 400, label: "Dos lunas convirtiéndose en ruido gaussiano" });
+  var viewImg = api.view(right, { aspect: 1, minH: 140, maxH: 170, label: "Un dígito 8 por 8 con ruido" });
 
   var pl = api.plot(view, { xr: [-3.4, 3.4], yr: [-3.4, 3.4], pad: { l: 30, r: 8, t: 8, b: 24 }, xticks: 4, yticks: 4, grid: true, xfmt: function (v) { return Math.round(v); }, yfmt: function (v) { return Math.round(v); } });
   function pos(n, t) {
@@ -73,17 +74,19 @@ Lab.register("curso3/c3m4-difusion-adelante", function (root, api) {
     D.rect(ctx, 4, 4, size, size, C.surface, C.ink, 1.5);
     for (j = 0; j < 64; j++) { ctx.save(); ctx.globalAlpha = M.clamp((im[j] + 1) / 2, 0, 1); ctx.fillStyle = C.ink; ctx.fillRect(4 + (j % 8) * c, 4 + Math.floor(j / 8) * c, c + 0.4, c + 0.4); ctx.restore(); }
   }
-  function f(v, kk) { return v.toFixed(kk === undefined ? 2 : kk).replace("-", "−"); }
+  function f(v, kk) { return v.toFixed(kk === undefined ? 2 : kk).replace(".", ",").replace("-", "−"); }
   function update() {
     var tt = S.t, a = tt === 0 ? 1 : abar[tt - 1], xs = [], ys = [], dots = 0, n, q, x0s = [];
     for (n = 0; n < N; n++) { q = pos(n, tt); xs.push(q[0]); ys.push(q[1]); x0s.push(X0[n][0]); }
     var mxv = M.mean(xs), cxy = 0, sxv = M.std(xs), s0 = M.std(x0s);
     for (n = 0; n < N; n++) cxy += (xs[n] - mxv) * (x0s[n] - M.mean(x0s)) / N;
     var corr = cxy / (sxv * s0), q0 = pos(0, tt), x0p = X0[0], e = E1[0];
-    var line1 = "<b>t = " + tt + "</b> · β_t = " + (tt === 0 ? "—" : f(betas[tt - 1], 3)) + " · ᾱ_t = <b>" + f(a, 3) + "</b> · √ᾱ_t = " + f(Math.sqrt(a), 3) + " · √(1 − ᾱ_t) = " + f(Math.sqrt(1 - a), 3) + "<br>";
-    var line2 = S.mode === "salto" && tt > 0 ? "<b>Punto marcado, componente x:</b> x_t = √ᾱ·x₀ + √(1−ᾱ)·ε = " + f(Math.sqrt(a), 3) + "·(" + f(x0p[0]) + ") + " + f(Math.sqrt(1 - a), 3) + "·(" + f(e[0]) + ") = <b>" + f(q0[0]) + "</b><br>" :
-      (tt > 0 ? "<b>Punto marcado:</b> ha dado " + tt + " pasos pequeños y está en (" + f(q0[0]) + ", " + f(q0[1]) + ").<br>" : "<b>Punto marcado:</b> aún en su sitio original (" + f(x0p[0]) + ", " + f(x0p[1]) + ").<br>");
-    out.set(line1 + line2 + "<b>Nube de " + N + " puntos:</b> desviación de x = " + f(sxv) + " (la teoría dice √(ᾱ·1 + (1 − ᾱ)) = 1: el proceso conserva la varianza) · correlación con la posición inicial = <b>" + f(corr) + "</b> (≈ √ᾱ = " + f(Math.sqrt(a)) + ")");
+    var sa = Math.sqrt(a), sb = Math.sqrt(1 - a);
+    var line1 = "Paso <b>t = " + tt + "</b> de " + T + ": cada punto es <b>" + f(sa) + " × su sitio original + " + f(sb) + " × ruido</b> (√ᾱ y √(1 − ᾱ), con ᾱ = " + f(a, 3) + ").<br>";
+    var line2 = tt === 0 ? "El punto marcado aún está en su sitio: (" + f(x0p[0]) + "; " + f(x0p[1]) + ").<br>" :
+      (S.mode === "salto" ? "<b>De un salto:</b> el punto marcado va en línea recta desde su sitio. Su coordenada horizontal: " + f(sa) + " · (" + f(x0p[0]) + ") + " + f(sb) + " · (" + f(e[0]) + ") = <b>" + f(q0[0]) + "</b>.<br>"
+                          : "<b>Paso a paso:</b> el punto marcado ha dado " + tt + " pasitos al azar (su rastro) y está en (" + f(q0[0]) + "; " + f(q0[1]) + ").<br>");
+    out.set(line1 + line2 + "Nube de " + N + " puntos: dispersión <b>" + f(sxv) + "</b> <span class='good'>✓ siempre ≈ 1: el proceso conserva la escala</span>. Parecido con la posición inicial: <b>" + f(corr) + "</b> (≈ √ᾱ = " + f(sa) + "); cuando llega a 0, del dato ya no queda nada.");
     view.redraw(); viewImg.redraw();
   }
   view.draw(draw); viewImg.draw(drawImg); update();
