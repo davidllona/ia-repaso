@@ -313,7 +313,8 @@
       clip: function (ctx) { var b = p.box; ctx.beginPath(); ctx.rect(b.x, b.y, b.w, b.h); ctx.clip(); },
       axes: function (ctx) {
         var C = colors(), b = p.box, nx = o.xticks || 5, ny = o.yticks || 5, i;
-        var fx = o.xfmt || function (t) { return +t.toFixed(2); }, fy = o.yfmt || function (t) { return +t.toFixed(2); };
+        var coma = function (t) { return String(+t.toFixed(2)).replace(".", ",").replace("-", "−"); };
+        var fx = o.xfmt || coma, fy = o.yfmt || coma;
         ctx.save();
         ctx.fillStyle = C.surface; ctx.fillRect(b.x, b.y, b.w, b.h);
         if (o.grid !== false) {
