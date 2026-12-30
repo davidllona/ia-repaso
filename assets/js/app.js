@@ -166,7 +166,7 @@
       html: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" fill="none"/></svg> Índice' });
     var themeBtn = el("button", { class: "icon-btn theme-btn", type: "button", "aria-label": "Cambiar entre tema claro y oscuro",
       html: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 2.5a5.5 5.5 0 0 0 0 11z" fill="currentColor"/></svg><span>Tema</span>' });
-    var brand = el("a", { class: "brand", href: ROOT + "index.html", html: brandMark() + "<span>" + esc(CUR.site.name) + "</span><small>IBM AI Engineering</small>" });
+    var brand = el("a", { class: "brand", href: ROOT + "index.html", "aria-label": CUR.site.name + ", inicio", html: '<span class="brand-cine">CUADERNO <b>IA</b></span><small>IBM AI Engineering</small>' });
     var accountBtn = el("button", { class: "icon-btn cuenta-btn", type: "button", id: "cuenta-btn", "aria-haspopup": "dialog",
       html: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 14c.8-2.8 3-4.2 5.5-4.2s4.7 1.4 5.5 4.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span class="cuenta-label">Entrar</span>' });
     var topbar = el("header", { class: "topbar" }, menuBtn, brand, nav, el("span", { class: "spacer" }), accountBtn, themeBtn);
@@ -271,7 +271,10 @@
     });
     if (curCourse && curModule) {
       var box = $(".hero .hero-tile");
-      if (box) box.innerHTML = tileSVG("c" + curCourse + "m" + curModule + (curLesson ? "l" + curLesson : ""), curLesson ? isLessonDone(curCourse, curModule, curLesson) : isDone(curCourse, curModule));
+      if (box) {
+        if (curLesson) box.innerHTML = tileSVG("c" + curCourse + "m" + curModule + "l" + curLesson, isLessonDone(curCourse, curModule, curLesson));
+        else { box.innerHTML = posterSVG("c" + curCourse + "m" + curModule); box.classList.add("hero-poster"); }
+      }
     }
     /* tiempo de lectura de la lección: cuenta el texto principal, no «Profundizar» ni el código */
     $$('[data-render="read-time"]').forEach(function (b) {
@@ -394,13 +397,13 @@
       CUR.courses.forEach(function (c) {
         var p = courseProgress(c);
         var card = el("a", { class: "course-card", href: href(c) },
-          el("div", { class: "cc-top", html: tileSVG("curso" + c.id, p.done === p.total) },
+          el("div", { class: "cc-top", html: posterSVG("curso" + c.id, ["recta", "red", "red", "red", "red", "red"][c.id - 1] || null) + '<span class="cc-t">T' + c.id + "</span>" },
             el("div", {}, el("div", { class: "cc-n", text: "Curso " + c.id + " · " + c.modules.length + " módulos" }), el("h3", { text: c.title }))),
           el("div", { class: "cc-body" }, el("p", { text: c.blurb }),
             el("div", { class: "progress", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": String(p.total), "aria-valuenow": String(p.done), "aria-label": "Progreso del curso " + c.id }, el("i", { style: "width:" + (100 * p.done / p.total) + "%" })),
             el("div", { class: "progress-label", text: p.done + " de " + p.total + " módulos estudiados" })));
         // el azulejo va dentro de .cc-top antes del texto
-        var top = card.querySelector(".cc-top"); var svg = top.querySelector("svg"); if (svg) top.insertBefore(svg, top.firstChild);
+
         grid.appendChild(card);
       });
       box.appendChild(grid);
@@ -451,6 +454,349 @@
     $$('[data-render="soon"]').forEach(function (box) {
       box.textContent = CUR.upcoming ? "Cursos " + CUR.upcoming.from + " a " + CUR.upcoming.to + ". " + CUR.upcoming.note : "";
     });
+  }
+
+
+  /* =====================================================================
+     ESTILO CINE · racha, objetivo del día, «Hoy», portadas y modo escenas
+     ===================================================================== */
+  var META_KEY = "cuaderno-ia:meta-diaria:v1";
+  var MODO_KEY = "cuaderno-ia:modo-leccion:v1";
+  var ESCENA_KEY = "cuaderno-ia:escena:v1";
+  function pad2(n) { return (n < 10 ? "0" : "") + n; }
+  function dayKey(ms) { var d = new Date(ms); return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function changesMap() { try { return JSON.parse(store.get(CHANGES_KEY) || "{}") || {}; } catch (e) { return {}; } }
+  /* Días en los que terminaste alguna lección (sale del registro de cambios, que también se sincroniza) */
+  function studyDays() {
+    var ch = changesMap(), days = {};
+    Object.keys(ch).forEach(function (k) {
+      var e = ch[k];
+      if (k.split(".").length === 3 && Array.isArray(e) && e[0] && e[1]) { var dk = dayKey(e[1]); days[dk] = (days[dk] || 0) + 1; }
+    });
+    return days;
+  }
+  function streak() {
+    var days = studyDays(), n = 0, d = new Date();
+    if (!days[dayKey(d.getTime())]) d.setDate(d.getDate() - 1);   // si hoy aún no has estudiado, la racha sigue viva
+    while (days[dayKey(d.getTime())]) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  function todayCount() { return studyDays()[dayKey(Date.now())] || 0; }
+  function dailyGoal() { var g = parseInt(store.get(META_KEY) || "3", 10); return g >= 1 && g <= 10 ? g : 3; }
+
+  /* Todas las lecciones en orden, con su número de episodio dentro del curso */
+  var allLessons = [];
+  CUR.courses.forEach(function (c) {
+    var ep = 0;
+    c.modules.forEach(function (m) {
+      (m.lessons || []).forEach(function (l) {
+        var lab = l.slug === "laboratorio";
+        if (!lab) ep++;
+        allLessons.push({ c: c, m: m, l: l, lab: lab, ep: lab ? 0 : ep, key: c.id + "." + m.n + "." + l.n });
+      });
+    });
+  });
+  function lessonIndex(c, m, l) { for (var i = 0; i < allLessons.length; i++) { var x = allLessons[i]; if (x.c.id === c && x.m.n === m && x.l.n === l) return i; } return -1; }
+  function epLabel(x) { return x.lab ? "T" + x.c.id + " · LABORATORIO" : "T" + x.c.id + " · E" + x.ep; }
+  function epLong(x) { return x.lab ? "Temporada " + x.c.id + " · Laboratorio del módulo " + x.m.n : "Temporada " + x.c.id + " · Episodio " + x.ep; }
+  function lessonDoneX(x) { return isLessonDone(x.c.id, x.m.n, x.l.n); }
+  /* El siguiente episodio: el primero sin terminar después del último que terminaste */
+  function nextLessonIdx() {
+    var ch = changesMap(), last = -1, ts = 0;
+    allLessons.forEach(function (x, i) { var e = ch[x.key]; if (e && e[0] && e[1] > ts) { ts = e[1]; last = i; } });
+    for (var j = last + 1; j < allLessons.length; j++) if (!lessonDoneX(allLessons[j])) return j;
+    for (j = 0; j < allLessons.length; j++) if (!lessonDoneX(allLessons[j])) return j;
+    return allLessons.length ? 0 : -1;
+  }
+  function escenas() { try { return JSON.parse(store.get(ESCENA_KEY) || "{}") || {}; } catch (e) { return {}; } }
+  function lessonPct(x) {
+    if (lessonDoneX(x)) return 100;
+    var e = escenas()[x.key]; return e && e[1] > 1 ? Math.round(100 * e[0] / (e[1] - 1)) : 0;
+  }
+
+  /* Portada dibujada para cada episodio: siempre la misma para la misma lección */
+  function posterSVG(seed, kind) {
+    var r = prng(hashStr(String(seed))), i, s = "", W = 320, H = 180;
+    var kinds = ["recta", "curva", "arbol", "red", "grupos", "barras"];
+    kind = kind || kinds[Math.floor(r() * kinds.length)];
+    var g = "";
+    for (i = 1; i < 6; i++) g += '<path d="M0 ' + (i * 30) + 'H' + W + '"/>';
+    for (i = 1; i < 10; i++) g += '<path d="M' + (i * 34) + ' 0V' + H + '"/>';
+    s += '<g class="p-grid">' + g + "</g>";
+    if (kind === "recta") {
+      var a = 140 + r() * 20, b = -.32 - r() * .12;
+      for (i = 0; i < 8; i++) { var x = 30 + i * 36 + r() * 10, y = a + b * x * .9 + (r() - .5) * 34; s += '<circle class="p-a" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5"/>'; }
+      s += '<path class="p-line" d="M18 ' + (a + b * 16).toFixed(1) + " L302 " + (a + b * 272).toFixed(1) + '"/>';
+      s += '<path class="p-dash" d="M18 ' + (a + b * 144).toFixed(1) + ' H302"/>';
+    } else if (kind === "curva") {
+      s += '<path class="p-line" d="M16 150 C 130 150, 150 32, 304 30"/>';
+      for (i = 0; i < 6; i++) { s += '<circle class="p-b" cx="' + (24 + i * 22 + r() * 8).toFixed(1) + '" cy="' + (148 + r() * 6).toFixed(1) + '" r="5"/>'; s += '<circle class="p-a" cx="' + (190 + i * 20 + r() * 8).toFixed(1) + '" cy="' + (28 + r() * 6).toFixed(1) + '" r="5"/>'; }
+    } else if (kind === "arbol") {
+      var nodes = [[160, 30], [90, 80], [230, 80], [55, 135], [125, 135], [200, 135], [265, 135]];
+      [[0, 1], [0, 2], [1, 3], [1, 4], [2, 5], [2, 6]].forEach(function (e) { s += '<path class="p-line thin" d="M' + nodes[e[0]] + "L" + nodes[e[1]] + '"/>'; });
+      nodes.forEach(function (n, k) { s += k < 3 ? '<rect class="p-box" x="' + (n[0] - 16) + '" y="' + (n[1] - 11) + '" width="32" height="22" rx="6"/>' : '<circle class="' + (r() > .5 ? "p-a" : "p-b") + '" cx="' + n[0] + '" cy="' + n[1] + '" r="10"/>'; });
+    } else if (kind === "red") {
+      var cols = [[60, [45, 90, 135]], [160, [30, 70, 110, 150]], [260, [65, 115]]];
+      for (var c1 = 0; c1 < 2; c1++) cols[c1][1].forEach(function (y1) { cols[c1 + 1][1].forEach(function (y2) { s += '<path class="p-wire" d="M' + cols[c1][0] + " " + y1 + "L" + cols[c1 + 1][0] + " " + y2 + '"/>'; }); });
+      cols.forEach(function (col, k) { col[1].forEach(function (y) { s += '<circle class="' + (k === 2 ? "p-b" : "p-a") + ' ring" cx="' + col[0] + '" cy="' + y + '" r="11"/>'; }); });
+    } else if (kind === "grupos") {
+      [["p-a", 80, 60], ["p-b", 230, 70], ["p-c", 150, 135]].forEach(function (gp) {
+        for (i = 0; i < 9; i++) s += '<circle class="' + gp[0] + '" cx="' + (gp[1] + (r() - .5) * 70).toFixed(1) + '" cy="' + (gp[2] + (r() - .5) * 46).toFixed(1) + '" r="5"/>';
+      });
+    } else {
+      for (i = 0; i < 7; i++) { var h = 30 + i * 14 + r() * 22; s += '<rect class="' + (i === 6 ? "p-b" : "p-a") + ' bar" x="' + (28 + i * 40) + '" y="' + (165 - h).toFixed(1) + '" width="26" height="' + h.toFixed(1) + '" rx="5"/>'; }
+      s += '<path class="p-line" d="M30 150 L290 40"/>';
+    }
+    return '<svg class="poster" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' + s + "</svg>";
+  }
+  /* «R² no es un porcentaje de aciertos: compara tu recta…» → título corto + subtítulo */
+  function splitTitle(t) {
+    var k = t.indexOf(": ");
+    if (k > 8 && k < t.length - 6) { var rest = t.slice(k + 2); return [t.slice(0, k), rest.charAt(0).toUpperCase() + rest.slice(1)]; }
+    return [t, ""];
+  }
+  function kindFor(x) {
+    var t = x.l.title.toLowerCase();
+    if (x.lab) return "barras";
+    if (/árbol|arbol|bosque|boost/.test(t)) return "arbol";
+    if (/neuron|capa|red |redes|deep|keras|cnn|transformer|atención|lstm|rnn|gan|autoencoder|embedding/.test(t)) return "red";
+    if (/cluster|grupo|k-means|kmeans|dbscan|agrupa/.test(t)) return "grupos";
+    if (/logíst|sigmoide|probabil|clasific/.test(t)) return "curva";
+    if (/regresi|recta|r²|error|métrica/.test(t)) return "recta";
+    return null;
+  }
+  function posterFor(x) { return posterSVG(x.key, kindFor(x)); }
+
+  var FLAME = '<svg class="flame" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-4-1-6 1-9z"/></svg>';
+  function goalBar(extraClass) {
+    var g = dailyGoal(), t = todayCount();
+    var wrap = el("div", { class: "meta-dia " + (extraClass || "") });
+    wrap.appendChild(el("div", { class: "dbar", role: "progressbar", "aria-label": "Objetivo de hoy", "aria-valuemin": "0", "aria-valuemax": String(g), "aria-valuenow": String(Math.min(t, g)) },
+      el("i", { style: "width:" + Math.min(100, 100 * t / g) + "%" })));
+    var b = el("button", { type: "button", class: "meta-txt", title: "Cambiar el objetivo diario", text: Math.min(t, g) + " / " + g + " hoy" + (t >= g ? " ✓" : "") });
+    b.addEventListener("click", function () {
+      var opts = [1, 2, 3, 5], k = (opts.indexOf(dailyGoal()) + 1) % opts.length;
+      store.set(META_KEY, String(opts[k]));
+      var nw = goalBar(extraClass); wrap.parentNode.replaceChild(nw, wrap); var nb = nw.querySelector(".meta-txt"); if (nb) nb.focus();
+    });
+    wrap.appendChild(b);
+    return wrap;
+  }
+  function rachaChip() {
+    var n = streak();
+    return el("span", { class: "chip-racha" + (n ? "" : " cero"), title: n ? "Llevas " + n + (n === 1 ? " día" : " días") + " seguidos estudiando" : "Termina una lección hoy para empezar tu racha", html: FLAME + "<b>" + n + "</b>" });
+  }
+  function saludo() {
+    var h = new Date().getHours();
+    return (h < 6 ? "Buenas noches" : h < 13 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches") + ", " + (CUR.site.author || "") ;
+  }
+
+  /* ---------- Portada «Hoy» ---------- */
+  function renderHoy() {
+    $$('[data-render="hoy"]').forEach(function (box) {
+      if (!allLessons.length) return;
+      var ni = nextLessonIdx(), x = allLessons[ni], pct = lessonPct(x), started = pct > 0 && pct < 100;
+      var t = todayCount(), g = dailyGoal(), n = streak();
+      var motivo = t >= g ? "Objetivo de hoy cumplido. Si te apetece, uno más." :
+        (g - t === 1 ? "Te queda 1 lección para tu objetivo de hoy: " : "Te quedan " + (g - t) + " lecciones para tu objetivo de hoy: ") + (t < g ? "unos " + ((g - t) * (x.l.min && x.l.min < 10 ? x.l.min : 4)) + " minutos." : "");
+      var head = el("div", { class: "hoy-head" },
+        el("div", {}, el("p", { class: "hoy-saludo", text: saludo() }), el("p", { class: "hoy-motivo", text: motivo })),
+        rachaChip());
+      box.appendChild(head);
+      box.appendChild(goalBar());
+      var hrefL = href(x.c, x.m, x.l);
+      var bb = el("section", { class: "billboard", "aria-label": "Tu siguiente episodio" },
+        el("a", { class: "bb-art", href: hrefL, tabindex: "-1", "aria-hidden": "true", html: posterFor(x) + '<span class="bb-glow"></span>' }),
+        el("div", { class: "bb-txt" },
+          el("p", { class: "bb-ep", text: epLong(x).toUpperCase() }),
+          el("h1", { class: "bb-title", text: splitTitle(x.l.title)[0] }),
+          splitTitle(x.l.title)[1] ? el("p", { class: "bb-sub", text: splitTitle(x.l.title)[1] }) : null,
+          el("p", { class: "bb-meta", html: esc("Curso " + x.c.id + " · Módulo " + x.m.n + " · " + x.m.title) + ' · <b>' + (x.l.min || 4) + " min</b>" }),
+          x.l.blurb ? el("p", { class: "bb-blurb", text: x.l.blurb }) : null,
+          started ? el("div", { class: "bb-prog" }, el("i", { style: "width:" + pct + "%" })) : null,
+          el("div", { class: "bb-btns" },
+            el("a", { class: "btn primary big", href: hrefL, html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" fill="currentColor"/></svg>' + (started ? "Seguir viendo" : "Ver lección") }),
+            x.lab ? null : el("a", { class: "btn big", href: hrefL + "#chuleta", html: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M9 8h6M9 12h6M9 16h3" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Chuleta' }))));
+      box.appendChild(bb);
+
+      /* Sigue viendo: este y los siguientes */
+      box.appendChild(el("h2", { class: "fila-t sin-num sin-toc", id: "sigue", text: "Sigue viendo" + (CUR.site.author ? ", " + CUR.site.author : "") }));
+      var fila = el("div", { class: "fila", role: "list" });
+      allLessons.slice(ni, ni + 10).forEach(function (y) { fila.appendChild(episodeCard(y)); });
+      box.appendChild(fila);
+
+      /* Repaso de 1 minuto: tres lecciones ya hechas, distintas cada día */
+      var hechas = allLessons.filter(function (y) { return !y.lab && lessonDoneX(y); });
+      box.appendChild(el("h2", { class: "fila-t sin-num sin-toc", id: "repaso", text: "Repasa en 1 minuto" }));
+      if (!hechas.length) box.appendChild(el("p", { class: "hoy-vacio", text: "Cuando termines tus primeras lecciones, aquí te saldrán tres para repasar su chuleta en un minuto." }));
+      else {
+        var rr = prng(hashStr("repaso" + dayKey(Date.now()))), pick = [], pool = hechas.slice();
+        while (pick.length < 3 && pool.length) pick.push(pool.splice(Math.floor(rr() * pool.length), 1)[0]);
+        var ol = el("ol", { class: "top3" });
+        pick.forEach(function (y, k) {
+          ol.appendChild(el("li", {}, el("a", { href: href(y.c, y.m, y.l) + "#chuleta" },
+            el("span", { class: "t3-n", text: String(k + 1) }),
+            el("span", { class: "t3-b" }, el("span", { class: "t3-t", text: y.l.title }), el("span", { class: "t3-m", text: epLabel(y) + " · chuleta · 1 min" })))));
+        });
+        box.appendChild(ol);
+      }
+    });
+  }
+  function episodeCard(y) {
+    var p = lessonPct(y);
+    return el("a", { class: "ep-card" + (lessonDoneX(y) ? " is-done" : ""), href: href(y.c, y.m, y.l), role: "listitem" },
+      el("span", { class: "ep-thumb", html: posterFor(y) + (p ? '<i class="ep-bar"><i style="width:' + p + '%"></i></i>' : "") + (lessonDoneX(y) ? '<span class="ep-ok" aria-label="terminada">✓</span>' : "") }),
+      el("span", { class: "ep-n", text: epLabel(y) + " · " + (y.l.min || 4) + " min" }),
+      el("span", { class: "ep-t", text: y.l.title }));
+  }
+
+  /* ---------- Barra inferior (móvil) ---------- */
+  function buildBottomNav() {
+    if (body.classList.contains("modo-escenas")) return;
+    var isHome = !curCourse;
+    function item(h, label, svg, on) { return el("a", { href: h, class: on ? "on" : "", "aria-current": on ? "page" : null, html: svg + "<span>" + label + "</span>" }); }
+    var nav = el("nav", { class: "bnav", "aria-label": "Secciones" },
+      item(ROOT + "index.html", "Inicio", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z" fill="currentColor"/></svg>', isHome),
+      item(ROOT + "index.html#cursos", "Temporadas", '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></svg>', !isHome),
+      item(ROOT + "index.html#repaso", "Repaso", '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 4v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>', false),
+      item(ROOT + "index.html#pared", "Progreso", '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2" fill="currentColor"/><rect x="13" y="4" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="4" y="13" width="7" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="13" y="13" width="7" height="7" rx="2" fill="currentColor"/></svg>', false));
+    body.appendChild(nav);
+    body.classList.add("con-bnav");
+  }
+
+  /* ---------- Lección en escenas ---------- */
+  function buildEscenas() {
+    var page = $(".page"); if (!page || !curLesson) return;
+    var li = lessonIndex(curCourse, curModule, curLesson); if (li < 0) return;
+    var X = allLessons[li];
+    var modulo = href(X.c, X.m);
+    /* portada del episodio en la cabecera de la lección */
+    var hero = $(".hero", page);
+    if (hero) {
+      var tileBox = $(".hero-tile", hero); if (tileBox) { tileBox.innerHTML = posterFor(X); tileBox.classList.add("hero-poster"); }
+      hero.classList.add("con-poster");
+      var eb = $(".eyebrow", hero); if (eb) eb.insertBefore(el("span", { class: "ep-tag", text: epLabel(X) }), eb.firstChild);
+      var h1 = $("h1", hero);
+      if (h1 && !h1.querySelector(".h1-sub") && h1.children.length === 0) {
+        var parts = splitTitle(h1.textContent);
+        if (parts[1]) { h1.textContent = parts[0]; h1.appendChild(el("span", { class: "h1-sub", text: parts[1] })); }
+      }
+    }
+    if (X.lab) return;
+    var seguido = store.get(MODO_KEY) === "seguido";
+    var bar = el("i"), prog = el("div", { class: "lbar-prog", role: "progressbar", "aria-label": "Progreso de la lección", "aria-valuemin": "0", "aria-valuemax": "100" }, bar);
+    var modoBtn = el("button", { type: "button", class: "lbar-modo", text: seguido ? "Ver por escenas" : "Ver todo seguido" });
+    modoBtn.addEventListener("click", function () { store.set(MODO_KEY, seguido ? "escenas" : "seguido"); location.reload(); });
+    var lbar = el("div", { class: "lbar" },
+      el("a", { class: "lbar-x", href: modulo, "aria-label": "Cerrar la lección y volver al módulo", html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>' }),
+      prog, rachaChip(), modoBtn);
+    page.insertBefore(lbar, page.firstChild);
+    function setPct(p) { bar.style.width = Math.max(4, p) + "%"; prog.setAttribute("aria-valuenow", String(Math.round(p))); }
+
+    if (seguido) {
+      body.classList.add("modo-seguido");
+      var onScroll = function () { var h = document.documentElement, max = h.scrollHeight - h.clientHeight; setPct(max > 0 ? 100 * h.scrollTop / max : 100); };
+      window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
+      return;
+    }
+
+    /* Agrupar: cada bloque grande es una escena; lo pequeño se une a la escena anterior */
+    var kids = Array.prototype.slice.call(page.children).filter(function (n) { return n !== lbar; });
+    var groups = [], cur = null, finales = [];
+    kids.forEach(function (n) {
+      if (n.matches(".done-bar,.modnav,.ir-lab")) { finales.push(n); return; }
+      var starts = n.matches("header.hero,details.predice,section,figure.demo,.resumen,.anim-pasos");
+      if (starts || !cur) { cur = { nodes: [], tipo: n.matches("details.predice") ? "predice" : n.matches("section.quiz") ? "quiz" : n.matches("header.hero") ? "portada" : "normal" }; groups.push(cur); }
+      cur.nodes.push(n);
+    });
+    /* un resumen va con el mini test que lo sigue */
+    var scenes = [];
+    groups.forEach(function (gp) {
+      var w = el("div", { class: "escena escena-" + gp.tipo });
+      gp.nodes.forEach(function (n) { w.appendChild(n); });
+      page.appendChild(w); scenes.push(w);
+    });
+    var fin = el("div", { class: "escena escena-final" });
+    var finTxt = el("p", { class: "fin-sub" });
+    fin.appendChild(el("div", { class: "fin-hero" },
+      el("div", { class: "fin-ico", "aria-hidden": "true", html: FLAME }),
+      el("p", { class: "fin-tag", text: "FIN DEL EPISODIO · " + epLabel(X) }),
+      el("h2", { class: "sin-num sin-toc", text: "¡Lección terminada!" }), finTxt));
+    var finGoal = el("div", { class: "fin-goal" }); fin.appendChild(finGoal);
+    finales.forEach(function (n) { fin.appendChild(n); });
+    page.appendChild(fin); scenes.push(fin);
+    body.classList.add("modo-escenas");
+
+    var n = scenes.length, i = 0;
+    var prev = el("button", { type: "button", class: "lctl-prev", "aria-label": "Escena anterior", html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>' });
+    var next = el("button", { type: "button", class: "lctl-next" });
+    var count = el("span", { class: "lctl-n", "aria-live": "polite" });
+    var ctl = el("div", { class: "lctl" }, el("div", { class: "lctl-in" }, prev, next, count));
+    body.appendChild(ctl);
+
+    function label() {
+      var s = scenes[i];
+      if (i === 0) return "Empezar";
+      if (i === n - 1) return "Siguiente episodio";
+      var d = s.querySelector("details.predice");
+      if (d && !d.open && s.classList.contains("escena-predice")) return "Ver la respuesta";
+      return i === n - 2 ? "Terminar" : "Seguir";
+    }
+    function paintFin() {
+      var s = streak(), t = todayCount(), g = dailyGoal();
+      finTxt.textContent = (s ? "Racha: " + s + (s === 1 ? " día" : " días") + " seguidos. " : "") + (t >= g ? "Objetivo de hoy cumplido." : "Hoy llevas " + t + " de " + g + ".");
+      finGoal.innerHTML = ""; finGoal.appendChild(goalBar("en-fin"));
+      var chip = $(".lbar .chip-racha"); if (chip) chip.parentNode.replaceChild(rachaChip(), chip);
+    }
+    function go(k, noScroll) {
+      i = Math.max(0, Math.min(n - 1, k));
+      scenes.forEach(function (s, j) { s.classList.toggle("on", j === i); });
+      setPct(n > 1 ? 100 * i / (n - 1) : 100);
+      prev.disabled = i === 0;
+      next.innerHTML = "<span>" + label() + "</span>";
+      count.textContent = (i + 1) + " / " + n;
+      ctl.classList.toggle("es-final", i === n - 1);
+      if (i === n - 1) {
+        if (!isLessonDone(curCourse, curModule, curLesson)) {
+          setLessonDone(curCourse, curModule, curLesson, true);
+          var db = $(".done-bar .btn", fin); if (db) db.textContent = "Desmarcar lección";
+          var sa = $('.side-lessons a[aria-current="page"]'); if (sa) sa.classList.add("is-done");
+        }
+        paintFin();
+      }
+      var all = escenas();
+      if (i < n - 1) all[X.key] = [i, n]; else delete all[X.key];
+      store.set(ESCENA_KEY, JSON.stringify(all));
+      if (!noScroll) window.scrollTo(0, 0);
+      try { window.dispatchEvent(new Event("resize")); } catch (e) {}
+    }
+    next.addEventListener("click", function () {
+      var s = scenes[i], d = s.querySelector("details.predice");
+      if (d && !d.open && s.classList.contains("escena-predice")) { d.open = true; next.innerHTML = "<span>" + label() + "</span>"; d.scrollIntoView({ block: "nearest" }); return; }
+      if (i === n - 1) { var nx = $(".modnav a.next", fin); if (nx) location.href = nx.href; return; }
+      go(i + 1);
+    });
+    prev.addEventListener("click", function () { go(i - 1); });
+    scenes.forEach(function (s) { $$("details.predice", s).forEach(function (d) { d.addEventListener("toggle", function () { if (scenes[i] === s) next.innerHTML = "<span>" + label() + "</span>"; }); }); });
+    document.addEventListener("keydown", function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      var t = e.target, tag = t && t.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); next.click(); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); go(i - 1); }
+    });
+    function toHash() {
+      if (!location.hash) return false;
+      var t; try { t = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) { return false; }
+      if (!t) return false;
+      for (var j = 0; j < n; j++) if (scenes[j].contains(t)) { go(j, true); setTimeout(function () { t.scrollIntoView(); }, 30); return true; }
+      return false;
+    }
+    window.addEventListener("hashchange", toHash);
+    if (!toHash()) {
+      var saved = escenas()[X.key];
+      go(saved && saved[1] === n && !isLessonDone(curCourse, curModule, curLesson) ? saved[0] : 0, true);
+    }
   }
 
   /* ---------- resaltado de código ---------- */
@@ -627,6 +973,9 @@
     buildQuizzes();
     $$("abbr.t").forEach(function (a) { a.setAttribute("tabindex", "0"); });
     buildMath();
+    renderHoy();
+    buildEscenas();
+    buildBottomNav();
     if (window.Lab && Lab.init) Lab.init(document);
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
